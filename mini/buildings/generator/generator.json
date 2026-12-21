@@ -1,0 +1,35 @@
+{
+  "id": "generator",
+  "name": "发电站",
+  "cost": 140,
+  "hp": 1050,
+  "power": 6,
+  "limit": 3,
+  "unlock": {
+    "clearZone": 1
+  },
+  "model": "generator",
+  "info": "持续为基地提供 6 点电力",
+  "effects": {},
+  "slot": 9,
+  "sounds": {
+    "select": "power",
+    "build": "power",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    84,
+    126,
+    168,
+    224
+  ],
+  "upgradeHp": [
+    1208,
+    1365,
+    1522,
+    1680
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "reserve",
+  "name": "预备役营地",
+  "cost": 160,
+  "hp": 1100,
+  "power": 0,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 1
+  },
+  "model": "reserve",
+  "info": "步兵部署费减免 10%",
+  "effects": {
+    "infantryDiscount": 10
+  },
+  "requires": "barracks",
+  "slot": 14,
+  "sounds": {
+    "select": "radio",
+    "build": "radio",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    96,
+    144,
+    192,
+    256
+  ],
+  "upgradeHp": [
+    1265,
+    1430,
+    1595,
+    1760
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "weather",
+  "name": "气象站",
+  "cost": 140,
+  "hp": 850,
+  "power": 0,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 2
+  },
+  "model": "weather",
+  "info": "空中单位射程提升 15%",
+  "effects": {
+    "flightRange": 15
+  },
+  "slot": 21,
+  "sounds": {
+    "select": "radar",
+    "build": "radar",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    84,
+    126,
+    168,
+    224
+  ],
+  "upgradeHp": [
+    978,
+    1105,
+    1232,
+    1360
+  ]
+}

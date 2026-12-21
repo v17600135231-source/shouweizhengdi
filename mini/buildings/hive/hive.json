@@ -1,0 +1,37 @@
+{
+  "id": "hive",
+  "name": "无人机巢",
+  "cost": 260,
+  "hp": 1100,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 4
+  },
+  "model": "hive",
+  "info": "放飞无人集群，空军射速提升 8%",
+  "effects": {
+    "flightRate": 8
+  },
+  "slot": 7,
+  "sounds": {
+    "select": "select",
+    "build": "takeoff",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    156,
+    234,
+    312,
+    416
+  ],
+  "upgradeHp": [
+    1265,
+    1430,
+    1595,
+    1760
+  ]
+}

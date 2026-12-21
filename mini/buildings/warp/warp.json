@@ -1,0 +1,38 @@
+{
+  "id": "warp",
+  "name": "折跃中继站",
+  "cost": 380,
+  "hp": 1150,
+  "power": -3,
+  "limit": 1,
+  "unlock": {
+    "blueprint": "factory",
+    "level": 4
+  },
+  "model": "warp",
+  "info": "地面部队行军速度提升 40%",
+  "effects": {
+    "march": 40
+  },
+  "slot": 33,
+  "sounds": {
+    "select": "tech",
+    "build": "tech",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    228,
+    342,
+    456,
+    608
+  ],
+  "upgradeHp": [
+    1322,
+    1495,
+    1668,
+    1840
+  ]
+}

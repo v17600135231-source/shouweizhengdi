@@ -1,0 +1,554 @@
+import {blue,red,coloredPart,rigidMaterial,rigidBatch} from './rigid.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {uploadVisible} from './visibility.js'
+import {anatomy} from './anatomy.js'
+import {stepPose} from './motion.js'
+import * as T from 'three'
+import {joint} from './ik.js'
+import {rig} from './rig.js'
+// Local +X is forward, +Y is up. Pool geometry and instance each shape once.
+const planform=new T.Shape()
+planform.moveTo(39,8);planform.lineTo(-30,76);planform.lineTo(-44,76);planform.lineTo(-32,6);planform.closePath()
+const shapes={
+ wing:new T.ExtrudeGeometry(planform,{depth:3,bevelEnabled:false}).translate(0,0,-1.5).rotateX(Math.PI/2),
+ box:new T.BoxGeometry(), ball:new T.SphereGeometry(.5,12,8),
+ dome:new T.SphereGeometry(.5,20,9,0,Math.PI*2,0,Math.PI/2),
+ tube:new T.CylinderGeometry(.5,.5,1,16),
+ taper:new T.CylinderGeometry(.32,.5,1,12),
+ cone:new T.ConeGeometry(.5,1,10),
+ plate:new T.CylinderGeometry(.41,.54,1,8,1,false,Math.PI/8)
+}
+const dark=0x171e29,black=0x0c1019,metal=0x485464,rim=0x839095,glass=0x123247,
+ ivory=0xffefbb,amber=0xffae32,olive=0x6c7359
+const colors=new Map(),up=new T.Vector3(0,1,0)
+export function workshop(scene,world=false,multiDraw=false){
+ const geometry={...shapes,...anatomy()}
+ const low={
+  ball:new T.SphereGeometry(.5,6,4),dome:new T.SphereGeometry(.5,7,4,0,Math.PI*2,0,Math.PI/2),
+  tube:new T.CylinderGeometry(.5,.5,1,6),limb:new T.CylinderGeometry(.39,.44,1.1,6),
+  boot:new T.SphereGeometry(.5,6,4).scale(10,7,6).translate(1.6,.4,0),plate:new T.CylinderGeometry(.41,.54,1,6)
+ }
+ let far=false,groupIndex=0
+ // Matrices are consumed immediately by add(). Only one actor's hierarchy is live.
+ const groups=[],rodDelta=new T.Vector3(),rodRotation=new T.Quaternion(),localGrip=new T.Matrix4()
+ const position=new T.Vector3()
+ const pools={},batches=[],matrix=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),size=new T.Vector3(),angles=new T.Euler()
+ const material=new T.MeshStandardMaterial({roughness:.62,metalness:.22})
+ const leather=new T.MeshStandardMaterial({roughness:.87,metalness:.02,vertexColors:true})
+ const light=new T.MeshBasicMaterial()
+ function begin(){for(const mesh of batches)mesh.count=0}
+ function finish(){
+  multi?.finish()
+  for(const mesh of batches){
+   uploadVisible(mesh,mesh.userData.tintChanged)
+   mesh.userData.tintChanged=false
+  }
+ }
+ // Colors are immutable palette entries. Reuse the uploaded values even as
+ // the animation changes joint matrices and the visible prefix shrinks.
+ function tint(mesh,color){
+  const data=mesh.userData
+  if(data.palette[mesh.count]===color)return
+  data.palette[mesh.count]=color
+  mesh.setColorAt(mesh.count,color)
+  data.tintChanged=true
+ }
+ function batch(key,shape,mat){
+  let mesh=pools[key]
+  if(mesh&&mesh.count<mesh.instanceMatrix.count)return mesh
+  const old=mesh
+  const capacity=old?old.count*2:(mat===solid?16:128)
+  mesh=pools[key]=new T.InstancedMesh(shape,mat,capacity)
+  mesh.userData.palette=old?.userData.palette??[]
+  mesh.userData.tintChanged=true
+  mesh.castShadow=mesh.receiveShadow=world
+  mesh.frustumCulled=false;mesh.count=0;scene.add(mesh)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  if(old){
+   mesh.instanceMatrix.array.set(old.instanceMatrix.array)
+   if(old.instanceColor){
+    mesh.setColorAt(0,white)
+    mesh.instanceColor.array.set(old.instanceColor.array)
+   }
+   mesh.count=old.count;batches[batches.indexOf(old)]=mesh
+   scene.remove(old);old.dispose()
+  }else batches.push(mesh)
+  return mesh
+ }
+ let flag
+ const white=new T.Color(),zero=new T.Color(0),inverse=new T.Matrix4()
+ const solid=rigidMaterial(material)
+ const multi=multiDraw?rigidBatch(scene,solid):null
+ const parts=new Map()
+ // Each rigid assembly shares one transform. Keep luminous surfaces in their original material.
+ function rigid(key,frame,build){
+  let part=parts.get(key)
+  if(part===undefined){
+   inverse.copy(frame).invert()
+   baking=[]
+   try{
+    build()
+    part=multi?multi.register(baking):mergeGeometries(baking)
+    parts.set(key,part)
+   }finally{baking=null}
+  }
+  if(multi)return multi.place(part,frame,flag)
+  const mesh=batch(key,part,solid)
+  tint(mesh,flag)
+  mesh.setMatrixAt(mesh.count++,frame)
+ }
+ let baking=null
+ function add(parent,type,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  const simple=far&&low[type]
+  const lit=color===ivory||color===amber||color===0x48dcff||color===0xff6945
+  const shape=simple||geometry[type]
+  if(!colors.has(color))colors.set(color,new T.Color(color))
+  if(typeof rx==='number')q.setFromEuler(angles.set(rx,ry,rz,'YXZ'))
+  else q.copy(rx)
+  matrix.compose(v.set(x,y,z),q,size.set(w,h,d)).premultiply(parent)
+  if(baking){
+   baking.push(coloredPart(shape,matrix.premultiply(inverse),colors.get(color),lit,color))
+   return
+  }
+  const key=type+(simple?'Far':'')+(lit?'Light':'')
+  const mesh=batch(key,shape,type==='boot'&&!simple?leather:lit?light:material)
+  tint(mesh,colors.get(color))
+  mesh.setMatrixAt(mesh.count++,matrix)
+ }
+ function group(parent,x,y,z,yaw=0,tilt=0,roll=0){
+  const out=groups[groupIndex]??=new T.Matrix4()
+  groupIndex++
+  return out.makeRotationFromEuler(angles.set(roll,yaw,tilt,'YXZ')).setPosition(x,y,z).premultiply(parent)
+ }
+ function model(u,time,root,icon=false){
+  groupIndex=0
+  far=world&&u.distant
+  const small=far&&u.small
+  const lod=small?'Small':far?'Far':'Near'
+  flag=u.t?white:zero
+  const {k}=u,p=u.phase||0,g=u.gait||0,kick=(u.flash||0)/.13
+  const [team,mark,armor]=u.t?red:blue
+  const yaw=u.yaw??(u.heading||0)*Math.PI/4
+  const aim=u.world?(u.direction??yaw):(u.barrel==null?yaw:Math.atan2(Math.sin(u.barrel)/.42,Math.cos(u.barrel)))
+  const body=group(root,0,0,0,-yaw)
+  const {hip,prone,h,length}=rig(u,icon)
+  const kit=m=>({
+   box:(...a)=>add(m,'box',...a),ball:(...a)=>add(m,'ball',...a),
+   tube:(...a)=>add(m,'tube',...a),plate:(...a)=>add(m,'plate',...a),
+   rod:(color,a,b,r,type='tube')=>{
+    const delta=rodDelta.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+    const len=delta.length()
+    add(m,type,color,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,rodRotation.setFromUnitVectors(up,delta.normalize()))
+   }
+  })
+  const {box,ball,tube,rod,plate}=kit(body)
+  function helmet(parent,x,y,z,scale=1){
+   const head=group(parent,x,y,z)
+   head.scale(size.setScalar(scale))
+   rigid('helmet'+lod,head,()=>{
+    const {box,ball,tube}=kit(head)
+    ball(dark,0,0,0,22,23,22)
+    box(black,8,1,0,7,8,19);box(glass,11,1,0,3,6,17)
+    box(0x80cee0,12.6,2,0,1,1.4,15)
+    add(head,'dome',armor,-1,5,0,30,26,29)
+    tube(team,-1,6,0,30,5,29)
+    tube(black,.4,4,0,33,2.6,31)
+    tube(mark,-1,7,0,30.5,3.4,29.6)
+    tube(armor,-1,9,0,29.6,1.3,28.6)
+    if(u.distant)return
+    box(armor,-9,14,0,9,4,14)
+    box(black,1,15,0,11,3,8);box(mark,3,17,0,6,1,4)
+    box(black,10,-6,0,5,5,12)
+    for(let i=-1;i<=1;i++)box(metal,12.6,-6,i*3,1,3,1.1)
+    box(metal,13,10,0,4,6,6);box(dark,15,10,0,2,3,4)
+    for(const s of [-1,1]){
+     box(armor,-4,0,s*11,10,11,5);box(metal,-4,0,s*13,7,8,2)
+     box(mark,-4,1,s*14,5,2,1)
+     box(dark,-3,10,s*12.6,12,2.8,2)
+     for(let j=0;j<3;j++)box(rim,-7+j*4,10,s*13.7,1.2,1.3,.6)
+    }
+   })
+  }
+  function gun(m,L,heavy=false){
+   const {box,rod}=kit(m)
+   const end=L-kick*(heavy?11:3)
+   if(u.world&&k>=11)u.tip=position.set(end,0,0).applyMatrix4(m).toArray()
+   if(small){
+    const launcher=k===9||k===15
+    const start=launcher?-19:0
+    box(launcher?olive:dark,(start+end)/2,0,0,end-start,launcher?10:heavy?8:5,launcher?10:heavy?8:5)
+    box(launcher?mark:metal,end-4,0,0,7,launcher?12:heavy?10:6,launcher?12:heavy?10:6)
+   }else if(heavy){
+    rod(metal,[0,0,0],[end,0,0],7)
+    for(const i of [18,35,end-5])rod(dark,[i-4,0,0],[i+4,0,0],10)
+    rod(black,[end,0,0],[end+.7,0,0],5)
+   }else if(k===9||k===15){
+    if(k===9)rod(olive,[-17,0,0],[end-7,0,0],9)
+    for(const i of [-16,9,end-9])rod(dark,[i-2,0,0],[i+2,0,0],11)
+    if(k===15){
+     rod(armor,[-22,0,0],[end,0,0],10)
+     rod(mark,[end-6,0,0],[end-3,0,0],10.7)
+     box(dark,7,7,0,10,5,7);box(mark,12,7,0,1,3,5)
+    }else rod(0x929451,[end-7,0,0],[end+3,0,0],11,'cone')
+    if(kick>.15)rod(amber,[-41,0,0],[-41-34*kick,0,0],11,'cone')
+   }else{
+    rigid('receiver'+((k>=6&&k<=8)||k===11?k:0)+lod,m,()=>{
+     box(black,2,0,0,22,6,5);box(metal,5,2,0,19,2,5.4)
+     box(dark,-8,-1,0,8,8,4);box(black,3,-6,0,5,9,4,0,0,.22)
+     if(k===6||k===8){
+      box(metal,17,0,0,13,5,5)
+      for(let j=0;j<4;j++)box(black,12+j*3,0,0,1.5,5.4,5.5)
+      box(black,6,5,0,6,4,4);box(glass,9,5,0,1,3,3)
+      box(dark,23,2,0,2,6,2)
+     }
+     if(k===7){rod(black,[-1,6,0],[16,6,0],6);rod(0x62bed7,[16,6,0],[17,6,0],5)}
+     if(k===8||k===11){box(olive,6,-5,4,11,10,9);for(let i=0;i<5;i++)box(0xd9a24b,i*2+1,1,7,1.4,4,2)}
+    })
+    rod(dark,[8,0,0],[end,0,0],3)
+    rod(black,[end-6,0,0],[end,0,0],4.6)
+   }
+   if(kick>.12){
+    rod(amber,[end,0,0],[end+29*kick,0,0],15*kick,'cone')
+    rod(ivory,[end+1,0,0],[end+20*kick,0,0],9*kick,'cone')
+   }
+  }
+  if(k<11||k===15){
+   const rocket=k===9||k===15,shield=k===10
+   const breath=.55*Math.sin(time*2.6+(u.breath||0))*(1-g)
+   const lean=prone*20+4+g*3-kick*2,level=hip+5+breath
+   const sway=g*Math.sin(p)*1.25
+   const twist=g*.085*Math.sin(p)+Math.max(-.1,Math.min(.1,(u.turn||0)*.018))
+   const sy=level+23-prone*18,shoulder=[lean,sy,8.8+sway]
+   const torso=group(body,0,level,sway,twist,-Math.atan2(lean,sy-level),-.035*g*Math.sin(p))
+   const vest=kit(torso)
+   rigid('vest'+lod,torso,()=>{
+    vest.plate(dark,0,10,0,16,26,22);vest.box(armor,2,13,0,11,18,20)
+    vest.box(team,-7,12,0,6,18,17);vest.box(black,0,2,0,17,4,21)
+    if(!u.distant){
+     vest.box(dark,-10,14,0,9,20,16)
+     vest.box(armor,-14,14,0,3,15,14)
+     vest.box(mark,-16,17,0,1,3,9)
+     vest.box(black,-10,27,-6,1,15,1)
+     for(const side of [-1,1])vest.box(rim,-12,13,side*6,6,2,2)
+    }
+    if(!small)for(let j=-1;j<=1;j++)vest.box(olive,8,9,j*5.4,4,8,5)
+    if(!small)for(const s of [-1,1]){
+     vest.box(metal,4,18,s*7,6,4,4)
+     vest.box(olive,0,1,s*10,7,8,5)
+     vest.box(dark,0,3,s*10,7.3,1.5,5.4)
+    }
+   })
+   const reload=u.reload?Math.sin(Math.PI*u.reload/u.reloadTime):0
+   const tilt=(u.elevation||0)-reload*.38-(rocket?.025:.17)*g
+   const stock=group(body,...shoulder,yaw-aim,tilt)
+   const offset=rocket?9:shield?18:13
+   const weapon=group(stock,offset,rocket?7.4:1,0)
+   const gunKit=kit(weapon)
+   const local=localGrip.copy(body).invert().multiply(weapon)
+   const grip=(x,y,z)=>position.set(x,y,z).applyMatrix4(local).toArray()
+   const neck=[lean+3+prone*5,sy+5,sway-1.5]
+   rod(dark,[lean-1,sy-3,sway],neck,8.1,'limb')
+   ball(armor,lean,sy-1,sway,12,7,17)
+   ball(dark,lean+1,sy+1,sway,10,5.4,11)
+   const head=group(body,neck[0]+1,sy+(rocket?11:9.4),sway+(rocket?-3:0),yaw-aim,tilt*.55,.12)
+   helmet(head,0,0,0,.49)
+   const barrel=length-offset
+   if(!shield)rigid((rocket?'launcherStock'+k:'rifleStock')+lod,weapon,()=>{
+    if(rocket){
+     gunKit.rod(k===15?metal:olive,[-38,0,0],[0,0,0],9)
+     gunKit.rod(dark,[-41,0,0],[-35,0,0],14)
+     gunKit.box(black,-9,-6,0,13,3,9)
+     gunKit.box(black,2,-8,0,4,10,4)
+     gunKit.box(metal,3,4,-5,7,6,4)
+    }else{
+     gunKit.box(black,-12,-1,0,3,10,5)
+     gunKit.box(armor,-7,0,0,10,5,4)
+     gunKit.box(black,0,-5,0,3.5,9,4,0,0,-.2)
+    }
+   })
+   gun(weapon,barrel)
+   if(u.world){
+    const tip=position.set(barrel-(rocket?0:3*kick),0,0).applyMatrix4(weapon)
+    u.tip=[tip.x,tip.y,tip.z]
+   }
+   for(const s of [-1,1]){
+    const a=p+(s<0?Math.PI:0)
+    const step=stepPose(a)
+    const foot=[g*step.x-s*6*(1-g)-prone*31,3.1+g*step.lift,s*(5.6-g*1.5)]
+    const knee=[...joint([0,level],foot,19,1),s*5.6]
+    knee[0]+=(-14-knee[0])*prone;knee[1]+=(7-knee[1])*prone
+    const ankle=[foot[0]+(knee[0]-foot[0])*.12,foot[1]+2.4,foot[2]]
+    rod(armor,[0,level,s*5],knee,8.8,'limb')
+    rod(dark,knee,ankle,7.25,'limb')
+    if(!small)ball(armor,0,level,s*5,9,9,8)
+    if(!small){
+     // Align the kneecap with the angle bisector of the thigh and shin.
+     const flex=(Math.atan2(knee[0],level-knee[1])+Math.atan2(ankle[0]-knee[0],knee[1]-ankle[1]))*.5
+     const pad=kit(group(body,...knee,0,flex))
+     pad.ball(dark,0,0,0,6.9,7,6.3)
+     pad.ball(0x394758,2.3,.05,0,3.8,6.6,5.9)
+    }
+    const shoe=group(body,...foot,0,step.roll*g)
+    add(shoe,'boot',far?dark:0xffffff,0,0,0,1,1,1)
+    const hand=shield&&s<0?[22,sy-13,-7]:s>0?grip(1,rocket?-10:-6,0):grip(rocket?12:10-reload*9,(rocket?-6:-3)-reload*6,-2)
+    const start=[lean,sy,s*9+sway],dx=hand[0]-lean,dz=hand[2]-s*9
+    const span=Math.hypot(dx,dz)||1
+    const [reach,drop]=joint([0,0],[span,hand[1]-sy],15,-1)
+    const elbow=[lean+dx*reach/span,sy+drop,s*9+dz*reach/span+s*3]
+    ball(dark,...elbow,7.6,7.6,7.6);rod(armor,start,elbow,7.2,'limb');rod(dark,elbow,hand,6.5,'limb')
+    ball(team,...start,8.4,8.7,8.4);ball(black,...hand,6.8,7.6,6.8)
+    if(!u.distant&&(!shield||s>0)){
+     const fingers=group(body,hand[0],hand[1]+1,hand[2]+s*2.8)
+     rigid('fingers',fingers,()=>{
+      for(let j=-1;j<=1;j++)add(fingers,'box',metal,j*1.45,0,0,1.2,3,1.4)
+     })
+    }
+    if(k===8&&u.stance>.5)rod(metal,grip(14,0,0),[lean+30,1,s*9],2)
+   }
+   if(shield){
+    rigid('shield'+lod,body,()=>{
+     box(dark,23,34,-5,5,56,31,0,0,.08);box(team,26,32,-5,2,47,27,0,0,.08)
+     box(black,26,49,-5,4,10,25);box(rim,28,49,-5,2,5,21);box(mark,28,18,-5,3,4,26)
+    })
+   }
+   return
+  }
+  if(k===16){
+   const pitch=u.pitch??0,bank=u.bank??0
+   const plane=group(body,0,icon?49:u.alt??480,0,0,pitch,bank)
+   rigid('jet'+lod,plane,()=>{
+    const jet=kit(plane)
+    jet.ball(armor,0,0,0,150,25,37)
+    jet.rod(rim,[46,0,0],[93,0,0],21,'cone')
+    jet.ball(glass,29,10,0,53,18,19)
+    jet.rod(0x8bbbd0,[23,19,0],[43,16,0],2)
+    jet.rod(team,[-56,11,0],[6,12,0],6)
+    for(const s of [-1,1]){
+     const wing=group(plane,0,0,0,0,0,s<0?Math.PI:0)
+     add(wing,'wing',armor,0,0,0,1,1,1)
+     add(wing,'wing',team,-56,4*s,0,.46,.72,.61)
+     jet.box(team,-28,0,s*64,17,4,21,0,s*-.42)
+     if(!u.distant){
+      jet.rod(ivory,[-27,-6,s*46],[12,-6,s*46],5)
+      jet.rod(amber,[12,-6,s*46],[20,-6,s*46],5,'cone')
+      jet.box(s>0?0x62ffbb:0xff453a,-33,3,s*73,5,3,4)
+     }
+     jet.box(mark,-35,0,s*74,15,4.6,5)
+     jet.rod(metal,[-66,0,s*11],[28,0,s*11],16)
+     jet.rod(black,[-72,0,s*11],[-60,0,s*11],15)
+     jet.rod(ivory,[-73,0,s*11],[-84,0,s*11],6,'cone')
+     jet.box(armor,-56,15,s*18,19,34,4,s*.37,0,.43)
+     jet.box(mark,-61,27,s*23,18,4,4.4,s*.37,0,.43)
+     jet.rod(rim,[-31,-6,s*46],[7,-6,s*46],4)
+     jet.rod(black,[6,-6,s*46],[14,-6,s*46],4,'cone')
+    }
+   })
+   const exhaust=group(plane,-72,0,0)
+   exhaust.scale(size.set(20+6*Math.sin(time*34),1,1))
+   rigid('exhaust',exhaust,()=>{
+    const nozzle=kit(exhaust)
+    for(const s of [-1,1])nozzle.rod(amber,[0,0,s*11],[-1,0,s*11],11,'cone')
+   })
+   if(u.world)u.tip=position.set(64,-5,0).applyMatrix4(plane).toArray()
+   if(kick>.1)kit(plane).rod(amber,[64,-5,0],[64+30*kick,-5,0],8,'cone')
+   return
+  }
+  if(k===13){
+   const hull=group(body,0,h,0,0,u.pitch??(-g*.075),u.bank??0),b=kit(hull)
+   rigid('helicopter'+lod,hull,()=>{
+    b.ball(armor,0,0,0,99,46,44);b.ball(team,-12,9,0,66,37,42)
+    b.ball(glass,23,6,0,54,37,43)
+    b.rod(armor,[-24,3,0],[-95,13,0],18,'taper')
+    b.box(team,-88,22,0,13,36,5,0,0,.37);b.box(mark,-93,37,0,13,5,5.5)
+    b.box(armor,-76,14,0,15,4,39)
+    function canopy(a,beta){
+     return [23+27.2*Math.cos(a)*Math.cos(beta),6+18.8*Math.sin(a),21.9*Math.cos(a)*Math.sin(beta)]
+    }
+    if(!far)for(let j=0;j<9;j++){
+     const a=j*.21-.22
+     b.rod(metal,canopy(a,0),canopy(a+.21,0),2.1)
+     for(const s of [-1,1]){
+      b.rod(armor,canopy(a,s*1.23),canopy(a+.21,s*1.23),2.8)
+      b.rod(dark,canopy(-.22,s*j*.18),canopy(-.22,s*(j+1)*.18),2)
+     }
+    }
+    b.ball(dark,39,-10,0,17,16,17);b.ball(ivory,46,-11,0,5,6,6)
+    for(const s of [-1,1]){
+     b.rod(0x71afc1,canopy(.42,s*.72),canopy(.69,s*.74),1.5)
+     b.rod(team,[0,0,s*21],[34,-3,s*19],4)
+     b.box(armor,-9,0,s*29,21,4,33)
+     b.rod(metal,[-25,-4,s*40],[11,-4,s*40],13)
+     b.rod(black,[11,-4,s*40],[12,-4,s*40],10)
+     b.rod(dark,[-33,16,s*13],[-7,16,s*13],14)
+     b.rod(black,[-35,16,s*13],[-33,16,s*13],10)
+     b.rod(black,[-32,-27,s*17],[36,-27,s*17],4)
+     b.rod(black,[36,-27,s*17],[43,-22,s*17],4)
+     for(const x of [-18,20])b.rod(metal,[x,-9,s*9],[x,-27,s*17],3)
+     if(!far)for(let j=0;j<6;j++){
+      const a=j*Math.PI/3,y=-4+3.4*Math.sin(a),z=s*40+3.4*Math.cos(a)
+      b.rod(rim,[12,y,z],[13,y,z],2.3)
+     }
+     b.box(mark,-12,8,s*22,16,4,3)
+    }
+    b.tube(metal,0,30,0,7,19,7);b.tube(dark,0,38,0,15,5,15)
+   })
+   const blades=group(hull,0,39,0,time*24),fan=group(hull,-89,24,6,0,time*36)
+   rigid('rotor',blades,()=>{
+    const rotor=kit(blades)
+    for(const s of [-1,1]){
+     rotor.box(black,s*49,0,0,91,2,7);rotor.box(amber,s*91,0,0,6,2.8,7)
+     rotor.box(black,0,0,s*49,7,2,91);rotor.box(amber,0,0,s*91,7.5,2.8,6)
+    }
+   })
+   rigid('tail',fan,()=>{
+    const tail=kit(fan)
+    tail.box(dark,0,0,0,32,4,2);tail.box(dark,0,0,0,4,32,2)
+   })
+   gun(group(hull,0,-17,0,yaw-aim,u.elevation||0),length)
+   return
+  }
+  const tank=k===12
+  function wheel(x,s,r){
+   const z=s*(tank?28:24),axis=group(body,x,r,z,0,-p),hub=kit(axis)
+   rigid('wheel'+r+':'+s+lod,axis,()=>{
+    hub.rod(black,[0,0,-7],[0,0,7],r*2)
+    hub.rod(metal,[0,0,s*7],[0,0,s*8],r*1.42)
+    if(small)return
+    hub.rod(armor,[0,0,s*8],[0,0,s*9],r*.95)
+    hub.rod(rim,[0,0,s*9],[0,0,s*10],r*.42)
+    if(u.distant)return
+    for(let i=0;i<(tank?4:12);i++){
+     const a=i*Math.PI/(tank?2:6)
+     if(!tank)hub.box(dark,r*Math.cos(a),r*Math.sin(a),0,2,5,14,0,0,a)
+     if(tank||i%2===0)hub.ball(rim,r*.54*Math.cos(a),r*.54*Math.sin(a),s*8,2,2,2)
+    }
+   })
+  }
+  if(k===14){
+   rigid('carrier'+lod,body,()=>{
+    box(dark,0,21,0,124,16,53)
+    plate(armor,0,34,0,143,27,74)
+    box(armor,53,32,0,17,21,54,0,0,-.56)
+    box(team,0,44,0,96,7,57)
+    for(const s of [-1,1]){
+     box(metal,0,30,s*32,122,5,14)
+     for(let i=-2;i<=2;i++)box(armor,i*20,38,s*31,19,13,6)
+     box(mark,0,38,s*34.5,14,5,1)
+     box(ivory,61,32,s*22,5,6,9)
+     box(glass,41,48,s*13,9,6,16)
+    }
+    for(let i=0;i<6;i++)box(dark,-45+i*3,48,0,1.8,2,35)
+    rod(black,[-40,45,21],[-46,85,21],1.4)
+   })
+   for(const s of [-1,1])for(const x of [-46,-16,16,46])wheel(x,s,14)
+   const ring=group(body,-4,52,0,yaw-aim),turret=kit(ring)
+   rigid('carrierTurret'+lod,ring,()=>{
+    turret.plate(dark,0,0,0,46,9,39);turret.plate(armor,0,9,0,45,14,36)
+    turret.box(team,0,16,0,26,4,26);turret.box(glass,9,20,4,8,6,10)
+   })
+   gun(group(ring,6,10,0,0,u.elevation||0),49)
+   return
+  }
+  if(tank){
+   rigid('tank'+lod,body,()=>{
+    plate(armor,0,22,0,119,21,74)
+    box(armor,50,21,0,16,18,46,0,0,-.36)
+    box(dark,58,17,0,4,5,43,0,0,-.36)
+    for(const s of [-1,1]){
+     if(!far)for(let j=0;j<5;j++){
+      const a=(j-2)*.59
+      box(metal,45*s+11.5*s*Math.cos(a),12+11.5*Math.sin(a),s*28,3,6,16,0,0,a*s)
+      box(metal,-45*s-11.5*s*Math.cos(a),12+11.5*Math.sin(a),s*28,3,6,16,0,0,-a*s)
+     }
+     for(let j=-3;j<=3;j++)box(rim,j*15,28,s*38.8,2,2,1)
+     box(dark,33,35,s*19,22,2,10)
+     for(let j=0;j<4;j++)box(metal,26+j*4,36,s*19,2,2,9)
+    }
+    box(team,-2,31,0,104,7,59)
+    for(const s of [-1,1]){
+     box(dark,0,13,s*28,96,22,15)
+     if(small)box(armor,0,24,s*36,104,13,5)
+     else for(let j=-3;j<=3;j++)box(j===1?team:armor,j*15,24,s*36,14,13,5,0,0,.04)
+     box(mark,15,24,s*39,10,5,1)
+     box(ivory,52,32,s*24,5,4,8)
+    }
+    for(let i=0;i<6;i++)box(black,-49+3*i,35,0,1.8,2,36)
+   })
+   if(!small)for(const s of [-1,1])for(let j=-3;j<=3;j++)wheel(j*15,s,10)
+   if(!far){
+    const belt=group(body,(p*12/(2*Math.PI)%1)*7.5,0,0)
+    rigid('tracks',belt,()=>{
+     const track=kit(belt)
+     for(const s of [-1,1])for(let j=0;j<14;j++)track.box(metal,-51+j*7.5,1,s*28,6,3,17)
+    })
+   }
+   const mount=group(body,0,43,0,yaw-aim,u.elevation||0),b=kit(mount)
+   rigid('tankTurret'+lod,mount,()=>{
+    b.plate(dark,-4,-7,0,60,6,51);b.plate(armor,-4,1,0,77,17,57)
+    b.plate(team,-6,9,0,59,3,43);b.tube(dark,-14,12,-6,21,5,21)
+    b.tube(metal,-14,15,-6,17,2,17);b.box(metal,8,13,9,12,7,11)
+    b.box(glass,14,14,9,2,5,9)
+    b.rod(dark,[-28,5,-14],[-31,40,-14],1.6)
+    for(const s of [-1,1]){
+     b.box(mark,-6,2,s*26,15,5,2)
+     for(let i=0;i<3;i++)b.rod(metal,[10+i*5,1,s*21],[14+i*5,9,s*24],4)
+    }
+   })
+   gun(mount,length,true)
+  }else{
+   rigid('jeep'+lod,body,()=>{
+    box(dark,0,16,0,101,10,46);box(armor,21,26,0,55,17,48)
+    box(team,32,34,0,32,7,47,0,0,-.08)
+    box(glass,9,44,0,30,20,43);box(armor,9,55,0,34,5,48)
+    box(black,49,27,0,3,15,31);box(metal,51,17,0,6,7,51)
+    for(let i=-3;i<=3;i++)box(rim,51,28,i*4,2,12,2)
+    for(const s of [-1,1]){
+     for(const x of [-32,32])box(metal,x,31,s*25,35,5,15)
+     for(const x of [-5,9,21])box(armor,x,44,s*22,4,21,4)
+     box(team,9,27,s*24,26,16,4);box(mark,9,27,s*26,13,4,1)
+     box(ivory,49,31,s*19,4,7,8);box(amber,50,25,s*20,3,3,6)
+     box(black,-48,26,s*17,4,14,9);box(0xeb4539,-50,29,s*17,2,5,7)
+    }
+    for(const s of [-1,1]){
+     rod(metal,[20,41,s*22],[18,45,s*30],2)
+     box(black,18,46,s*30,4,7,6)
+     box(dark,3,36,s*23,7,1.8,2)
+     box(rim,18,49,s*21.7,2,8,1,0,0,-.5)
+     box(black,32,38,s*14,12,2,4,0,0,-.08)
+     box(dark,0,13,s*26,29,3,7)
+     box(dark,24,45,s*10,2,1.6,18,.32)
+    }
+    box(armor,24,44,0,3,20,2)
+    rod(black,[-51,30,-21],[-54,69,-21],1.6)
+    rod(black,[-63,34,0],[-54,34,0],28);rod(rim,[-64,34,0],[-63,34,0],15)
+    // Open rear bed with a standing gunner and independent pintle.
+    box(black,-30,22,0,48,4,42)
+    for(const s of [-1,1]){
+     box(armor,-30,32,s*22,49,20,4)
+     box(team,-30,42,s*22,50,3,5)
+     box(mark,-30,35,s*24,12,4,1)
+    }
+    box(armor,-54,32,0,4,20,47)
+    tube(metal,-24,45,0,5,46,5);tube(dark,-24,24,0,16,4,16)
+   })
+   for(const s of [-1,1]){wheel(32,s,14);wheel(-32,s,14)}
+   const mount=group(body,-24,68,0,yaw-aim)
+   rigid('gunner'+lod,mount,()=>{
+    const crew=kit(mount)
+    crew.plate(armor,-11,-11,0,14,20,17)
+    crew.box(team,-16,-10,0,6,16,14)
+    for(const s of [-1,1]){
+     crew.rod(dark,[-11,-19,s*4],[-8,-30,s*6],6,'limb')
+     crew.rod(armor,[-8,-30,s*6],[-11,-42,s*7],5,'limb')
+     crew.box(black,-10,-42,s*7,9,4,6)
+     crew.ball(team,-10,-4,s*7,7,7,7)
+     crew.rod(armor,[-10,-4,s*7],[-7,-12,s*10],5)
+     crew.rod(dark,[-7,-12,s*10],[2,-3,s*4],5)
+    }
+   })
+   helmet(mount,-10,6,0,.47)
+   gun(group(mount,2,0,0,0,u.elevation||0),length)
+  }
+ }
+ return {begin,model,finish}
+}

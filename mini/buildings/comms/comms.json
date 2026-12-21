@@ -1,0 +1,37 @@
+{
+  "id": "comms",
+  "name": "通信中心",
+  "cost": 220,
+  "hp": 1150,
+  "power": 0,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 3
+  },
+  "model": "comms",
+  "info": "地面部队射程提升 10%",
+  "effects": {
+    "groundRange": 10
+  },
+  "slot": 22,
+  "sounds": {
+    "select": "radio",
+    "build": "radio",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    132,
+    198,
+    264,
+    352
+  ],
+  "upgradeHp": [
+    1322,
+    1495,
+    1668,
+    1840
+  ]
+}

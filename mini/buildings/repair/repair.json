@@ -1,0 +1,37 @@
+{
+  "id": "repair",
+  "name": "维修站",
+  "cost": 180,
+  "hp": 1050,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 1
+  },
+  "model": "repair",
+  "info": "每秒修复最脆弱的相邻建筑 6 点",
+  "effects": {
+    "repair": 6
+  },
+  "slot": 8,
+  "sounds": {
+    "select": "repair",
+    "build": "repair",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    108,
+    162,
+    216,
+    288
+  ],
+  "upgradeHp": [
+    1208,
+    1365,
+    1522,
+    1680
+  ]
+}

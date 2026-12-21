@@ -1,0 +1,38 @@
+{
+  "id": "hangar",
+  "name": "航空维修库",
+  "cost": 230,
+  "hp": 1250,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 2
+  },
+  "model": "hangar",
+  "info": "航空单位部署费减免 15%",
+  "effects": {
+    "airDiscount": 15
+  },
+  "neighbor": "airport",
+  "slot": 18,
+  "sounds": {
+    "select": "select",
+    "build": "takeoff",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    138,
+    207,
+    276,
+    368
+  ],
+  "upgradeHp": [
+    1438,
+    1625,
+    1812,
+    2000
+  ]
+}

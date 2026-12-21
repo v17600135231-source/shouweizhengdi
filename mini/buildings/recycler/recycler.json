@@ -1,0 +1,37 @@
+{
+  "id": "recycler",
+  "name": "回收站",
+  "cost": 160,
+  "hp": 1000,
+  "power": 0,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 2
+  },
+  "model": "recycler",
+  "info": "过关回收击杀赏金的 15%，上限 120 金",
+  "effects": {
+    "salvage": 15
+  },
+  "slot": 12,
+  "sounds": {
+    "select": "coin",
+    "build": "coin",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    96,
+    144,
+    192,
+    256
+  ],
+  "upgradeHp": [
+    1150,
+    1300,
+    1450,
+    1600
+  ]
+}

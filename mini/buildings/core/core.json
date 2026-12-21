@@ -1,0 +1,94 @@
+{
+  "id": "core",
+  "name": "主基地",
+  "transitionMs": 1480,
+  "formByTier": [0, 0, 1, 1, 2],
+  "hp": 3200,
+  "income": 2,
+  "power": 4,
+  "recovery": 500,
+  "damage": 20,
+  "period": 0.26666666666666666,
+  "sounds": {
+    "select": "radio",
+    "upgrade": "transform",
+    "destroy": "collapse"
+  },
+  "mounts": [
+    [
+      195,
+      95
+    ],
+    [
+      195,
+      95
+    ],
+    [
+      190,
+      85
+    ],
+    [
+      189,
+      79
+    ],
+    [
+      209,
+      49
+    ]
+  ],
+  "arsenal": [
+    {
+      "name": "机枪",
+      "cost": 0,
+      "range": 620,
+      "damage": 23,
+      "period": 0.19,
+      "speed": 2400,
+      "sound": "rifle"
+    },
+    {
+      "name": "重机枪",
+      "cost": 260,
+      "range": 720,
+      "damage": 38,
+      "period": 0.16,
+      "speed": 2700,
+      "info": "穿甲重弹",
+      "sound": "rifle"
+    },
+    {
+      "name": "自动榴弹",
+      "cost": 420,
+      "range": 800,
+      "damage": 118,
+      "period": 0.49,
+      "speed": 960,
+      "arc": 145,
+      "splash": 122,
+      "info": "曲射范围压制",
+      "sound": "cannon"
+    },
+    {
+      "name": "双联机炮",
+      "cost": 640,
+      "range": 1020,
+      "damage": 125,
+      "period": 0.215,
+      "speed": 2500,
+      "splash": 95,
+      "info": "双管爆破弹",
+      "sound": "cannon"
+    },
+    {
+      "name": "导弹炮塔",
+      "cost": 950,
+      "range": 1150,
+      "damage": 505,
+      "period": 0.73,
+      "speed": 1500,
+      "splash": 165,
+      "info": "远程制导打击",
+      "sound": "rocket"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "nano",
+  "name": "纳米修复厂",
+  "cost": 290,
+  "hp": 1100,
+  "power": -2,
+  "limit": 1,
+  "unlock": {
+    "blueprint": "training",
+    "level": 3
+  },
+  "model": "nano",
+  "info": "每波修复一座半血邻居 25% 耐久",
+  "effects": {
+    "nano": 25
+  },
+  "slot": 31,
+  "sounds": {
+    "select": "repair",
+    "build": "repair",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    174,
+    261,
+    348,
+    464
+  ],
+  "upgradeHp": [
+    1265,
+    1430,
+    1595,
+    1760
+  ]
+}

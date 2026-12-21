@@ -1,0 +1,37 @@
+{
+  "id": "intel",
+  "name": "情报分析室",
+  "cost": 240,
+  "hp": 960,
+  "power": -2,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 3
+  },
+  "model": "intel",
+  "info": "全军针对装甲与车辆增伤 20%",
+  "effects": {
+    "antiArmor": 20
+  },
+  "slot": 24,
+  "sounds": {
+    "select": "radar",
+    "build": "radar",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    144,
+    216,
+    288,
+    384
+  ],
+  "upgradeHp": [
+    1104,
+    1248,
+    1392,
+    1536
+  ]
+}

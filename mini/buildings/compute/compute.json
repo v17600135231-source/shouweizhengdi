@@ -1,0 +1,38 @@
+{
+  "id": "compute",
+  "name": "超算中心",
+  "cost": 460,
+  "hp": 1000,
+  "power": -4,
+  "limit": 1,
+  "unlock": {
+    "blueprint": "lab",
+    "level": 5
+  },
+  "model": "compute",
+  "info": "预判火力，所有防御塔射速提升 25%",
+  "effects": {
+    "towerRate": 25
+  },
+  "slot": 35,
+  "sounds": {
+    "select": "tech",
+    "build": "tech",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    276,
+    414,
+    552,
+    736
+  ],
+  "upgradeHp": [
+    1150,
+    1300,
+    1450,
+    1600
+  ]
+}

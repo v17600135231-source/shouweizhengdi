@@ -1,0 +1,39 @@
+{
+  "id": "skydeck",
+  "name": "航空浮台",
+  "cost": 350,
+  "hp": 1300,
+  "power": -2,
+  "limit": 1,
+  "unlock": {
+    "blueprint": "airport",
+    "level": 4
+  },
+  "model": "skydeck",
+  "info": "航空单位伤害提升 18%",
+  "effects": {
+    "flight": 18
+  },
+  "requires": "airport",
+  "slot": 34,
+  "sounds": {
+    "select": "select",
+    "build": "takeoff",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    210,
+    315,
+    420,
+    560
+  ],
+  "upgradeHp": [
+    1495,
+    1690,
+    1885,
+    2080
+  ]
+}

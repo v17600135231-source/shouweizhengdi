@@ -1,0 +1,37 @@
+{
+  "id": "dispatch",
+  "name": "物资调度站",
+  "cost": 170,
+  "hp": 980,
+  "power": 0,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 2
+  },
+  "model": "dispatch",
+  "info": "地面部队行军速度提升 20%",
+  "effects": {
+    "march": 20
+  },
+  "slot": 19,
+  "sounds": {
+    "select": "select",
+    "build": "engine",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    102,
+    153,
+    204,
+    272
+  ],
+  "upgradeHp": [
+    1127,
+    1274,
+    1421,
+    1568
+  ]
+}

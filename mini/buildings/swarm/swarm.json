@@ -1,0 +1,39 @@
+{
+  "id": "swarm",
+  "name": "蜂群控制站",
+  "cost": 280,
+  "hp": 1050,
+  "power": -2,
+  "limit": 1,
+  "unlock": {
+    "blueprint": "hive",
+    "level": 3
+  },
+  "model": "swarm",
+  "info": "机巢单位射速提升 30%",
+  "effects": {
+    "swarm": 30
+  },
+  "requires": "hive",
+  "slot": 32,
+  "sounds": {
+    "select": "tech",
+    "build": "tech",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    168,
+    252,
+    336,
+    448
+  ],
+  "upgradeHp": [
+    1208,
+    1365,
+    1522,
+    1680
+  ]
+}

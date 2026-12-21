@@ -1,0 +1,37 @@
+{
+  "id": "substation",
+  "name": "变电站",
+  "cost": 190,
+  "hp": 1150,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 3
+  },
+  "model": "substation",
+  "info": "相邻两座运行负载合计节电 1 点",
+  "effects": {
+    "pair": 1
+  },
+  "slot": 26,
+  "sounds": {
+    "select": "power",
+    "build": "power",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    114,
+    171,
+    228,
+    304
+  ],
+  "upgradeHp": [
+    1322,
+    1495,
+    1668,
+    1840
+  ]
+}

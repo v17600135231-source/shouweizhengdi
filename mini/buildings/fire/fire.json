@@ -1,0 +1,37 @@
+{
+  "id": "fire",
+  "name": "消防站",
+  "cost": 150,
+  "hp": 1100,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 1
+  },
+  "model": "fire",
+  "info": "每 25 秒抢修受损邻居 150 点",
+  "effects": {
+    "rescue": 150
+  },
+  "slot": 20,
+  "sounds": {
+    "select": "repair",
+    "build": "repair",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    90,
+    135,
+    180,
+    240
+  ],
+  "upgradeHp": [
+    1265,
+    1430,
+    1595,
+    1760
+  ]
+}

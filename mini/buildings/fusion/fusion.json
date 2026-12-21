@@ -1,0 +1,36 @@
+{
+  "id": "fusion",
+  "name": "聚变电站",
+  "cost": 360,
+  "hp": 1650,
+  "power": 10,
+  "limit": 2,
+  "unlock": {
+    "blueprint": "lab",
+    "level": 3
+  },
+  "model": "fusion",
+  "info": "独立供电 10 点，实验室失效仍工作",
+  "effects": {},
+  "slot": 30,
+  "sounds": {
+    "select": "tech",
+    "build": "tech",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    216,
+    324,
+    432,
+    576
+  ],
+  "upgradeHp": [
+    1898,
+    2145,
+    2392,
+    2640
+  ]
+}

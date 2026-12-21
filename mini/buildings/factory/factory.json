@@ -1,0 +1,35 @@
+{
+  "id": "factory",
+  "name": "战车工厂",
+  "cost": 220,
+  "hp": 1800,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 0
+  },
+  "model": "factory",
+  "info": "生产吉普、战车及装甲单位",
+  "effects": {},
+  "slot": 2,
+  "sounds": {
+    "select": "select",
+    "build": "engine",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    132,
+    198,
+    264,
+    352
+  ],
+  "upgradeHp": [
+    2070,
+    2340,
+    2610,
+    2880
+  ]
+}

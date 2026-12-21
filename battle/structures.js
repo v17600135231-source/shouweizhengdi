@@ -1,0 +1,344 @@
+import {foundation,deckPalette} from './foundation.js'
+import {expansion,assembly} from './expansion.js'
+import {coreMotion} from './coreMotion.js'
+import coreConfig from '../mini/buildings/core/core.json' with {type:'json'}
+import {structureBuilder} from './structureGeometry.js'
+import {barrel} from '../mini/buildings/core/core.js'
+import {prefabs} from '../mini/buildings/models.js'
+import {facilityArt} from './facilityArt.js'
+import {gun,mounts} from './towers.js'
+import * as T from 'three'
+
+// Bake each facility once and reuse its colored mesh on all occupied pads.
+export function structures(scene){
+ const steel=0x425669,blue=0x237ca3,cyan=0x67daef,ink=0x202d38,roof=0x91a4ac,gold=0xf1b449,white=0xf2eac6
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.17,flatShading:true})
+ const hex=new T.CylinderGeometry(1,1,1,6)
+ const wall=new T.MeshStandardMaterial({map:deckPalette(hex),roughness:.77,flatShading:true})
+ const paving=new T.MeshStandardMaterial({color:0x536b71,roughness:.95})
+ const cache=new Map(),modules=new Map()
+ const legacy=['core','mine','barracks','factory','airport']
+ const facilityMeshes=new Set(),offscreen=new Set()
+ const levels=new Map()
+ function facilityKey(model,level){
+  if(level<=1)return model
+  let keys=levels.get(model)
+  if(!keys){
+   keys=[null,model,Symbol(),Symbol(),Symbol(),Symbol()]
+   levels.set(model,keys)
+  }
+  return keys[level]
+ }
+ const moduleKey=b=>b.assemblyKey??b.site??b
+ const deckKey=Symbol('coreDeck')
+ const coreKeys=coreConfig.formByTier.map((_,i)=>i?Symbol('core'+i):0)
+ function geometry(kind,tier=0,level=1){
+  const key=kind===0?(tier===-1?deckKey:coreKeys[tier]):facilityKey(kind,level)
+  if(cache.has(key))return cache.get(key)
+  const {box,tube,finish}=structureBuilder()
+  const r=kind===0?245:194
+  if(typeof kind==='string'&&kind!=='coreBarrel'){
+   facilityArt(kind,box,tube)
+  }else if(kind==='coreBarrel'){
+   barrel({tube,ink,roof,steel})
+  }else if(kind>=10){
+   // Rotating mount, local +X points down the barrel.
+   const type=kind-10
+   tube(ink,0,2,0,69,12,69);tube(blue,0,10,0,63,9,63)
+   box(steel,-9,23,0,45,24,38)
+   if(type===0||type===1){
+    const heavy=type===1
+    box(blue,-6,33,0,46,25,35)
+    box(ink,4,49,0,21,10,20);box(cyan,15,49,0,2,6,14)
+    for(const a of [-1,1]){
+     box(steel,-4,30,a*24,39,28,11)
+     box(gold,-5,37,a*30,27,4,2)
+     if(!heavy)continue
+     const z=a*10
+     tube(ink,49,35,z,10,83,10,Math.PI/2)
+     for(let j=0;j<5;j++)tube(roof,23+j*6,35,z,13,3,13,Math.PI/2)
+     tube(steel,86,35,z,15,18,15,Math.PI/2)
+    }
+   }else if(type===4){
+    for(const a of [-1,1]){
+     box(steel,0,44,a*25,86,42,42,.28)
+     box(blue,0,66,a*25,86,4,43,.28)
+     for(const h of [0,17])for(const j of [-1,1]){
+      tube(ink,44-h*.28,48+h,a*25+j*10,18,10,18,.28-Math.PI/2)
+      tube(gold,49-h*.28,49+h,a*25+j*10,11,5,11,.28-Math.PI/2)
+     }
+    }
+   }else{
+    const elevated=type===6,rail=type===4
+    for(const a of [-1,1]){
+     box(blue,-7,27,a*24,42,32,12)
+     box(white,0,33,a*31,18,6,3)
+     box(ink,-17,42,a*22,20,6,9)
+     if(type===2||type===5)continue
+     const v=elevated?.58:0
+     tube(ink,37,elevated?50:29,a*13,13,84,13,v-Math.PI/2)
+     tube(steel,65,elevated?68:29,a*13,18,21,18,v-Math.PI/2)
+     box(rail?cyan:gold,36,elevated?56:35,a*13,54,4,7,v)
+    }
+    if(type===2||type===5){
+     tube(ink,42,30,0,15,86,15,Math.PI/2)
+     for(let j=0;j<4;j++)tube(roof,22+j*10,30,0,18,4,18,Math.PI/2)
+     box(ink,1,43,0,24,14,20);box(cyan,14,43,0,4,8,13)
+    }
+    box(rail?cyan:gold,-22,40,0,13,7,28)
+   }
+  }else{
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6
+   tube(i%3?roof:gold,Math.cos(a)*r*.46,16,Math.sin(a)*r*.46,6,4,6)
+  }
+  tube(ink,0,5,0,r,10,r);tube(steel,0,12,0,r-10,7,r-10)
+  for(const s of [-1,1]){
+   box(cyan,0,16,s*r*.42,52,2,6)
+   box(cyan,s*r*.42,16,0,6,2,52)
+  }
+  // Baked service panels, perimeter lights and safety stripes share the base batch.
+  for(const side of [-1,1]){
+   for(const x of [-42,42]){
+    box(ink,x,18,side*69,27,5,9)
+    for(let j=-1;j<=1;j++)box(j===0?white:gold,x+8*j,21,side*69,5,2,7)
+   }
+   box(steel,side*76,22,0,9,12,52)
+   for(let j=-3;j<=3;j++)box(ink,side*76,29,j*6,7,2,3)
+   tube(gold,side*75,31,29,5,15,5);tube(white,side*75,40,29,6,4,6)
+  }
+  if(kind<=4&&tier!==-1){
+   const name=legacy[kind]
+   prefabs[name]({box,tube,steel,blue,cyan,roof,gold,white,ink},coreConfig.formByTier[tier],tier)
+  }
+  if(kind===5||kind===6){
+   tube(ink,0,33,0,126,35,126);tube(steel,0,53,0,111,14,111)
+   tube(kind===5?gold:cyan,0,62,0,100,6,100);tube(roof,0,70,0,94,11,94)
+   for(const a of [-1,1])for(const b of [-1,1]){
+    box(blue,a*48,34,b*48,24,37,24)
+    box(white,a*48,51,b*48,25,6,25)
+   }
+  }
+  }
+  if(level>1){
+   const id=legacy[kind]??kind
+   for(let n=2;n<=level;n++)expansion(id,n,{box,tube})
+  }
+  if((kind>=1&&kind<=4)||(typeof kind==='string'&&kind!=='coreBarrel'))facilityMeshes.add(key)
+  const merged=finish();cache.set(key,merged);return merged
+ }
+ // Batch by geometry. Only upload matrices for a moving or changed batch.
+ const batches=new Map(),pose=new T.Object3D()
+ let owner=null
+ function place(key,shape,mat,x,y,z,w=1,h=1,d=1,yaw=0,pitch=0){
+  let batch=batches.get(key)
+  if(!batch||batch.size===batch.mesh.instanceMatrix.count){
+   // Only the shared foundations need a slot per tile. Grow repeated
+   // models on demand, retaining capacity when the camera pans away.
+   const old=batch?.mesh
+   const slots=old?.instanceMatrix.count
+   const capacity=slots?(slots===32?37:slots*2):shape===hex?37:
+    key==='gateLeaf'||typeof key==='string'&&key.startsWith('panel:')?8:1
+   const mesh=new T.InstancedMesh(shape,mat,capacity)
+   mesh.userData.owners=old?.userData.owners??[]
+   mesh.userData.structure=key!=='plot'
+   // The solid hex already casts the full silhouette. Small attached details
+   // still receive light and shadows without a second geometry pass.
+   mesh.receiveShadow=true
+   mesh.castShadow=key!=='gateLeaf'&&key!=='plot'&&
+    !(typeof key==='string'&&/^(rim|portal|panel):/.test(key))
+   mesh.frustumCulled=false
+   mesh.matrixAutoUpdate=false
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   if(old){
+    mesh.instanceMatrix.array.set(old.instanceMatrix.array)
+    scene.remove(old)
+    old.dispose()
+    batch.mesh=mesh
+    batch.dirty=true
+   }else{
+    batch={mesh,size:0,count:0,dirty:false}
+    batches.set(key,batch)
+   }
+   scene.add(mesh)
+  }
+  const {mesh}=batch,i=batch.size++
+  if(mesh.material!==mat)mesh.material=mat
+  mesh.userData.owners[i]=owner
+  // Most placements are translation + scale only. Avoid composing
+  // quaternions and checking sixteen elements for every stationary tile.
+  if(!yaw&&!pitch){
+   const a=mesh.instanceMatrix.array,k=i*16
+   x=Math.fround(x);y=Math.fround(y);z=Math.fround(z)
+   w=Math.fround(w);h=Math.fround(h);d=Math.fround(d)
+   if(a[k+12]===x&&a[k+13]===y&&a[k+14]===z&&
+      a[k]===w&&a[k+5]===h&&a[k+10]===d&&
+      !a[k+1]&&!a[k+2]&&!a[k+4]&&!a[k+6]&&!a[k+8]&&!a[k+9])return
+   a[k]=w;a[k+5]=h;a[k+10]=d
+   a[k+12]=x;a[k+13]=y;a[k+14]=z
+   a[k+1]=a[k+2]=a[k+4]=a[k+6]=a[k+8]=a[k+9]=0
+   batch.dirty=true
+   return
+  }
+  pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.set(0,yaw,pitch,'YXZ');pose.updateMatrix()
+  const data=mesh.instanceMatrix.array,m=pose.matrix.elements
+  for(let j=0;j<16;j++)if(data[i*16+j]!==Math.fround(m[j])){
+   mesh.setMatrixAt(i,pose.matrix);batch.dirty=true;break
+  }
+ }
+ let transform,facade
+ function drawModel(b,tier,mat,h,rise){
+   const {x,y:z,kind}=b,model=b.model??kind
+   const level=kind>=1&&kind<=4?Math.max(1,Math.min(5,b.level||1)):1
+   const shown=b.assembly!=null?level-1:level
+   place(model===0?coreKeys[tier]:facilityKey(model,shown),geometry(model,tier,shown),mat,x,h+1,z,1,rise,1)
+   if(b.assembly!=null&&level>1){
+    // Clip planes are local to a site: adjacent decks may have different heights.
+    const key=moduleKey(b)
+    const stage=facilityKey(model,level)
+    let module=modules.get(key)
+    if(module?.stage!==stage){
+     if(module)releaseModule(module)
+     module={stage,...assembly(legacy[model]??model,level,material)}
+     modules.set(key,module)
+    }
+    module.active=true
+    module.draw(place,b,h+1)
+   }
+   const w=gun(b)
+   if(w){
+    const k=10+(kind||tier),yaw=b.yaw??0
+    const kick=k===10?0:6*Math.max(0,1-(w.period-b.cd)/.1)
+    const pitch=kind||k===10?0:b.pitch||0
+    const pivot=pitch?mounts[tier][0]-160:0
+    const shift=pivot*Math.sin(pitch)-kick*Math.cos(pitch)
+    const height=h+(kind?76:160)*rise+pivot*(1-Math.cos(pitch))-kick*Math.sin(pitch)
+    place(k,geometry(k),mat,x+shift*Math.cos(yaw),height,z+shift*Math.sin(yaw),1,rise,1,-yaw,pitch)
+    if(k===10){
+     const pitch=b.pitch||0,travel=b.recoil||0,back=travel*Math.cos(pitch)
+     place('coreBarrel',geometry('coreBarrel'),mat,x-back*Math.cos(yaw),
+      h+195-travel*Math.sin(pitch),z-back*Math.sin(yaw),1,1,1,-yaw,pitch)
+    }
+   }
+ }
+ function retire(key){
+  const batch=batches.get(key)
+  if(!batch)return
+  scene.remove(batch.mesh)
+  batch.mesh.dispose()
+  batch.mesh.geometry.dispose()
+  cache.delete(key);batches.delete(key);facilityMeshes.delete(key)
+ }
+ let settledTier
+ function releaseShape(shape){
+  const batch=batches.get(shape)
+  if(batch){scene.remove(batch.mesh);batch.mesh.dispose();batches.delete(shape)}
+  shape.dispose()
+ }
+ function releaseModule(module){
+  for(const {shape} of module.parts)releaseShape(shape)
+  module.mat.dispose()
+ }
+ const bounds=new T.Box3()
+ return (base,frustum)=>{
+  if(!base)return
+  offscreen.clear()
+  const r=base.radius
+  for(const s of base.sites)if(s.owned&&!(s.unit?.hp>0))place('plot',hex,paving,s.x,1,s.y,r,5,r)
+  for(let bi=-1;bi<base.buildings.length;bi++){
+   const b=bi<0?base.core:base.buildings[bi]
+   if(b.hp<=0)continue
+   owner=b.site
+   const {x,y:z,kind}=b
+   const prev=b.deck??b.lift
+   const deck=b.deck=b.animatedHeight??(Math.abs(prev-b.lift)<.05?b.lift:prev+(b.lift-prev)*.12)
+   const progress=b.construction??1
+   const h=5+(deck-5)*Math.min(1,progress*2.5)
+   const rise=Math.max(.001,(progress-.1)/.9)
+   if(frustum){
+    bounds.min.set(x-r-50,0,z-r-50)
+    bounds.max.set(x+r+50,h+260,z+r+50)
+    if(!frustum.intersectsBox(bounds)){
+     if(kind>=1&&kind<=4){
+      const level=b.level||1
+      offscreen.add(facilityKey(b.model??kind,b.assembly!=null?level-1:level))
+      if(b.assembly!=null){
+       const module=modules.get(moduleKey(b))
+       if(module&&module.stage===facilityKey(b.model??kind,level))module.active=true
+      }
+     }
+     continue
+    }
+   }
+   place('wall',hex,wall,x,(h+1.5)/2,z,r,h+1.5,r)
+   if(b.exposed!=null){
+    facade??=foundation(place,material)
+    facade(b,h,r)
+   }
+   if(kind===0&&b.upgradeFrom!=null){
+    transform??=coreMotion(material,{steel,blue,cyan,roof,gold,white,ink},place,geometry,deckKey)
+    transform(b,h)
+   }else drawModel(b,b.tier??0,material,h,rise)
+  }
+  for(const [key,module] of modules){
+   if(module.active)module.active=false
+   else{releaseModule(module);modules.delete(key)}
+  }
+  if(transform&&base.core.upgradeFrom==null){
+   transform.dispose(releaseShape)
+   transform=null
+  }
+  const tier=base.core.tier??0
+  if(base.core.upgradeFrom==null&&settledTier!==tier){
+   // Do this only at a level boundary. A hidden gun can still be needed
+   // when the camera returns or during the next phase of a transformation.
+   for(let i=0;i<coreKeys.length;i++)if(i!==tier){
+    retire(coreKeys[i])
+    retire(10+i)
+   }
+   if(tier!==0)retire('coreBarrel')
+   retire(deckKey)
+   settledTier=tier
+  }else if(base.core.upgradeFrom!=null)settledTier=undefined
+  for(const [key,batch] of batches){
+   // Retire superseded level meshes after their final owner changes level.
+   if(!batch.size&&facilityMeshes.has(key)&&!offscreen.has(key)){
+    retire(key)
+    continue
+   }
+   batch.mesh.count=batch.size;batch.mesh.visible=batch.size>0
+   if(batch.dirty||batch.count!==batch.size){
+    if(batch.size<batch.count)batch.mesh.userData.owners.length=batch.size
+    batch.mesh.boundingSphere=null;batch.count=batch.size
+    if(batch.dirty)batch.mesh.instanceMatrix.needsUpdate=true
+   }
+   batch.dirty=false;batch.size=0
+  }
+ }
+}
+
+// Render the catalogue once, before the shared renderer is attached to the field.
+export function buildingIcons(renderer,models){
+ if(!renderer)return []
+ const scene=new T.Scene(),show=structures(scene)
+ const key=new T.DirectionalLight(0xfff1cc,3.2),rim=new T.DirectionalLight(0x9be5ff,3)
+ key.position.set(250,500,300);rim.position.set(-280,170,-260)
+ scene.add(key,rim,new T.HemisphereLight(0xe4f2ff,0xa2a2c4,2.1))
+ const icons=[]
+ renderer.setSize(240,176,false)
+ for(let i=0;i<(models?.length??11);i++){
+  const kind=models?2:i>6?0:i
+  const b={model:models?.[i],x:0,y:0,lift:8,hp:1,cd:0,kind,tier:i>6?i-6:0}
+  show({core:b,sites:[],buildings:[],radius:kind?112:129})
+  const h=kind?119:163,mid=kind?60:97
+  const camera=new T.OrthographicCamera(-h*240/176,h*240/176,h,-h,1,2400)
+  camera.position.set(-235,mid+320,490);camera.lookAt(0,mid,0)
+  renderer.render(scene,camera)
+  const canvas=document.createElement('canvas')
+  canvas.width=renderer.domElement.width;canvas.height=renderer.domElement.height
+  canvas.getContext('2d').drawImage(renderer.domElement,0,0)
+  icons.push(canvas)
+ }
+ for(const o of scene.children)if(o.isMesh){o.dispose();o.geometry.dispose();for(const m of [].concat(o.material))m.dispose()}
+ return icons
+}

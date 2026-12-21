@@ -1,0 +1,37 @@
+{
+  "id": "supply",
+  "name": "补给仓",
+  "cost": 130,
+  "hp": 1150,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 1
+  },
+  "model": "supply",
+  "info": "相邻兵工厂或车厂使对应部队射速提升 15%",
+  "effects": {
+    "supply": 15
+  },
+  "slot": 11,
+  "sounds": {
+    "select": "select",
+    "build": "build",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    78,
+    117,
+    156,
+    208
+  ],
+  "upgradeHp": [
+    1322,
+    1495,
+    1668,
+    1840
+  ]
+}

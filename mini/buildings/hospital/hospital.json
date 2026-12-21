@@ -1,0 +1,37 @@
+{
+  "id": "hospital",
+  "name": "战地医院",
+  "cost": 180,
+  "hp": 1100,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 1
+  },
+  "model": "hospital",
+  "info": "每秒恢复主基地 4 点耐久",
+  "effects": {
+    "heal": 4
+  },
+  "slot": 13,
+  "sounds": {
+    "select": "repair",
+    "build": "repair",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    108,
+    162,
+    216,
+    288
+  ],
+  "upgradeHp": [
+    1265,
+    1430,
+    1595,
+    1760
+  ]
+}

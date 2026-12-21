@@ -1,0 +1,37 @@
+{
+  "id": "mine",
+  "name": "矿场",
+  "cost": 120,
+  "hp": 1200,
+  "power": 0,
+  "limit": 3,
+  "unlock": {
+    "clearZone": 0
+  },
+  "model": "mine",
+  "info": "自动产金，最高每秒 34 金",
+  "effects": {
+    "income": 5
+  },
+  "slot": 0,
+  "sounds": {
+    "select": "coin",
+    "build": "coin",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeRates": [
+    9,
+    15,
+    23,
+    34
+  ],
+  "upgradeCosts": [
+    180,
+    270,
+    400,
+    550
+  ]
+}

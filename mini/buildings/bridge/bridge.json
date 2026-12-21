@@ -1,0 +1,46 @@
+{
+  "id": "bridge",
+  "name": "桥梁控制室",
+  "cost": 200,
+  "hp": 1250,
+  "power": 0,
+  "limit": 1,
+  "unlock": {
+    "clearZone": 4
+  },
+  "model": "bridge",
+  "info": "阻滞地面敌军，移速降低 15%",
+  "effects": {
+    "slowGround": 15
+  },
+  "zones": [
+    2,
+    3,
+    4,
+    5,
+    8,
+    11,
+    12
+  ],
+  "slot": 27,
+  "sounds": {
+    "select": "select",
+    "build": "build",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    120,
+    180,
+    240,
+    320
+  ],
+  "upgradeHp": [
+    1438,
+    1625,
+    1812,
+    2000
+  ]
+}

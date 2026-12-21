@@ -1,0 +1,44 @@
+{
+  "id": "port",
+  "name": "港口调度台",
+  "cost": 210,
+  "hp": 1300,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 4
+  },
+  "model": "port",
+  "info": "地面载具射速提升 15%",
+  "effects": {
+    "vehicleRate": 15
+  },
+  "requires": "factory",
+  "zones": [
+    4,
+    8,
+    11,
+    12
+  ],
+  "slot": 29,
+  "sounds": {
+    "select": "select",
+    "build": "engine",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    126,
+    189,
+    252,
+    336
+  ],
+  "upgradeHp": [
+    1495,
+    1690,
+    1885,
+    2080
+  ]
+}

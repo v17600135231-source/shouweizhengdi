@@ -1,0 +1,43 @@
+{
+  "id": "pump",
+  "name": "排水泵站",
+  "cost": 160,
+  "hp": 1200,
+  "power": -1,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 4
+  },
+  "model": "pump",
+  "info": "加固基地，建筑受伤降低 10%",
+  "effects": {
+    "shield": 10
+  },
+  "zones": [
+    4,
+    8,
+    11,
+    12
+  ],
+  "slot": 28,
+  "sounds": {
+    "select": "repair",
+    "build": "repair",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    96,
+    144,
+    192,
+    256
+  ],
+  "upgradeHp": [
+    1380,
+    1560,
+    1740,
+    1920
+  ]
+}

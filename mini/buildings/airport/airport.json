@@ -1,0 +1,35 @@
+{
+  "id": "airport",
+  "name": "机场",
+  "cost": 260,
+  "hp": 1400,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 0
+  },
+  "model": "airport",
+  "info": "部署飞机，离地后自动巡查",
+  "effects": {},
+  "slot": 3,
+  "sounds": {
+    "select": "select",
+    "build": "takeoff",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    156,
+    234,
+    312,
+    416
+  ],
+  "upgradeHp": [
+    1610,
+    1820,
+    2030,
+    2240
+  ]
+}

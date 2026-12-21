@@ -1,0 +1,38 @@
+{
+  "id": "relay",
+  "name": "信号中继站",
+  "cost": 150,
+  "hp": 850,
+  "power": 0,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 3
+  },
+  "model": "relay",
+  "info": "与雷达站协同，防御塔射程再加 15%",
+  "effects": {
+    "towerRange": 15
+  },
+  "neighbor": "radar",
+  "slot": 23,
+  "sounds": {
+    "select": "radar",
+    "build": "radar",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    90,
+    135,
+    180,
+    240
+  ],
+  "upgradeHp": [
+    978,
+    1105,
+    1232,
+    1360
+  ]
+}

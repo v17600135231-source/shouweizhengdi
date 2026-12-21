@@ -1,0 +1,731 @@
+{
+  "version": "1.4-draft",
+  "buildings": [
+    {
+      "id": "mine",
+      "name": "矿场",
+      "era": "modern",
+      "role": "经济",
+      "cost": 120,
+      "hp": 1200,
+      "power": 0,
+      "limit": 3,
+      "unlock": {
+        "clearZone": 0
+      },
+      "always": true,
+      "upgrade": "mine",
+      "placement": "任意",
+      "effect": "每秒产 5/9/15/23/34 金，升级费 180/270/400/550。详情显示下一级增收及回本秒数。",
+      "offline": "毁坏即停产；迁移保留小数时间。",
+      "visual": "黄黑吊臂、矿斗按入账节奏倾倒",
+      "acceptance": "三级运行 10 秒只计本矿 150 金"
+    },
+    {
+      "id": "barracks",
+      "name": "兵工厂",
+      "era": "modern",
+      "role": "生产",
+      "cost": 160,
+      "hp": 1450,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 0
+      },
+      "always": true,
+      "upgrade": "branch",
+      "placement": "任意",
+      "effect": "每厂一条步兵线。战区第一小关首次建成，免费部署 10 名步枪兵，均匀围绕基地。训练中心提供高级兵种。",
+      "offline": "失去邻接只暂停对应高级订单，拆厂不得重领新兵。",
+      "visual": "双坡蓝顶、两扇白条纹卷门",
+      "acceptance": "建第二座后免费总数仍为 10"
+    },
+    {
+      "id": "factory",
+      "name": "战车工厂",
+      "era": "modern",
+      "role": "生产",
+      "cost": 220,
+      "hp": 1800,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 0
+      },
+      "always": true,
+      "upgrade": "branch",
+      "placement": "任意",
+      "effect": "每厂一条车线，轻中重车分别占 2/3/5 人口。优先寻找朝集结方向的可达外侧空位。",
+      "offline": "出口受阻保留成品，显示等待出厂，禁止叠车。",
+      "visual": "橙色双排气塔、宽履带出口",
+      "acceptance": "堵住出口再疏通只出一辆"
+    },
+    {
+      "id": "airport",
+      "name": "机场",
+      "era": "modern",
+      "role": "生产",
+      "cost": 260,
+      "hp": 1400,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 0
+      },
+      "always": true,
+      "upgrade": "branch",
+      "placement": "任意",
+      "effect": "每座提供 2 通用机位、1 通道。战机与直升机各占 1 位。起飞后依各自航路巡查，遇敌拦截。",
+      "offline": "被毁停止起飞，在空机完成当前任务后按距离转场，无空位撤离。",
+      "visual": "白色 H 平台、流向灯和风向袋",
+      "acceptance": "两架战机已占满时第三架不扣款"
+    },
+    {
+      "id": "lab",
+      "name": "科技实验室",
+      "era": "modern",
+      "role": "科技",
+      "cost": 240,
+      "hp": 1100,
+      "power": -2,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": true,
+      "upgrade": "branch",
+      "placement": "任意",
+      "effect": "开放四系战区研究、未来设施建造及未来单位生产。永久图纸不在此升级。",
+      "offline": "失效暂停研究与高级订单，保留成果、在场部队及已供电的未来建筑。",
+      "visual": "青色环形反应舱、分段灯带",
+      "acceptance": "重建后不重复收研究费"
+    },
+    {
+      "id": "generator",
+      "name": "发电站",
+      "era": "modern",
+      "role": "能源",
+      "cost": 140,
+      "hp": 1050,
+      "power": 6,
+      "limit": 3,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": true,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "持续供 6 电，独立并网，建造无需用电。预览被毁时会停运的设备。",
+      "offline": "被毁立即重算供需，不产生连锁爆炸。",
+      "visual": "双转子、黄铜母线",
+      "acceptance": "单座加主基地供电为 10"
+    },
+    {
+      "id": "battery",
+      "name": "蓄能站",
+      "era": "modern",
+      "role": "能源",
+      "cost": 170,
+      "hp": 950,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "电网有至少 1 点余量时每 45 战斗秒存 1 格，上限 1。消耗一格立即刷新一个已解锁支援技能，或指定相邻近防炮清热。",
+      "offline": "两用途共享库存；缺余电停止充能，保留进度。",
+      "visual": "三块电容、逐段琥珀灯",
+      "acceptance": "充满后再等 90 秒仍为 1 格"
+    },
+    {
+      "id": "radar",
+      "name": "雷达站",
+      "era": "modern",
+      "role": "侦察",
+      "cost": 150,
+      "hp": 920,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 3
+      },
+      "always": false,
+      "upgrade": "branch",
+      "placement": "任意",
+      "effect": "指定相邻的两个方向，识别该区隐形目标并提前一波提示精英入场时刻。保留全军射程乘 1.2 一次。",
+      "offline": "失效撤销自身视野；其他雷达覆盖仍在。",
+      "visual": "旋转网面碟、青色扇形脉冲",
+      "acceptance": "两站时 100 射程只变 120"
+    },
+    {
+      "id": "repair",
+      "name": "维修站",
+      "era": "modern",
+      "role": "后勤",
+      "cost": 180,
+      "hp": 1050,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": false,
+      "upgrade": "branch",
+      "placement": "任意",
+      "effect": "每战斗秒把 6 点耐久分给一个相邻受损友方建筑，可包含主基地，按剩余比例最低优先。",
+      "offline": "不修自己和废墟；无目标不储存治疗。",
+      "visual": "白十字检修棚、短机械臂",
+      "acceptance": "非邻接基地不再全图回血"
+    },
+    {
+      "id": "supply",
+      "name": "补给仓",
+      "era": "modern",
+      "role": "后勤",
+      "cost": 130,
+      "hp": 1150,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "相邻兵工厂与战车工厂出厂单位换弹用时乘 0.85，单位绑定原厂，每次开始换弹时检查。",
+      "offline": "原厂或仓库失效，下次换弹恢复原值。",
+      "visual": "帆布顶、三列弹药箱",
+      "acceptance": "两仓相邻仍把 2 秒缩为 1.7 秒"
+    },
+    {
+      "id": "hive",
+      "name": "无人机巢",
+      "era": "modern",
+      "role": "生产",
+      "cost": 260,
+      "hp": 1100,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 4
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "每巢容纳 1 群，全区默认同时指挥 1 群。普通侦察群随巢可用，未来四群另需图纸，换群前先召回。",
+      "offline": "被毁时转入空巢，否则撤离。普通机场无人机仍占机位。",
+      "visual": "六孔竖井、开合蜂窝盖",
+      "acceptance": "两巢无控制站时第二群待命"
+    },
+    {
+      "id": "recycler",
+      "name": "回收站",
+      "era": "modern",
+      "role": "经济",
+      "cost": 160,
+      "hp": 1000,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "存活且运行期间登记永久损失的已付费友军。过关仍存活则返实付合计的 15%，向下取整，每关最多 120 金。",
+      "offline": "免费、试用、已救回、撤离和未交付订单不计。重建不继承旧站记录。",
+      "visual": "叉形磁吊、废料压机",
+      "acceptance": "实损 500 金结算 75，重复结算为零"
+    },
+    {
+      "id": "hospital",
+      "name": "战地医院",
+      "era": "modern",
+      "role": "救援",
+      "cost": 180,
+      "hp": 1100,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "每波每院 2 床。接收距医院 2 格内的重伤步兵，外圈由救护单位送达。下波开始按 50% 血量归队，保留人口。",
+      "offline": "被毁时先转空床，剩余退回伤员状态；满床不重复收治。",
+      "visual": "白底红十字、双担架位",
+      "acceptance": "3 人同时送到只接收 2 人"
+    },
+    {
+      "id": "training",
+      "name": "训练中心",
+      "era": "modern",
+      "role": "生产",
+      "cost": 210,
+      "hp": 1200,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "邻接兵工厂",
+      "effect": "每关整备指定一支无专长步兵队，试用本兵种一项三级专长一关。相邻兵工厂可训练本线未来兵种。",
+      "offline": "失去相邻关系暂停订单；已授予的试用持续至本关结束。",
+      "visual": "靶墙、短障碍道、黄标线",
+      "acceptance": "迁走兵工厂后高级订单停止，普通步兵仍可训练"
+    },
+    {
+      "id": "reserve",
+      "name": "预备役营地",
+      "era": "modern",
+      "role": "生产",
+      "cost": 160,
+      "hp": 1100,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "有兵工厂",
+      "effect": "按原价预付一支已解锁现代步兵队，立即预占人口。战斗或波间点选可达扇区立即部署。",
+      "offline": "跨关保留，营地被毁未调用的订单全额退一次。",
+      "visual": "两排帐篷、升降旗杆",
+      "acceptance": "65 金预订步枪兵，调用不再扣款"
+    },
+    {
+      "id": "garageMod",
+      "name": "车辆改装厂",
+      "era": "modern",
+      "role": "生产",
+      "cost": 250,
+      "hp": 1450,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "邻接战车工厂",
+      "effect": "每次整备为 1 辆在场地面车换装。越野使地形减速幅度减半，加固使最大耐久增加 15%，按比例换算现有耐久。",
+      "offline": "新套件替换旧套件；失去厂房后保留已装套件。",
+      "visual": "举升架、吊挂履带",
+      "acceptance": "半血车来回切换不能回满血"
+    },
+    {
+      "id": "garage",
+      "name": "前线车库",
+      "era": "modern",
+      "role": "机动",
+      "cost": 190,
+      "hp": 1350,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "有战车工厂",
+      "effect": "停入 1 辆现有轻车，仍占人口。指定一个方向，首名该方向敌人入场后自动出车。",
+      "offline": "被毁时驻车扣最大耐久 30%，存活则就近驶出。",
+      "visual": "半埋式车棚、黄色警灯",
+      "acceptance": "其他方向入侵不提前出车"
+    },
+    {
+      "id": "helipad",
+      "name": "直升机坪",
+      "era": "modern",
+      "role": "航空",
+      "cost": 210,
+      "hp": 1050,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "有机场",
+      "effect": "增加 1 个独立旋翼位和 1 条旋翼起降通道，指定所属机场。可直接起飞救援直升机。",
+      "offline": "无存活机场时停止起飞，已出动旋翼机可降落待命。",
+      "visual": "单圆坪、四角灯柱",
+      "acceptance": "通用机位满时仍可起飞一架救援直升机"
+    },
+    {
+      "id": "hangar",
+      "name": "航空维修库",
+      "era": "modern",
+      "role": "航空",
+      "cost": 230,
+      "hp": 1250,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "邻接机场",
+      "effect": "每波为绑定机场首架受损返航机修复最大耐久的 25%，占用通道 3 秒。一座机场只能绑定一库。",
+      "offline": "失去相邻关系停止接单，中断时不治疗，退回本波次数。",
+      "visual": "拱形机库、折叠检修梯",
+      "acceptance": "同波第二架正常补给但不回血"
+    },
+    {
+      "id": "dispatch",
+      "name": "物资调度站",
+      "era": "modern",
+      "role": "机动",
+      "cost": 170,
+      "hp": 980,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "至少两处道路集结点",
+      "effect": "每关一次，调派连续 5 秒未开火也未受击的地面小队，经道路以 1.5 倍速度移动，途中无法开火。",
+      "offline": "断路时停在最后合法节点，恢复自卫，不返次数。",
+      "visual": "货运吊台、双向箭头",
+      "acceptance": "出发前断路不能消耗次数"
+    },
+    {
+      "id": "fire",
+      "name": "消防站",
+      "era": "modern",
+      "role": "救援",
+      "cost": 150,
+      "hp": 1100,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 1
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "自动扑灭相邻一格火灾，优先燃烧中的己方设施，其次剩余耐久比例最低者，冷却 25 战斗秒。",
+      "offline": "无火不耗冷却，不能修复已烧掉的耐久。",
+      "visual": "红色卷管、可转向水炮",
+      "acceptance": "两处同时起火仅扑灭一处"
+    },
+    {
+      "id": "weather",
+      "name": "气象站",
+      "era": "modern",
+      "role": "侦察",
+      "cost": 140,
+      "hp": 850,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 2
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "提前一波显示下一次风向、沙尘或暴雨的起止时刻及受限机型。第一波在整备显示。",
+      "offline": "被毁后保留已知预报，后续只显示公共预警。",
+      "visual": "风杯、条纹测风杆",
+      "acceptance": "晴天显示无天气影响，不推荐携带"
+    },
+    {
+      "id": "comms",
+      "name": "通信中心",
+      "era": "modern",
+      "role": "指挥",
+      "cost": 220,
+      "hp": 1150,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "额外保存 1 组编队命令，点选在巡逻和护送间切换。逐队检查目标是否合法。",
+      "offline": "干扰期间停止自动切换，手动命令优先。",
+      "visual": "双天线、展开地图台",
+      "acceptance": "目标车队撤离后切换不清空现有命令"
+    },
+    {
+      "id": "relay",
+      "name": "信号中继站",
+      "era": "modern",
+      "role": "侦察",
+      "cost": 150,
+      "hp": 850,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "邻接雷达站",
+      "effect": "绑定一座相邻雷达，把识别结果共享给一个额外方向。不可再中继。",
+      "offline": "雷达离线或迁走则共享失效，原绑定复位后恢复。",
+      "visual": "细长桅杆、定向小碟",
+      "acceptance": "两站选择同方向不叠加射程"
+    },
+    {
+      "id": "intel",
+      "name": "情报分析室",
+      "era": "modern",
+      "role": "侦察",
+      "cost": 240,
+      "hp": 960,
+      "power": -2,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "整备时每关选择 1 个来袭方向，揭示其中首批敌军的真实类型、数量和诱饵数。",
+      "offline": "确认后记录揭示结果，迁移、拆建或重读不重置。",
+      "visual": "深蓝天窗、三屏分析桌",
+      "acceptance": "空方向不可选择，不消耗次数"
+    },
+    {
+      "id": "backup",
+      "name": "备用机房",
+      "era": "modern",
+      "role": "能源",
+      "cost": 180,
+      "hp": 1050,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "每关首次战斗缺电时自动供 4 电，持续 20 战斗秒。仅实际供需出现缺口时触发。",
+      "offline": "被毁停止供电；不得与紧急供电军令同时消耗。",
+      "visual": "柴油机排气管、黄黑警示条",
+      "acceptance": "缺 3 电持续 21 秒时最后 1 秒恢复缺电"
+    },
+    {
+      "id": "substation",
+      "name": "变电站",
+      "era": "modern",
+      "role": "能源",
+      "cost": 190,
+      "hp": 1150,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "至少两座相邻耗电设施",
+      "effect": "指定两个均与本站共边的用电设施，同开时合计需求减 1。每座负载只可加入一对。",
+      "offline": "任一停机则减免取消，另一座按原价算电。",
+      "visual": "双绝缘柱、两束连线",
+      "acceptance": "两台各耗 2 电，剩余 3 电可同时启动"
+    },
+    {
+      "id": "bridge",
+      "name": "桥梁控制室",
+      "era": "modern",
+      "role": "地形",
+      "cost": 200,
+      "hp": 1250,
+      "power": 0,
+      "limit": 1,
+      "unlock": {
+        "clearZone": 4
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "地图有可控桥",
+      "effect": "整备指定一桥，本关波间可开闭 1 次。操作前显示敌我绕行路线及关键目标可达性。",
+      "offline": "桥上有单位或导致断路时拒绝；被毁保持最后合法状态。",
+      "visual": "缩微桥面、红绿信号灯",
+      "acceptance": "封死唯一出敌路线时次数保留"
+    },
+    {
+      "id": "pump",
+      "name": "排水泵站",
+      "era": "modern",
+      "role": "地形",
+      "cost": 160,
+      "hp": 1200,
+      "power": -1,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 4
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "地图有可排水低路",
+      "effect": "绑定一段低路，涨潮期维持双向通行。每段最多绑定一座。",
+      "offline": "失电关闭新入口，在途单位驶向最近合法端点；恢复后再开。",
+      "visual": "粗弯管、蓝色水位尺",
+      "acceptance": "涨潮时敌车与护送车均可通过"
+    },
+    {
+      "id": "port",
+      "name": "港口调度台",
+      "era": "modern",
+      "role": "地形",
+      "cost": 210,
+      "hp": 1300,
+      "power": 0,
+      "limit": 2,
+      "unlock": {
+        "clearZone": 4
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "港湾码头且有战车工厂",
+      "effect": "绑定一个可用码头，开放 1 泊位。战车工厂生产的两栖车辆可改从该处出场，泊位间隔 3 秒。",
+      "offline": "码头失效则转回合法陆地出口，无出口等待。",
+      "visual": "吊臂、系泊桩和航标",
+      "acceptance": "非两栖重车不可选水上出生点"
+    },
+    {
+      "id": "fusion",
+      "name": "聚变电站",
+      "era": "future",
+      "role": "能源",
+      "cost": 360,
+      "hp": 1650,
+      "power": 10,
+      "limit": 2,
+      "unlock": {
+        "blueprint": "lab",
+        "level": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "持续供 10 电，建成即独立并网，无启动电耗。",
+      "offline": "建成后实验室失效仍供电，摧毁时立即失去 10 电。",
+      "visual": "竖直环芯、三角散热片",
+      "acceptance": "主基地与本设施合计供 14 电"
+    },
+    {
+      "id": "nano",
+      "name": "纳米修复厂",
+      "era": "future",
+      "role": "后勤",
+      "cost": 290,
+      "hp": 1100,
+      "power": -2,
+      "limit": 1,
+      "unlock": {
+        "blueprint": "training",
+        "level": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "每波首次有相邻存活建筑耐久不高于 50% 时，立即修复其上限的 25%。同次维修站治疗只取较大值。",
+      "offline": "停机不触发，恢复供电后重查，不复活废墟。",
+      "visual": "双机械手、绿色修复栅格",
+      "acceptance": "1200 上限、剩 500 的矿场修至 800"
+    },
+    {
+      "id": "swarm",
+      "name": "蜂群控制站",
+      "era": "future",
+      "role": "指挥",
+      "cost": 280,
+      "hp": 1050,
+      "power": -2,
+      "limit": 1,
+      "unlock": {
+        "blueprint": "hive",
+        "level": 3
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "有无人机巢",
+      "effect": "同时指挥上限从 1 群升至 2 群，实际受存活机巢数约束。",
+      "offline": "失电保留第一群，第二群返巢待命；复电后可重新派出。",
+      "visual": "悬空阵列、双轨呼吸灯",
+      "acceptance": "只有一巢时仍不能部署第二群"
+    },
+    {
+      "id": "warp",
+      "name": "折跃中继站",
+      "era": "future",
+      "role": "机动",
+      "cost": 380,
+      "hp": 1150,
+      "power": -3,
+      "limit": 1,
+      "unlock": {
+        "blueprint": "factory",
+        "level": 4
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "每波一次，将连续 5 秒脱战的己方轻车送至已解锁第三圈空地，落地后驶向相邻可通行出口。",
+      "offline": "目标被占、无出口或断电时取消，未完成不扣次数。",
+      "visual": "成对弧门、青色落点环",
+      "acceptance": "不可折跃重车、建筑或护送目标"
+    },
+    {
+      "id": "skydeck",
+      "name": "航空浮台",
+      "era": "future",
+      "role": "航空",
+      "cost": 350,
+      "hp": 1300,
+      "power": -2,
+      "limit": 1,
+      "unlock": {
+        "blueprint": "airport",
+        "level": 4
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "有机场",
+      "effect": "绑定机场，增加 2 个轻型机位，共用原通道。每位只停一架轻机。",
+      "offline": "断电或机场停运后仅接受已派出飞机降落，恢复后才能起飞。",
+      "visual": "四角悬浮涵道、双小停机标",
+      "acceptance": "两个轻位不可合成重位或母舰位"
+    },
+    {
+      "id": "compute",
+      "name": "超算中心",
+      "era": "future",
+      "role": "侦察",
+      "cost": 460,
+      "hp": 1000,
+      "power": -4,
+      "limit": 1,
+      "unlock": {
+        "blueprint": "lab",
+        "level": 5
+      },
+      "always": false,
+      "upgrade": "fixed",
+      "placement": "任意",
+      "effect": "每关整备可预演一次首波路径，按当前布防显示进攻路线和建筑接敌顺序，支持拖动时间和重看同一结果。",
+      "offline": "布防改变标记结果过期；模拟使用独立快照，不写入奖励、随机状态或战损。",
+      "visual": "黑色刀片阵列、线框沙盘",
+      "acceptance": "预演前后金币、血量、冷却、波次种子完全一致"
+    }
+  ]
+}

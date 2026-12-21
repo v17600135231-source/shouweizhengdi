@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "revision": 42,
+  "buildings": [
+    {
+      "id": "mobileCell",
+      "name": "移动电源",
+      "model": "battery",
+      "info": "供电 3 点，主塔射速提升 10%",
+      "cost": 178,
+      "hp": 816,
+      "power": 3,
+      "limit": 1,
+      "unlock": {"clearZone": 0},
+      "effects": {"coreRate": 10}
+    }
+  ]
+}
