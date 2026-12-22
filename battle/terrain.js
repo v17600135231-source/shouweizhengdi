@@ -48,12 +48,12 @@ export function groundCanvas(mobile,createCanvas){
  }
  return canvas
 }
-export function terrain(scene,{mobile=false,createCanvas,groundImage,ellipses}={}){
+export function terrain(scene,{mobile=false,createCanvas,groundImage,ellipses,sharpTerrain=false}={}){
  const canvas=groundImage||groundCanvas(mobile,createCanvas)
  const surface=createCanvas?.()
- if(surface)surface.width=surface.height=mobile?1536:2048
+ if(surface)surface.width=surface.height=mobile&&!sharpTerrain?1536:2048
  const tex=new T.CanvasTexture(surface||canvas)
- tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+ tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=sharpTerrain?8:4
  const root=new T.Group()
  scene.add(root)
  let current,zoneId,ground,prevTint,cullers

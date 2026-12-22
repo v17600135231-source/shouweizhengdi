@@ -61,7 +61,7 @@ function emblem(c,x,y,grad,rect){
  c.restore()
 }
 
-export function drawRanking(c,W,{board,index,text,rect,grad,hits,down,back,play,cycle,turn}){
+export function drawRanking(c,W,{topWidth=W,viewport={x:0,y:0,width:W,height:420},board,index,text,rect,grad,hits,down,back,play,cycle,turn}){
  const {rows,total,perfect,id,next}=board
  const x=Math.round(W*.31)+26,w=W-x-20,mid=x+w/2,left=(x+4)/2
  const pages=Math.ceil(rows.length/5)
@@ -73,9 +73,10 @@ export function drawRanking(c,W,{board,index,text,rect,grad,hits,down,back,play,
   polygon(c,color,cx-4*d,cy-8,cx-1*d,cy-8,cx+6*d,cy,cx-1*d,cy+8,cx-4*d,cy+8,cx+3*d,cy)
  }
  c.save()
- rect(0,0,W,420,grad(0,420,'#122c3d','#071620'),0)
- for(let i=0;i<W;i+=28)rect(i,0,.6,420,'#6ecaff0a',0)
- for(let i=0;i<420;i+=28)rect(0,i,W,.6,'#6ecaff0a',0)
+ const {x:sx,y:sy,width:sw,height:sh}=viewport
+ rect(-sx,-sy,sw,sh,grad(0,420,'#122c3d','#071620'),0)
+ for(let i=-Math.floor(sx/28)*28;i<sw-sx;i+=28)rect(i,-sy,.6,sh,'#6ecaff0a',0)
+ for(let i=-Math.floor(sy/28)*28;i<sh-sy;i+=28)rect(-sx,i,sw,.6,'#6ecaff0a',0)
  const backColor=control('rank-back',52,31,92,back)
  arrow(29,31,-1,backColor);text('返回',61,31,15,backColor)
  rect(101,21,1,20,'#395666',0)
@@ -83,10 +84,10 @@ export function drawRanking(c,W,{board,index,text,rect,grad,hits,down,back,play,
  text('本机通关',202,32,13,muted,'left')
  const change=id!==next
  const extra=Math.max(0,id.length-5)*10
- const ink=control('rank-version',W-92-extra/2,31,148+extra,change?cycle:null)
- text(id===board.current?'当前赛季':'历史赛季',W-107-extra,31,13,muted,'right')
- text(id,W-98-extra,31,15,change?ink:mint,'left',true)
- if(change)arrow(W-30,31,1,ink)
+ const ink=control('rank-version',topWidth-92-extra/2,31,148+extra,change?cycle:null)
+ text(id===board.current?'当前赛季':'历史赛季',topWidth-107-extra,31,13,muted,'right')
+ text(id,topWidth-98-extra,31,15,change?ink:mint,'left',true)
+ if(change)arrow(topWidth-30,31,1,ink)
  rect(20,60,W-40,1,'#385564',0)
  rect(120,59,61,2,mint,0)
 

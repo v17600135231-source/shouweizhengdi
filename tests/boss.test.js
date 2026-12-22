@@ -37,7 +37,7 @@ test('final boss matches preview and each kill is counted once',()=>{
    for(const e of b.enemies){
     if(e.boss&&e.hp>0){
      assert.equal(e.finalBoss,b.wave===b.count)
-     assert.equal(e.max,Math.round(e.boss.hp*(e.finalBoss?1.5:.72)))
+     assert.equal(e.max,Math.round(e.boss.hp*(1.15+.04*stage)*(e.finalBoss?1.5:.72)))
      if(e.finalBoss){
       assert.equal(e.boss.name,forecast(p.run).elite)
       assert.ok(e.bossScale>1.8&&e.marchRate<.5)

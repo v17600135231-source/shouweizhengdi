@@ -4,6 +4,8 @@ import {Frustum,Matrix4,Vector3} from 'three'
 import {tacticalCamera} from '../battle/world.js'
 import {mid} from '../battle/map.js'
 import {elevation} from '../mini/fieldCamera.js'
+import {assault,assaultSpeed,gap} from '../mini/assault.js'
+import {bend} from '../battle/region.js'
 import {entryDistance} from '../mini/ingress.js'
 import {battle,enter} from '../mini/campaign.js'
 import {fresh} from '../mini/library.js'
@@ -44,8 +46,14 @@ test('first wave is outside even at double speed and a camera change does not te
  const before=e.d
  lens(760,2.4,7800,1000,1000)
  b.step(.04)
- assert.ok(e.d<before&&before-e.d<6)
- for(let i=0;i<160&&e.entryEnd!=null;i++)b.step(.04)
+ const step=assaultSpeed(e.k)*.04
+ assert.ok(Math.abs(before-e.d-step)<1e-8)
+ const ticks=Math.ceil((e.d-e.entryEnd)/step)
+ for(let i=0;i<ticks;i++){
+  const distance=e.d
+  b.step(.04)
+  assert.ok(Math.abs(e.d-Math.max(201,distance-step))<1e-8)
+ }
  assert.equal(e.entryEnd,null)
  assert.equal(e.d,201)
  assert.equal(e.target,undefined)
@@ -61,4 +69,53 @@ test('existing offscreen entrances and skill summons keep their own coordinates'
  assert.equal(b.enemies[0].d,201)
  assert.ok(b.enemies[0].summoned)
  assert.equal(b.enemies[0].entryEnd,undefined)
+})
+
+test('walking bosses plant feet backward and lift them forward at both scales',async()=>{
+ const {stride}=await import('../battle/enemies/stride.js')
+ const {advanceStride}=await import('../mini/ingress.js')
+ function sample(phase){
+  const feet=[]
+  stride({phase,gait:1,small:true},null,()=>({rod(){},box(_,x,y){feet.push([x,y])}}),()=>{},true,0)
+  return feet[0]
+ }
+ for(const bossScale of [1.36,1.92]){
+  const e={k:22,phase:0,bossScale}
+  const span=24*1.95*.85*.17*bossScale
+  advanceStride(e,span)
+  assert.ok(Math.abs(e.walkPhase-Math.PI)<1e-6)
+  assert.equal(e.phase,0)
+  assert.equal(sample(Math.PI/2)[1],4)
+  assert.ok(sample(0)[0]>sample(e.walkPhase)[0])
+  assert.ok(sample(1.5*Math.PI)[1]>4)
+ }
+})
+
+test('spawn distance never changes march speed for infantry, tanks, aircraft or bosses',()=>{
+ for(const k of [6,12,16,22])for(const d of [230,1200]){
+  const e={k,d,x:d,y:0,entryX:1,entryY:0,entryEnd:201,phase:0,marchRate:k===22?.46:1,haste:1.2}
+  const b={enemies:[e]}
+  for(const slow of [1,.5,0,1]){
+   const prev=e.d
+   assault(e,b,.04,slow)
+   assert.ok(Math.abs(prev-e.d-assaultSpeed(k)*e.marchRate*e.haste*slow*.04)<1e-8)
+  }
+ }
+})
+
+test('outer bends use the normal travel budget and preserve vehicle speed at handoff',()=>{
+ for(const k of [6,12,22]){
+  const a=bend(2,0,370)
+  const e={k,lane:0,offset:0,d:370,x:370*Math.cos(a),y:370*Math.sin(a)*15/17,phase:0}
+  const b={enemies:[e],r:{zone:2},targets:[]}
+  const step=assaultSpeed(k)*.04
+  for(let i=0;i<600&&e.lane!=null;i++){
+   const prev={...e}
+   assault(e,b,.04,1)
+   assert.ok(gap(prev,e)<=step+1e-7)
+   if(e.lane!=null)assert.ok(Math.abs(gap(prev,e)-step)<1e-7)
+  }
+  assert.equal(e.d,201)
+  if(k===12)assert.equal(e.drive,assaultSpeed(k))
+ }
 })

@@ -26,13 +26,24 @@ test('four libraries and permanent lab unlocks are locked per zone',()=>{
  acquire(r,1);deploy(r,byName['科技实验室'],1)
  assert.equal(deploy(r,byName['脉冲步兵']),true)
 })
+test('two unsupported ground sentries cannot clear the opening stage alone',()=>{
+ const p=fresh()
+ enter(p,0)
+ for(const [i,name] of ['矿场','哨戒炮','哨戒炮'].entries()){
+  assert.ok(acquire(p.run,i));assert.ok(deploy(p.run,byName[name],i))
+ }
+ assert.ok(improve(p.run,0))
+ const b=battle(p.run)
+ for(let i=0;i<b.count*1800&&!b.won&&!b.lost;i++)b.step(.03)
+ assert.ok(b.lost)
+})
 test('build, fight, carry across stages, no double settlement',()=>{
  const p=fresh()
  enter(p,1);assert.equal(p.run,null)
  enter(p,0)
  const r=p.run
  assert.equal(acquire(r,35),false)
- for(const [i,name] of ['矿场','哨戒炮','哨戒炮'].entries()){
+ for(const [i,name] of ['矿场','兵工厂','哨戒炮'].entries()){
   assert.ok(acquire(r,i));assert.ok(deploy(r,byName[name],i))
  }
  assert.ok(improve(r,0));assert.equal(income(r),11)
@@ -64,18 +75,28 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
  const labels=[],frames=[]
  let down,up,hide,show,resize,store='',portrait=false
  const noop=()=>{}
- const ctx=new Proxy({measureText:t=>({width:t.length*14}),fillText:t=>labels.push(t),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
- const api={createCanvas:()=>({getContext:()=>ctx}),createImage:()=>({}),
+ const ctx=new Proxy({measureText:t=>({width:t.length*14}),fillText:t=>labels.push(t),createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
+ const loaded=[],paths=[]
+ let now=0
+ const api={createCanvas:()=>({getContext:()=>ctx}),createImage:()=>({set src(path){paths.push(path);this.onload()}}),
+  loadSubpackage({name,success}){loaded.push(name);success()},
   getSystemInfoSync:()=>({windowWidth:portrait?420:840,windowHeight:portrait?840:420,pixelRatio:2}),
   onWindowResize:f=>resize=f,
   getStorageSync:()=>store,setStorageSync:(_,s)=>store=s,
   onTouchStart:f=>down=f,onTouchEnd:f=>up=f,onHide:f=>hide=f,onShow:f=>show=f}
- const flush=()=>{labels.length=0;frames.shift()()}
- vm.runInNewContext(code,{[id]:api,require:path=>{
-  assert.equal(path,'./scene.js')
+ const flush=()=>{now+=40;labels.length=0;frames.shift()()}
+ vm.runInNewContext(code,{[id]:api,Date:class extends Date{static now(){return now}},require:path=>{
+  assert.equal(path,id==='wx'?'./registry.js':'./scene.js')
   return {scene:()=>({draw:()=>false})}
  },requestAnimationFrame:f=>frames.push(f)})
  flush()
+ assert.ok(labels.some(s=>s.startsWith('Loading')))
+ for(let i=0;i<100&&!labels.includes('100%');i++)flush()
+ assert.ok(labels.includes('100%'))
+ flush();flush()
+ assert.deepEqual(loaded,id==='wx'?['battle','army','structures','intel','sfx']:[])
+ assert.equal(paths.length,9)
+ for(const path of paths)assert.ok(readFileSync('minigames/'+dir+'/'+path).length)
  function tap(x,y){down({touches:[{clientX:x,clientY:y}]});flush()}
  tap(90,128);assert.ok(labels.includes('情报中心'))
  tap(352,30);assert.ok(labels.includes('现代人类军团'))
@@ -91,7 +112,8 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
  assert.ok(labels.includes('矿场'))
  tap(420-22,40)
  portrait=false;resize();flush()
- tap(540,150);tap(722,380)
+ tap(540,150);assert.ok(labels.includes('解锁与建造'))
+ tap(696,84);tap(722,380)
  assert.ok(labels.includes('开始第 1 关'))
  up({changedTouches:[{clientX:300,clientY:240}]});flush()
  assert.ok(labels.includes('开始第 1 关'))
@@ -133,4 +155,75 @@ test('fastest time only improves within the best star rating',()=>{
  assert.equal(p.times['0-0'],41)
  assert.equal(p.stars['0-0'],3)
  assert.equal(p.points,40)
+})
+
+for(const dir of ['wechat','douyin'])test(dir+' loads 3D module without browser globals',()=>{
+ const module={exports:{}}
+ vm.runInNewContext(readFileSync('minigames/'+dir+(dir==='wechat'?'/battle':'')+'/scene.js','utf8'),{module,exports:module.exports})
+ assert.equal(typeof module.exports.scene,'function')
+ assert.throws(()=>module.exports.scene({createCanvas:()=>({getContext:()=>null})}),/WebGL 2/)
+})
+
+import {fieldViewport} from '../mini/fieldViewport.js'
+test('full screen battlefield aligns safe-area taps and overlays after resize',()=>{
+ const frame={width:960,height:450,x:54,y:9}
+ const calls=[]
+ const c={save(){},restore(){calls.push('restore')},translate(x,y){calls.push([x,y])}}
+ const view=fieldViewport({
+  draw(ctx,w,h){calls.push([w,h]);return true},
+  anchor:()=>[480,225,.6],screen:()=>[480,225],
+  pick:(x,y)=>[x,y],destination:(x,y)=>[x,y],
+  coverage(){calls.push('coverage')}
+ },frame)
+ assert.equal(view.draw(c,800,420),true)
+ assert.deepEqual(view.anchor(0),[426,216,.6])
+ assert.deepEqual(view.pick(...view.screen({})),[480,225])
+ frame.x=70;frame.y=20
+ assert.deepEqual(view.destination(410,205),[480,225])
+ view.coverage(c,1)
+ assert.deepEqual(calls,[[-54,-9],[960,450],'restore',[-70,-20],'coverage','restore'])
+})
+
+test('WeChat package progress waits for decoding and retries only the failed task',()=>{
+ const root='minigames/wechat/'
+ const {subpackages}=JSON.parse(readFileSync(root+'game.json'))
+ const requests=[],frames=[],labels=[],images=[]
+ let retry,now=0
+ const ctx=new Proxy({fillText:s=>labels.push(s),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})})
+ const wx={
+  createCanvas:()=>({getContext:()=>ctx}),
+  getWindowInfo:()=>({windowWidth:844,windowHeight:390,pixelRatio:3}),
+  onTouchStart:f=>retry=f,
+  createImage:()=>({set src(path){images.push(path);this.onload()}}),
+  loadSubpackage(req){requests.push(req);return {onProgressUpdate(f){req.report=f}}}
+ }
+ vm.runInNewContext(readFileSync(root+'game.js','utf8'),{wx,requestAnimationFrame:f=>frames.push(f),console:{warn(){}},Date:{now:()=>now}})
+ function tick(n=1){
+  while(n--){now+=40;labels.length=0;frames.shift()()}
+  return parseInt(labels.find(s=>s.endsWith('%')))
+ }
+ const first=requests[0]
+ first.report({progress:50})
+ assert.ok(tick(30)>10)
+ first.success()
+ const second=requests[1]
+ second.fail('offline')
+ const atError=tick(30)
+ assert.ok(labels.some(s=>s.includes('重试')))
+ retry()
+ second.success()
+ assert.equal(requests.length,3)
+ assert.equal(requests[2].name,second.name)
+ assert.ok(tick()>=atError)
+ for(let i=1;i<subpackages.length;i++){
+  const req=requests[i+1]
+  assert.equal(req.name,subpackages[i].name)
+  assert.ok(readFileSync(root+subpackages[i].root+'game.js').length)
+  req.report({progress:100})
+  assert.ok(tick(30)<100)
+  req.success()
+ }
+ for(let i=0;i<40&&tick()<100;i++){}
+ assert.ok(labels.includes('100%'))
+ assert.equal(images.filter(path=>path.endsWith('ground.jpg')).length,1)
 })

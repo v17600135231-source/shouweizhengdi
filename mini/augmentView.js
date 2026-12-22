@@ -45,14 +45,14 @@ function total(a,p,waiting){
   default:return a.desc+' '+a.value.replace(/\d+/,v=>Number(v)*n)
  }
 }
-export function augmentView(c,W,b,text,hits,pressed,pick,close,paint=insignia){
+export function augmentView(c,W,b,text,hits,pressed,pick,close,paint=insignia,viewport={x:0,y:0,width:W,height:420}){
  const draft=b.draft,mid=W/2,p=b.perks
  const accent=draft?.boss?gold:'#77f3d6'
  const owned=upgrades.filter(a=>p[a.id])
  c.save()
  const shade=c.createLinearGradient(0,0,0,420)
  shade.addColorStop(0,'#051320e8');shade.addColorStop(.52,'#071722bd');shade.addColorStop(1,'#041421f0')
- c.fillStyle=shade;c.fillRect(-1100,-600,W+2200,1620)
+ c.fillStyle=shade;c.fillRect(-viewport.x,-viewport.y,viewport.width,viewport.height)
  const label=draft?draft.boss?'首领战利品':'战场强化':'本战区强化'
  text(label,mid,43,27,pale,'center',true)
  for(const side of [-1,1]){
@@ -76,7 +76,7 @@ export function augmentView(c,W,b,text,hits,pressed,pick,close,paint=insignia){
   const links=combos.filter(([a,b])=>p[a]&&p[b]).map(link=>link[2])
   if(links.length)text('联动   '+links.join('   /   '),mid,359,13,gold)
   text('轻触返回战场',mid,390,15,accent)
-  hits.push({id:'augment-back',x:0,y:0,w:W,h:420,action:close})
+  hits.push({id:'augment-back',x:-viewport.x,y:-viewport.y,w:viewport.width,h:viewport.height,action:close})
   c.restore();return
  }
  text('第 '+draft.wave+' 波完成    /    选择一项'+(draft.choices.every(a=>a.tier===1)?'稀有':'')+'强化',mid,73,14,accent)

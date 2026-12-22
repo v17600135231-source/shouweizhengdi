@@ -34,7 +34,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  renderer.localClippingEnabled=true
  const field={}
  const performanceLevel=qualityController()
- const options={renderer,createCanvas,font,groundImage,mobile:true,enemyDetail:true,detail:1}
+ const options={renderer,createCanvas,font,groundImage,sharpTerrain:!api.mountField&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096,mobile:true,enemyDetail:true,detail:1}
  const world=battlefield(field,options)
  api.mountField?.(canvas)
  const queue=renderQueues()
@@ -169,13 +169,13 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   const dt=Math.min(.12,Math.max(0,elapsed/1000))
   // Sample continuous animation only. A long pause in the menu is not GPU load.
   if(!lastFrame||resting||elapsed>1000||currentRun!==r)performanceLevel.reset()
-  else if(performanceLevel.sample(elapsed))options.detail=performanceLevel.scale
+  else if(performanceLevel.sample(elapsed))options.detail=api.mountField?performanceLevel.scale:Math.sqrt(performanceLevel.scale)
   lastFrame=now
   if(!fight)previewTime+=dt
   sync(r,now)
   // Defer the expensive close-up buffer upgrade until the pinch ends.
   if(!camera.touching||camera.range>2600)options.close=camera.range<=(options.close?2600:2500)
-  const normalScale=fieldDensity(width,height,density,performanceLevel.scale,options.close)
+  const normalScale=fieldDensity(width,height,density,performanceLevel.scale,options.close,!api.mountField)
   const bufferScale=performanceLevel.limited?Math.min(normalScale,options.close?1.55:1.2):normalScale
   const resized=field.clientWidth!==width||field.clientHeight!==height||options.bufferScale!==bufferScale
   const tier=r.tier??0,cash=balance(r),plot=fort.sites[select]
@@ -342,7 +342,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   }
   for(const e of fight?.enemies||empty){
    e.renderIndex=units.length
-   const model=queue.actor(e.k,X(e.x),Z(e.y),1,e.yaw??e.a+Math.PI,e.phase,altitude(e.k))
+   const model=queue.actor(e.k,X(e.x),Z(e.y),1,e.yaw??e.a+Math.PI,e.walkPhase??e.phase,altitude(e.k))
    model.burning=e.hp>0&&(e.burnUntil>fight.time||e.emberUntil>fight.time)
    model.smoking=!model.burning&&vehicle(e.k)&&e.hp<e.max*.32
    model.bossScale=e.bossScale;model.stage=e.stage||0

@@ -263,6 +263,8 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  r.inBattle=true
  r.history=[]
  const {start,end}=data.stages[r.stage]
+ // Apply at spawn so saved missions retain their authored zone difficulty.
+ const durability=data.health*(1.15+.04*r.stage)
  const weapon=r.tier?coreWeapon(r.tier):{...byName['主基地'],period:baseConfig.period}
  if(r.directive==='salvo')weapon.period=(weapon.period||.25)/1.25
  const guns=[{tier:r.tier??0,item:weapon,x:0,y:0,cd:0}]
@@ -478,7 +480,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   delay-=dt
   if(spawn<list.length&&delay<=0){
    const k=list[spawn],direction=spawnAxis(axes,k,spawn),a=(direction+(spawn%3-1)*.25)*Math.PI/4
-   const hp=unitStats(k)[2]*data.health
+   const hp=unitStats(k)[2]*durability
    const d=area.spawn
    const axis=direction%8
    const lane=d>201&&!air(k)
@@ -573,7 +575,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     // Keep only render data, never the target, squad or guardian graph.
     const body=casualties.take()
     body.ally=false;body.k=e.k;body.x=e.x;body.y=e.y;body.age=0
-    body.yaw=e.yaw??e.a+Math.PI;body.phase=e.phase;body.spec=body.alt=undefined
+    body.yaw=e.yaw??e.a+Math.PI;body.phase=e.walkPhase??e.phase;body.spec=body.alt=undefined
     body.stage=e.stage;body.bossScale=e.bossScale
     enemies.splice(i,1)
    }else{

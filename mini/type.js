@@ -20,6 +20,12 @@ export function typeface(api,refresh){
 // canvases on the render path. Only left-aligned HUD readouts use this fast path.
 const chars='0123456789:/.%'
 const advances=[32,32,32,32,32,32,32,32,32,32,15,26,14,40]
+// Use the same advances for layout and drawing, including spaces and separators.
+export function digitWidth(value,size){
+ let width=0
+ for(const ch of value)width+=ch===' '?10:advances[chars.indexOf(ch)]
+ return width*size/60
+}
 export function drawDigits(c,sheet,value,x,y,size,color){
  if(!sheet.ready||!/^\d[\d :/.%]*$/.test(value))return false
  const row=color==='#f6f4e7'?0:color==='#75ebd3'?1:color==='#ffdc79'?2:-1

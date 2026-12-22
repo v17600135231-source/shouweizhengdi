@@ -164,7 +164,14 @@ test('normal economy replay covers every zone, reloading each stage without sand
    while(deploy(r,byName['战斗机'],null)){}
    while(upgradeCore(r)){}
    const b=battle(r)
-   for(let j=0;j<b.count*1800&&!b.lost&&!b.won;j++)b.step(.04)
+   let wave=b.wave
+   for(let j=0;j<b.count*1800&&!b.lost&&!b.won;j++){
+    b.step(.04)
+    if(b.wave!==wave){
+     wave=b.wave
+     if(i===0)b.reinforce(byName['战斗机'])
+    }
+   }
    assert.ok(b.won,'zone '+z+' stage '+i)
    waves+=b.count
    settle(p,b)

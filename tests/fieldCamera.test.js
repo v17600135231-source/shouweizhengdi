@@ -113,3 +113,20 @@ test('minimap redraws static roads only on map or scale change',async()=>{
  assert.equal(paints,3)
  assert.equal(images,4)
 })
+
+test('capsule and minimap share a right edge and a ten-pixel gap across scales',async()=>{
+ const {minimap,capsuleMap}=await import('../mini/minimap.js')
+ const map=minimap(),c=new Proxy({},{get:()=>()=>{}})
+ const view={radar:{units:[],ground:()=>[mid,0]}}
+ for(const scale of [.8,1,1.4]){
+  const menu={right:833,bottom:44}
+  const position=capsuleMap(menu,47,3,scale)
+  const hit=map.draw(c,view,800,420,null,position)
+  near((hit.x+hit.w)*scale+47,menu.right)
+  near(hit.y*scale+3,menu.bottom+10)
+  map.jump({focus(x,z){near(x,mid);near(z,0)}},hit.x+48,hit.y+48)
+ }
+ const hit=map.draw(c,view,800,420)
+ assert.equal(hit.y,9)
+ assert.equal(hit.x+hit.w,787)
+})

@@ -3,7 +3,7 @@
 const hip=[0,0,0],knee=[0,0,0],foot=[0,0,0]
 export function biped(u,body,kit,group,infected){
  const g=u.gait||0,p=u.phase||0,h=34+g*Math.cos(2*p)*1.8
- const step=Math.cos(p)*g*14,lift=Math.sin(p)*g*10
+ const step=Math.cos(p)*g*14,lift=-Math.sin(p)*g*10
  const color=infected?0x664244:0x586478
  const {box,rod}=kit(body)
  for(const s of [-1,1]){

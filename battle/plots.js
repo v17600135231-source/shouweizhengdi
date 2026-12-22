@@ -26,10 +26,10 @@ export function plotLayer(scene,createCanvas,font){
   scene.add(mesh)
   return mesh
  }
- const fill=layer(hex,36,.27,1),lines=layer(plane,216,.98,2)
+ const fill=layer(hex,36,.38,1),lines=layer(plane,216,.98,2)
  fill.visible=lines.visible=false
  const colors=edgeColors.map(c=>new T.Color(c))
- const fills=['#887d72','#f2b439','#13ba98','#1cffe1'].map(c=>new T.Color(c))
+ const fills=['#384454','#564330','#0d947f','#27ecc8'].map(c=>new T.Color(c))
  let previous,chosen,priceTier,occupied,owned
  function redraw(fort,edit){
   if(!edit){previous=null;fill.visible=lines.visible=false;return true}
@@ -52,7 +52,7 @@ export function plotLayer(scene,createCanvas,font){
   eachBorder(fort,edit,([x,y],[u,v],style)=>{
    pose.position.set((x+u)/2,5,(y+v)/2)
    pose.rotation.set(-Math.PI/2,0,Math.atan2(y-v,u-x))
-   pose.scale.set(r,style===3?8:4,1);pose.updateMatrix()
+   pose.scale.set(r,style===3?10:style===2?7:5,1);pose.updateMatrix()
    lines.setMatrixAt(lines.count,pose.matrix);lines.setColorAt(lines.count++,colors[style])
   })
   for(const mesh of [fill,lines]){
@@ -63,29 +63,32 @@ export function plotLayer(scene,createCanvas,font){
  }
  function badge(price,dim){
   return batch('cost'+price+dim,c=>{
+   c.translate(128,48)
    if(!price){
-    c.translate(128,48);c.beginPath()
-    for(let i=0;i<4;i++){
-     c.moveTo(36,0);c.arc(0,0,36,0,Math.PI*.35);c.rotate(Math.PI/2)
-    }
-    c.strokeStyle='#95f7e2';c.lineWidth=4;c.stroke()
+    c.beginPath();c.arc(0,0,40,0,2*Math.PI)
+    c.fillStyle='#093741';c.fill()
+    c.strokeStyle='#80ffda';c.lineWidth=5;c.stroke()
     c.beginPath();c.moveTo(-19,0);c.lineTo(19,0);c.moveTo(0,-19);c.lineTo(0,19)
-    c.strokeStyle='#f1fffb';c.lineWidth=8;c.lineCap='round';c.stroke()
+    c.strokeStyle='#dafff7';c.lineWidth=10;c.lineCap='round';c.stroke()
     return
    }
-   const text=String(price)
-   c.font=font?font(69,500):'500 61px system-ui';c.textAlign='center';c.lineJoin='round';c.lineWidth=7
-   const x=163
-   c.strokeStyle='#543e24';c.strokeText(text,x,70)
-   c.fillStyle=dim?'#dfdacf':'#fff5cd';c.fillText(text,x,70)
-   const px=115-c.measureText(text).width/2
-   c.translate(px,48)
-   const grad=c.createLinearGradient(-25,-28,23,32)
-   grad.addColorStop(0,'#fff1a6');grad.addColorStop(.5,'#ffbd21');grad.addColorStop(1,'#da7d09')
-   c.beginPath();c.arc(0,0,27,0,2*Math.PI)
-   c.strokeStyle='#864910';c.lineWidth=7;c.stroke();c.fillStyle=dim?'#aca494':grad;c.fill()
-   c.strokeStyle='#ffefa9';c.lineWidth=4;c.stroke()
-   c.fillStyle='#fff5bf';c.beginPath();c.moveTo(0,-16);c.lineTo(10,0);c.lineTo(0,16);c.lineTo(-10,0);c.fill()
+   const half=price>=100?119:100
+   c.beginPath();c.moveTo(-half+17,-40);c.lineTo(half-17,-40);c.lineTo(half,-23)
+   c.lineTo(half,23);c.lineTo(half-17,40);c.lineTo(17-half,40)
+   c.lineTo(-half,23);c.lineTo(-half,-23);c.closePath()
+   const plate=c.createLinearGradient(0,-40,0,40)
+   plate.addColorStop(0,'#243944');plate.addColorStop(1,'#0c1c26')
+   c.fillStyle=plate;c.fill()
+   c.strokeStyle=dim?'#889596':'#ffe3a0';c.lineWidth=4;c.stroke()
+   c.font=font?font(62,700):'700 62px system-ui'
+   c.textAlign='center';c.textBaseline='middle'
+   c.fillStyle=dim?'#b2b9bf':'#fff4d7';c.fillText(String(price),32,3)
+   c.translate(39-half,0)
+   c.beginPath();c.arc(0,0,23,0,2*Math.PI)
+   c.fillStyle=dim?'#757e82':'#bb6819';c.fill()
+   c.strokeStyle=dim?'#abb4bb':'#ffcf54';c.lineWidth=8;c.stroke()
+   c.fillStyle=dim?'#cdd4d8':'#fff1a5';c.beginPath()
+   c.moveTo(0,-15);c.lineTo(11,0);c.lineTo(0,15);c.lineTo(-11,0);c.fill()
   })
  }
  const cameraMatrix=new T.Matrix4()
@@ -102,7 +105,7 @@ export function plotLayer(scene,createCanvas,font){
    const dim=!s.owned&&edit.cash<s.price,r=fort.radius
    pose.position.set(s.x,5,s.y)
    const tag=badge(s.owned?0:s.price,dim)
-   const size=Math.min(r*.49,41*pose.position.distanceTo(cam.position)/(height*cam.projectionMatrix.elements[5]))
+   const size=Math.min(r*.56,46*pose.position.distanceTo(cam.position)/(height*cam.projectionMatrix.elements[5]))
    pose.position.y+=size*.49;pose.quaternion.copy(cam.quaternion)
    pose.scale.set(size*8/3,size,1);pose.updateMatrix()
    tag.userData.badges[tag.count]=s

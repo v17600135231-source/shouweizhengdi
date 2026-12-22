@@ -1,3 +1,5 @@
+import {tutorial} from './tutorial.js'
+import {fieldViewport} from './fieldViewport.js'
 import {ranking,drawRanking} from './leaderboard.js'
 import {insigniaCache} from './augmentArt.js'
 import {chooseAugment,upgrades} from './augments.js'
@@ -5,8 +7,8 @@ import {augmentView} from './augmentView.js'
 import {repairing} from './boss.js'
 import {advanceBattle} from './battleTempo.js'
 import {accents} from '../battle/accents.js'
-import {minimap} from './minimap.js'
-import {typeface,drawDigits} from './type.js'
+import {minimap,capsuleMap} from './minimap.js'
+import {typeface,drawDigits,digitWidth} from './type.js'
 import {glyph,brackets,selectedUnit,waypoint,lasso,unlockTag} from './fieldMarks.js'
 import {approachMask,interference} from './tactical.js'
 import {signal} from './status.js'
@@ -36,26 +38,50 @@ import {price as totalPrice,balance,quantities,initialSquad,arrange,forecast,rea
 
 const money=r=>r.sandbox?'∞':r.cash
 const gold='#ffcb68',mint='#75ebd3',white='#f6f4e7',muted='#a4bac8',ink='#0c1b25'
-export function boot(api,frame,createScene){
- const canvas=api.createCanvas(),c=canvas.getContext('2d')
- const H=420
- let w,h,dx,dy,W,scale,rotated,density
+export function boot(api,frame,createScene,startup){
+ const canvas=startup?.canvas??api.createCanvas(),c=canvas.getContext('2d')
+ const H=420,footerY=H-35
+ const fullField=!api.mountField
+ const fieldRect={x:0,y:0,width:0,height:0}
+ function loadScene(){
+  const scene=createScene(api,byName,groundTile.ready?groundTile.img:null,true,font)
+  return fullField?fieldViewport(scene,fieldRect):scene
+ }
+ let w,h,dx,dy,W,scale,rotated,density,mapPosition,topWidth
  function resize(){
   const env=api.getWindowInfo?.()||api.getSystemInfoSync()
   const rawW=env.windowWidth||env.screenWidth,rawH=env.windowHeight||env.screenHeight
   rotated=rawH>rawW
   w=rotated?rawH:rawW;h=rotated?rawW:rawH
   const safe=env.safeArea||{}
-  const left=rotated?safe.top||0:safe.left||0
-  const right=w-(rotated?safe.bottom??w:safe.right??w)
+  let left=rotated?safe.top||0:safe.left||0
+  let right=w-(rotated?safe.bottom??w:safe.right??w)
+  // The system capsule can extend past the reported right inset.
+  const menu=api.getMenuButtonBoundingClientRect?.()
+  const capsule=!rotated&&menu?.left>w/2&&menu.right>menu.left&&menu.right<=w&&menu.bottom>0&&menu.bottom<h/3
   const top=rotated?rawW-(safe.right??rawW):safe.top||0
-  const bottom=rotated?safe.left||0:h-(safe.bottom??h)
-  const ratio=canvasRatio(rawW,rawH,env.pixelRatio)
-  canvas.width=Math.round(rawW*ratio);canvas.height=Math.round(rawH*ratio)
+  let bottom=rotated?safe.left||0:h-(safe.bottom??h)
+  const ratio=canvasRatio(rawW,rawH,env.pixelRatio,fullField)
+  const width=Math.round(rawW*ratio),height=Math.round(rawH*ratio)
+  // Reassigning canvas dimensions clears the displayed frame, even at the same size.
+  if(canvas.width!==width||canvas.height!==height||!c.setTransform){
+   canvas.width=width;canvas.height=height
+  }else c.setTransform(1,0,0,1,0,0)
+  // Cards already have 15 units of side padding and 8 below the last row.
+  // Count part of that padding towards the inset, retaining room for gestures.
+  const unit=Math.min((w-left-right)/760,(h-top-bottom)/H)
+  left=Math.max(0,left-10*unit)
+  right=Math.max(0,right-10*unit)
+  bottom=Math.max(0,bottom-6*unit)
   scale=Math.min((w-left-right)/760,(h-top-bottom)/H)
   density=ratio*scale
   W=Math.min(1060,(w-left-right)/scale)
   dx=left+(w-left-right-W*scale)/2;dy=top+(h-top-bottom-H*scale)/2
+  // The capsule only occupies the top row. Use the device inset at the bottom.
+  topWidth=capsule?Math.min(W,(menu.left-6-dx)/scale):W
+  mapPosition=capsule?capsuleMap(menu,dx,dy,scale):null
+  fieldRect.x=dx/scale;fieldRect.y=dy/scale
+  fieldRect.width=w/scale;fieldRect.height=h/scale
   api.setViewport?.({x:rotated?rawW-dy:dx,y:rotated?dx:dy,width:W*scale,height:H*scale,rotated})
   c.imageSmoothingQuality="high"
   c.scale(ratio,ratio)
@@ -86,6 +112,7 @@ export function boot(api,frame,createScene){
   if(issued||migrated||updated)save()
  }else if(updated)save()
  function load(src){
+  if(startup?.images[src])return {img:startup.images[src],ready:true}
   const img=api.createImage()
   const result={img,ready:false}
   img.onload=()=>{result.ready=true;invalidate()}
@@ -204,9 +231,24 @@ export function boot(api,frame,createScene){
   }
   if(fn)hit(x,y,w,h,fn)
  }
+ let guide=null
+ function openGuide(){
+  cancelPress()
+  guide=tutorial({c,text,rect,panel,button,hit,unitSprite,web:!fullField,close(){
+   guide=null
+   p.tutorialSeen=true
+   save()
+  }})
+  invalidate()
+ }
+ function enterField(){
+  save();go('field')
+  const r=p.run
+  if(!p.tutorialSeen&&!p.cleared&&r?.zone===0&&r.stage===0&&!r.land.some(Boolean)&&!r.army.length)openGuide()
+ }
  function go(to){cancelPress();victory=null;resetSelection();board=to==='rank'?ranking(p.rankings,seasonId(seasonFor(api))):null;ordersOpen=to==='field'&&!!p.run?.options;drawer=null;focus=null;if(to==='home'||to==='zones')select=-1;page=to;detail=null;index=0;message='';invalidate()}
  function toast(s){message=s;alertTime=Date.now()+1800;invalidate()}
- function title(label,back=()=>go('home'),right=W-180){
+ function title(label,back=()=>go('home'),right=Math.min(W-180,topWidth-28)){
   button('‹ 返回',14,9,90,44,back)
   text(label,125,31,20,white,'left',true)
   text(p.points+' 研究点',right,31,16,mint,'right')
@@ -225,7 +267,7 @@ export function boot(api,frame,createScene){
    drag(x,y,w,h){hits.push({id:'inspect',x,y,w,h,action:()=>{}})},
    preview(x,y,w,h,k,yaw,zoom,pose,elapsed){
     try{
-     view??=createScene(api,byName,groundTile.ready?groundTile.img:null,true,font)
+     view??=loadScene()
      api.showField?.(false)
      if(!view?.preview)return false
      view.preview(c,x,y,w,h,density,k,yaw,zoom,pose,elapsed)
@@ -233,7 +275,7 @@ export function boot(api,frame,createScene){
     }catch(error){console.warn('图鉴模型预览失败',error);return false}
    }
   })
-  intel.draw(W)
+  intel.draw(W,topWidth)
  }
  function home(){
   const edge=W-Math.min(392,W*.421),left=edge+14,right=W-28,bw=right-left
@@ -269,14 +311,19 @@ export function boot(api,frame,createScene){
   text('敌人图鉴',68,130,14,white,'left',true)
   text(discovered(p)+'/'+enemyList.length,172,130,12,mint,'right')
   hit(24,108,165,46,()=>go('intel'))
+  rect(26,159,120,37,'#0e2537d9',4)
+  glyph(c,'zone',48,178,mint)
+  text('新手教程',68,178,14,white,'left',true)
+  hit(24,155,126,46,openGuide)
   pict('info',42,388,23);hit(19,364,46,48,()=>go('credits'))
   pict(audio.enabled?'sound':'mute',94,388,25);hit(71,364,46,48,switchSound)
   if(p.sandbox)text('测试模式  ·  无限金币',131,388,12,'#f0c488','left')
   pict('star',left+14,31,24)
   text(stars+' / '+stageTotal*3,left+33,31,14,gold,'left',true)
-  pict('core',right-15-String(p.points).length*9,31,24)
-  text(p.points,right,31,15,mint,'right',true)
-  hit(right-98,8,110,46,()=>toast('研究点  ·  '+p.points+'  ·  用于升级基地图纸'))
+  const scoreRight=topWidth-28
+  pict('core',scoreRight-15-String(p.points).length*9,31,24)
+  text(p.points,scoreRight,31,15,mint,'right',true)
+  hit(scoreRight-98,8,110,46,()=>toast('研究点  ·  '+p.points+'  ·  用于升级基地图纸'))
   const line=y=>rect(left,y,bw,1,'#89bcd334',0)
   function entry(y,icon,label,desc,color,action){
    pict(icon,left+23,y,44)
@@ -292,7 +339,7 @@ export function boot(api,frame,createScene){
    x:left,y:143,w:bw,h:43,fontSize:18})
   hit(left,136,bw,60,()=>{
    if(!p.run){useBuildingPack(api);enter(p,z,api)}
-   save();go('field')
+   enterField()
   })
   entry(248,'base','基地','图纸入库   '+total+' / '+items.length,mint,()=>{group=0;go('library')})
   line(299)
@@ -300,15 +347,15 @@ export function boot(api,frame,createScene){
  }
  let board
  function leaderboard(){
-  drawRanking(c,W,{board,index,text,rect,grad,hits,down:press?.inside?press.id:null,
+  drawRanking(c,W,{topWidth,viewport:fieldRect,board,index,text,rect,grad,hits,down:press?.inside?press.id:null,
    back:()=>go('home'),play:()=>go('zones'),turn:i=>index=i,
    cycle:()=>{board=ranking(p.rankings,board.current,board.next);index=0}})
  }
  let focus=null
  function zonesView(){
-  title('战区地图',undefined,W-28)
+  title('战区地图',undefined,topWidth-28)
   const zone=focus??p.run?.zone??Math.min(p.cleared,zones.length-1)
-  const region=Math.floor(zone/perRegion),cx=W/2
+  const region=Math.floor(zone/perRegion),cx=topWidth/2
   const jump=n=>{focus=p.run&&Math.floor(p.run.zone/perRegion)===n?p.run.zone:n*perRegion}
   button('‹',cx-138,9,42,41,region?()=>jump(region-1):null)
   text((region+1)+' / '+regions.length+'  '+regions[region]+' ▾',cx,31,16,gold)
@@ -319,7 +366,7 @@ export function boot(api,frame,createScene){
    if(p.run?.zone!==i){p.run=null;useBuildingPack(api);enter(p,i,api)}
    if(p.run.stage!==stage){p.run.stage=stage;prepareStage(p.run,false)}
    if(initialSquad(p.run))arrange(p.run)
-   save();go('field')
+   enterField()
   }
   zoneMap(c,W,p,zone,text,hit,(i,open)=>{
    if(!open)return toast('请先通关上一战区')
@@ -327,8 +374,9 @@ export function boot(api,frame,createScene){
   },(i,j)=>{
    if(!p.sandbox&&p.run&&p.run.zone!==i){detail=i;return}
    launch(i,j)
-  })
+  },fieldRect)
   if(detail==='chapters'){
+   const cx=W/2
    modal(620,366)
    text('章节导航',cx-280,60,19,gold,'left',true)
    button('×',cx+245,38,44,40,()=>detail=null)
@@ -356,14 +404,17 @@ export function boot(api,frame,createScene){
   rect(right-43,y+5,38,17,'#0b2132',5)
   text('Lv.'+level,right-24,y+14,12,accent,'center',true)
  }
+ let cardArea=null
  function list(){
   title('基地档案')
   tabs.forEach((name,i)=>button(name,14,68+i*75,126,65,()=>{group=i;index=0},i===group,17,'steel',categoryIcons[i]))
   if(group===3)fleetTabs(230,9,80,44)
   const pool=items.filter(t=>t.group===group&&matches(t))
   const col=(W-162)/5
+  const shift=press?.id==='card-swipe'?press.offset:0
+  c.save();c.beginPath();c.rect(147,62,W-147,302);c.clip()
   pool.slice(index*10,index*10+10).forEach((t,i)=>{
-   const x=155+i%5*col,y=68+Math.floor(i/5)*150,locked=condition(p,t)
+   const x=155+i%5*col+shift,y=68+Math.floor(i/5)*150,locked=condition(p,t)
    const accent=locked?'#758b98':accents[group],mid=x+col/2-4
    panel(x,y,col-8,140,accent,locked?'#253744':['#305767','#604836','#385847','#344f73'][group])
    for(let n=1;n<=4;n++)rect(x+9,y+16*n,col-26,1,'#ffffff0a',0)
@@ -377,7 +428,9 @@ export function boot(api,frame,createScene){
    text(locked?'未解锁':t.cost?t.cost+(marked?'':' 金'):'初始设施',mid+(marked?9:0),y+124,13,locked?muted:gold)
    hit(x,y,col-8,140,()=>{audio.play(t.facility?.sounds.select??'select');detail=t})
   })
+  c.restore()
   const pages=Math.ceil(pool.length/10)
+  if(!detail&&pages>1)cardArea={left:148,top:65,bottom:363,pages}
   text('点击查看详情',78,390,14,muted)
   if(pages>1){
    const mid=(W+140)/2
@@ -445,6 +498,7 @@ export function boot(api,frame,createScene){
   },true,16)
  }
  let meter=null
+ const closeDuration=200
  let view,animating=false,drawer=null
  function openDrawer(tab){
   drawer={tab,start:Date.now()}
@@ -467,17 +521,31 @@ export function boot(api,frame,createScene){
   }
   hits.push({id,x,y,w,h,action,disabled:!action})
  }
+ function turnTray(direction){
+  const next=index+direction
+  if(next<0||next>=drawer.pages)return
+  index=next;drawer.choice=drawer.notice=null
+  drawer.enter=direction;drawer.changed=Date.now()
+ }
  function tray(r){
-  const progress=Math.min(1,(Date.now()-drawer.start)/245)
+  const now=Date.now()
+  const exit=drawer.closing?Math.min(1,(now-drawer.closing.at)/closeDuration):0
+  const slide=exit*exit*(3-2*exit)
+  const progress=Math.min(1,((drawer.closing?.at??now)-drawer.start)/245)
+  if(drawer.closing)r=drawer.closing.before
   const compact=drawer.tab>=2
   const height=compact?152:199
-  const y=H-height*(1-Math.pow(1-progress,3))
-  if(progress<1)animating=true
+  const {x:inset,y:top,width:span,height:screenHeight}=fieldRect
+  const bottom=screenHeight-top
+  const open=(1-Math.pow(1-progress,3))*(1-slide)
+  const y=bottom-(bottom-H+height)*open
+  if(progress<1||drawer.closing)animating=true
   hits=[]
-  rect(0,0,W,H,'rgba(4,14,22,'+.36*progress+')',0)
-  hit(0,0,W,y,()=>drawer=null)
-  rect(0,y,W,height+16,grad(y,height,'#213e50','#091924'),15)
-  rect(W/2-23,y+6,46,4,'#7396a6',2)
+  rect(-inset,-top,span,screenHeight,'rgba(4,14,22,'+.36*progress*(1-slide)+')',0)
+  hit(-inset,-top,span,y+top,()=>drawer=null)
+  // Keep the lower rounded corners beyond the physical screen even mid-slide.
+  rect(-inset,y,span,bottom-y+30,grad(y,height,'#213e50','#091924'),15)
+  rect(span/2-inset-23,y+6,46,4,'#7396a6',2)
   const tabId=drawer.tab
   const start=tabId<2?0:2
   const count=start?(press?.id==='quantity'?quantities[press.step]:p.batch[tabId]):1
@@ -519,13 +587,20 @@ export function boot(api,frame,createScene){
    const content=notice||label
    text(content,(W+10)/2,row+22,Math.min(15,(W-458)/content.length),notice?drawer.color:gold)
   }
-  button('‹',W-215,row,45,42,index?()=>{index--;drawer.choice=null;drawer.notice=null}:null,false,23)
+  drawer.pages=pages
+  const cardTop=y+(compact?51:65)
+  if(pages>1)cardArea={left:0,top:cardTop,bottom:H,pages}
+  button('‹',W-215,row,45,42,index?()=>turnTray(-1):null,false,23)
   text((index+1)+' / '+pages,W-140,row+21)
-  button('›',W-111,row,45,42,index+1<pages?()=>{index++;drawer.choice=null;drawer.notice=null}:null,false,23)
+  button('›',W-111,row,45,42,index+1<pages?()=>turnTray(1):null,false,23)
   button('×',W-57,row,44,42,()=>drawer=null,false,22)
   const col=(W-22)/6
+  const remaining=drawer.enter?Math.max(0,1-(Date.now()-drawer.changed)/165):0
+  if(remaining)animating=true
+  const shift=press?.id==='card-swipe'?press.offset:remaining**3*(drawer.enter||0)*col
+  c.save();c.beginPath();c.rect(0,cardTop-3,W,height);c.clip()
   pool.slice(index*6,index*6+6).forEach((t,i)=>{
-   const a=15+col*i,b=y+(compact?51:65),m=a+(col-8)/2,why=need(r,t,select,count)
+   const a=15+col*i+shift,b=cardTop,m=a+(col-8)/2,why=need(r,t,select,count)
    const width=col-8,h=compact?93:122,chosen=drawer.choice===t
    const price=(count>1?'×'+count+'  ·  ':'')+totalPrice(r,t,count)+' 金'
    panel(a,b,width,h,chosen?gold:why?'#829aa6':accents[t.group],chosen?'#284856':why?'#293b49':'#2b5366')
@@ -564,6 +639,8 @@ export function boot(api,frame,createScene){
    }
    badge(t,r,a+width,b)
   })
+  c.restore()
+  if(drawer.closing){hits=[];cardArea=null}
  }
  function notifyOrder(value,ok){
   if(!ok)audio.play('deny')
@@ -574,15 +651,18 @@ export function boot(api,frame,createScene){
  function confirmOrder(r,t,count){
   const error=need(r,t,select,count)
   if(error)return notifyOrder(error,false)
+  // Freeze the offer during dismissal so the newly occupied plot doesn't
+  // turn every card into a locked card for the last few frames.
+  const before=t.group<2?{...r,land:r.land.slice()}:null
+  if(before)before.land[select]={...r.land[select]}
   const previous=r.army.length
   const ok=fight?fight.reinforce(t,count):deploy(r,t,select,count)
   if(!ok)return notifyOrder('当前无法部署',false)
   audio.play(t.facility?.sounds.build??(t.group<2?'build':t.group===2?'deploy':air(t.icon-5)?'takeoff':'engine'))
   if(!fight)save()
-  drawer.choice=null
-  if(t.group>=2)return notifyOrder(t.name+' +'+count,true)
+  if(t.group>=2){drawer.choice=null;return notifyOrder(t.name+' +'+count,true)}
   if(r.army.length>previous)toast('兵工厂建成  ·  '+(r.army.length-previous)+' 名步枪兵出动')
-  drawer=null;select=-1
+  drawer.closing={before,at:Date.now()}
  }
  // Transparent controls stay readable on both pale roads and dark trees.
  function overlayText(value,x,y,size,color=white,align='center'){
@@ -601,7 +681,7 @@ export function boot(api,frame,createScene){
   if(unlock){
    unlockTag(c,x,cy,px,py,!!action)
    text(cost,x+13,cy,16,action?gold:muted,'center',true)
-  }else glyph(c,'deploy',x,cy,white,1.42)
+  }else glyph(c,'deploy',x,cy-1,white,1.23)
   hits.push({id:kind,x:x-w/2,y:y-22,w,h:44,disabled:!action,action})
  }
  let moving=-1,moveTo=-1,ordersOpen=false,removing=null
@@ -705,12 +785,12 @@ export function boot(api,frame,createScene){
    if(path?.length>1)lasso(c,path)
    if(selected.length){
     const cx=W/2
-    glyph(c,'group',cx-100,H-32,mint,.8)
-    overlayText('已选 '+selected.length,cx-84,H-32,14,mint,'left')
-    overlayText('点地移动  /  点敌集火',cx+29,H-32,13)
-    glyph(c,'close',cx+111,H-32)
-    hit(cx+89,H-54,44,44,()=>fight.selected=[])
-   }else if(!message&&!bossBelow)overlayText('点选或圈选部队',W/2,H-32,13)
+    glyph(c,'group',cx-115,footerY,mint,.8)
+    overlayText('已选 '+selected.length,cx-98,footerY,15,mint,'left')
+    overlayText('点地移动  /  点敌集火',cx+27,footerY,15)
+    glyph(c,'close',cx+121,footerY)
+    hit(cx+99,footerY-22,44,44,()=>fight.selected=[])
+   }else if(!message&&!bossBelow)overlayText('点选或圈选部队',W/2,footerY,15)
    hits.push({id:'command',x:0,y:0,w:W,h:H})
   }
  }
@@ -755,12 +835,12 @@ export function boot(api,frame,createScene){
   const network=layout(r)
   if(r.options&&ordersOpen){directives(r);return}
   if(moving<0){
-   if(r.options)button('选择军令',W-146,H-57,132,46,()=>{resetSelection();ordersOpen=true},true,15,'attack')
-   else button('开始第 '+(r.stage+1)+' 关',W-146,H-57,132,46,()=>{
+   if(r.options)button('选择军令',W-146,footerY-23,132,46,()=>{resetSelection();ordersOpen=true},true,15,'attack')
+   else button('开始第 '+(r.stage+1)+' 关',W-146,footerY-23,132,46,()=>{
     if(!Number.isInteger(r.perkSeed))r.perkSeed=Math.floor(Math.random()*4294967296)
     resetSelection();meter?.reset();save();fight=battle(r,audio.play,p,view?.entryPlanes);audio.play('wave');paused=false;previousStamp=undefined;last=Date.now()
    },true,15,'attack')
-   orderIcon('garrison',W-180,H-34,()=>{resetSelection();openDrawer(2)})
+   orderIcon('garrison',W-180,footerY,()=>{resetSelection();openDrawer(2)})
    if(drawer){tray(r);return}
   }
   if(r.directive)overlayText(orders[r.directive][0],23,75,14,mint,'left')
@@ -799,7 +879,14 @@ export function boot(api,frame,createScene){
    if(!site){
     if(x<0||x>W||y<0||y>H)return registerPlotTap(r)
     const price=tiles[select].price
-    orderIcon('unlock',Math.max(63,Math.min(W-134,x)),Math.max(85,Math.min(H-75,y-41)),balance(r)<price?null:()=>{
+    // Only move the price tag away from the right edge where a control overlaps it.
+    const tagY=Math.max(85,Math.min(H-86,y-41))
+    let tagX=Math.max(54,Math.min(W-54,x))
+    for(const box of hits){
+     if(box.y<tagY+26&&box.y+box.h>tagY-26&&box.x<tagX+45&&box.x+box.w>tagX-45)
+      tagX=box.x>W/2?box.x-46:box.x+box.w+46
+    }
+    orderIcon('unlock',tagX,tagY,balance(r)<price?null:()=>{
      if(acquire(r,select)){audio.play('coin');resetSelection();save()}
     },price,x,y)
    }else if(site.name){
@@ -842,7 +929,7 @@ export function boot(api,frame,createScene){
      },false,13,'retreat')
     }
    }
-  }else if(!message)overlayText('点主塔升级   /   点地块建造',W/2,H-32,13,white)
+  }else if(!message)overlayText('点主塔升级   /   点地块建造',W/2,footerY,15,white)
   registerPlotTap(r)
  }
  function registerPlotTap(r){
@@ -891,10 +978,13 @@ export function boot(api,frame,createScene){
   meter?.suspend();view.invalidate?.()
  }
  function field(){
+  if(drawer?.closing&&Date.now()-drawer.closing.at>=closeDuration){
+   drawer=null;select=-1
+  }
   if(grip?.live)flushGrip()
   const r=fight?.r||p.run||victory?.battle.r
   try{
-   view??=createScene(api,byName,groundTile.ready?groundTile.img:null,true,font)
+   view??=loadScene()
    let lanes=0
    if(!drawer&&!paused&&!victory&&!ordersOpen&&!fight?.finishing){
     if(fight)lanes=approachMask(fight.intermission?fight.nextAxes:fight.earlyAxes)
@@ -903,7 +993,10 @@ export function boot(api,frame,createScene){
    animating=view.draw(c,W,H,r,fight??victory?.battle,select,density,pict,frameMs,lanes)
   }catch(error){
    console.error(error);animating=false;fight=null
-   text('三维战场加载失败，请检查 WebGL 2 支持',W/2,H/2,17,gold)
+   rect(-dx/scale,-dy/scale,w/scale,h/scale,ink,0)
+   text('三维战场加载失败',W/2,H/2-14,17,gold)
+   const reason=String(error?.message||error).split('\n')[0]
+   text(reason.slice(0,60),W/2,H/2+12,13,gold)
    button('返回主页',W/2-75,H/2+40,150,46,()=>{paused=false;go('home')})
    return
   }
@@ -913,7 +1006,7 @@ export function boot(api,frame,createScene){
    const draft=fight.draft
    augmentView(c,W,fight,text,hits,press?.inside?press.id:null,id=>{
     if(chooseAugment(fight,draft,id))resumeAugments()
-   },resumeAugments,paintPerk)
+   },resumeAugments,paintPerk,fieldRect)
    return
   }
   for(const i of (fight?.network??layout(r)).offline.keys()){
@@ -928,22 +1021,45 @@ export function boot(api,frame,createScene){
    glyph(c,fight?(paused?'play':'pause'):'back',32,28,white,1.12)
    hit(6,3,54,50,()=>fight?pauseBattle():go('home'))
   }
-  const step=(W-215)/4
-  const stage=77,coins=stage+step,waves=coins+step,clock=waves+step
-  glyph(c,'zone',stage,28,waiting?gold:mint)
-  overlayText((r.zone+1)+'.'+(r.stage+1),stage+18,28,18,white,'left')
-  glyph(c,'coin',coins,28)
-  const cash=r.sandbox?'∞':String(r.cash)
-  overlayText(cash,coins+17,28,r.sandbox?25:18,'#ffdc79','left')
-  if(!r.sandbox&&remaining&&!waiting&&cash.length<=6)
-   overlayText('+'+income(r),coins+22+cash.length*11,28,13,mint,'left')
-  glyph(c,'waves',waves,28,mint)
-  overlayText((fight?.wave||0)+' / '+(fight?.count||waveCount(r)),waves+18,28,18,white,'left')
-  glyph(c,'timer',clock,28,waiting?gold:mint)
-  overlayText(timer,clock+18,28,18,waiting?'#ffdc79':mint,'left')
+  // Center the visible readouts on the screen. Only shift them when the
+  // pause, speed or minimap controls actually encroach on the row.
+  const right=mapPosition?topWidth-(fight?62:0):W-(fight?180:116)
+  const zone=(r.zone+1)+'.'+(r.stage+1),cash=String(money(r))
+  const waves=(fight?.wave||0)+' / '+(fight?.count||waveCount(r))
+  const extra=!r.sandbox&&remaining&&!waiting&&cash.length<=6?'+'+income(r):''
+  const size=21
+  function width(label,px=size){
+   if(digits.ready&&/^\d[\d :/.]*$/.test(label))return digitWidth(label,px)
+   c.font=font(px-3,500)
+   return c.measureText(label).width
+  }
+  c.save()
+  const extraWidth=extra?6+width(extra,18):0
+  const cashDigits=width(cash,r.sandbox?27:size)
+  const iconSpace=26
+  const zoneWidth=iconSpace+width(zone)
+  const cashWidth=iconSpace+cashDigits+extraWidth
+  const waveWidth=iconSpace+width(waves)
+  const content=zoneWidth+cashWidth+waveWidth+iconSpace+width(timer)
+  const gap=Math.max(14,Math.min(39,(right-64-content)/3))
+  const group=content+3*gap,hudScale=Math.min(1,(right-64)/group)
+  const center=fieldRect.width/2-fieldRect.x
+  const left=Math.max(64,Math.min(center-group*hudScale/2,right-group*hudScale))
+  c.translate(left,28);c.scale(hudScale,hudScale)
+  function stat(key,x,value,color=white,accent=mint){
+   glyph(c,key,x+10,0,accent,.94)
+   overlayText(value,x+iconSpace,0,value==='∞'?25:size-2,color,'left')
+  }
+  const coins=zoneWidth+gap,wave=coins+cashWidth+gap
+  stat('zone',0,zone,white,waiting?gold:mint)
+  stat('coin',coins,cash,'#ffdc79')
+  if(extra)overlayText(extra,coins+iconSpace+cashDigits+6,0,16,mint,'left')
+  stat('waves',wave,waves)
+  stat('timer',wave+waveWidth+gap,timer,waiting?'#ffdc79':mint,waiting?gold:mint)
+  c.restore()
   if(!drawer&&!paused&&!ordersOpen&&!fight?.finishing){
    if(fight){
-    const x=W-149
+    const x=mapPosition?topWidth-30:W-149
     overlayText(fight.speed+'×',x,28,19,fight.speed===2?gold:white)
     hit(x-26,5,52,46,()=>{fight.speed=fight.speed===1?2:1})
     if(fight.hasPerks){
@@ -957,28 +1073,32 @@ export function boot(api,frame,createScene){
      rect(20,H-57,60*duration,2,gold,1)
     }
    }
-   const mapHit=mapHUD.draw(c,view,W,H)
+   const mapHit=mapHUD.draw(c,view,W,H,fullField?fieldRect:null,mapPosition)
    if(mapHit)hits.push(mapHit)
-   glyph(c,'locate',W-45,H-103,mint,1.1)
-   hit(W-69,H-127,48,48,()=>view.camera?.reset())
+   const locateX=mapPosition?Math.min(W-24,mapPosition.right-48):W-45
+   glyph(c,'locate',locateX,H-103,mint,1.1)
+   hit(locateX-24,H-127,48,48,()=>view.camera?.reset())
   }
   const health=r.hp/baseConfig.hp,tint=health<.25?'#ff967a':mint
-  glyph(c,'shield',28,H-36,tint,.85)
-  overlayText(r.hp+' / '+baseConfig.hp,44,H-36,14,white,'left')
-  glyph(c,'group',151,H-36,mint,.74)
-  overlayText(population(r)+' / 24',166,H-36,14,white,'left')
-  rect(20,H-21,190,4,'#172c38',2)
-  rect(20,H-21,190*health,3,tint,1)
-  for(let i=1;i<5;i++)rect(20+i*38,H-21,1.5,4,'#172c38',0)
+  const barWidth=212
+  glyph(c,'shield',29,footerY,tint,.88)
+  overlayText(r.hp+' / '+baseConfig.hp,45,footerY,16,white,'left')
+  glyph(c,'group',161,footerY,mint,.8)
+  overlayText(population(r)+' / 24',178,footerY,16,white,'left')
+  rect(20,footerY+14,barWidth,4,'#172c38',2)
+  rect(20,footerY+14,barWidth*health,3,tint,1)
+  for(let i=1;i<5;i++)rect(20+i*barWidth/5,footerY+14,1.5,4,'#172c38',0)
   if(fight){
    const boss=fight.boss
    const bossBelow=boss?.hp>0&&!drawer&&!message&&!fight.selected?.length&&view.screen?.(boss)?.[1]<H*.5
    if(boss&&boss.hp>0){
     const y=bossBelow?H-44:61
-    const x=W/2-150,life=boss.hp/boss.max
+    // Keep the badge clear of the population readout on narrow phones.
+    const x=bossBelow?Math.max(20+barWidth+40,W/2-150):W/2-150
+    const life=boss.hp/boss.max
     const state=boss.charge?'蓄力 '+Math.ceil(boss.charge*100)+'%':repairing(fight,boss)?'维修中':Math.ceil(life*100)+'%'
     pict('boss',x-15,y+7,boss.finalBoss?29:21)
-    overlayText((boss.finalBoss?'终局 · ':'')+boss.boss.name+'    '+boss.boss.phases[boss.stage]+'    '+state,W/2,y,14,gold)
+    overlayText((boss.finalBoss?'终局 · ':'')+boss.boss.name+'    '+boss.boss.phases[boss.stage]+'    '+state,x+150,y,15,gold)
     rect(x,y+12,300,7,'#291925',2)
     rect(x,y+12,300*life,7,boss.stage===2?'#ff4f32':'#ff9863',2)
     for(const n of [105,210])rect(x+n,y+12,2,7,'#391f23',0)
@@ -993,11 +1113,11 @@ export function boot(api,frame,createScene){
    }
    if(!paused){
     interference(c,view,fight,W,H)
-    orderIcon('garrison',W-45,H-36,()=>openDrawer(2))
+    orderIcon('garrison',W-45,footerY,()=>openDrawer(2))
     if(drawer)tray(r)
     else{
      if(waiting){
-      button('提前迎战',W-147,110,128,43,()=>fight.ready(),true,14,'attack')
+      button('提前迎战',W-147,mapPosition?mapPosition.bottom+8:110,128,43,()=>fight.ready(),true,14,'attack')
      }
      combatInput(bossBelow)
     }
@@ -1007,8 +1127,9 @@ export function boot(api,frame,createScene){
     overlayText((summary||'采样中')+'   3D '+(view.resolution?.()||''),W/2,89,12,white)
    }
    if(paused){
-    modal(416,p.sandbox?250:182)
-    if(p.sandbox)button(meter?'关闭性能监测':'开启性能监测',W/2-96,276,192,44,()=>{
+    modal(416,268)
+    button('新手教程',W/2-188,277,160,44,openGuide)
+    if(p.sandbox)button(meter?'关闭性能监测':'开启性能监测',W/2+10,277,178,44,()=>{
      meter=meter?null:frameMeter()
     },!!meter,14)
     if(meter)text(meter.report(),W/2,198,13,mint)
@@ -1022,21 +1143,28 @@ export function boot(api,frame,createScene){
   prepareControls(r)
  }
  function draw(){
+  cardArea=null
   hits=[]
   api.showField?.(page==='field')
-  if(page!=='field'||dx||dy||W*scale<w||H*scale<h)rect(-dx/scale,-dy/scale,w/scale,h/scale,ink,0)
+  if(page!=='field'||!fullField&&(dx||dy||W*scale<w||H*scale<h))rect(-dx/scale,-dy/scale,w/scale,h/scale,ink,0)
   if(page==='home')home()
-  else if(page==='credits')attribution(W,index,{text,button,icon:pict,back:()=>go('home'),select:i=>index=i})
+  else if(page==='credits')attribution(W,index,{topWidth,text,button,icon:pict,back:()=>go('home'),select:i=>index=i})
   else if(page==='intel')intelligencePage()
   else if(page==='rank')leaderboard()
   else if(page==='zones')zonesView()
   else if(page==='field')field()
   else list()
+  if(guide){
+   hits=[];cardArea=null
+   rect(-dx/scale,-dy/scale,w/scale,h/scale,'rgba(3,10,17,.78)',0)
+   guide.draw(W,hits,press)
+   return
+  }
   if(message&&!drawer&&moveTo<0&&!ordersOpen&&Date.now()<alertTime){
    const y=moving>=0?107:fight?.selected?.length?H-112:H-33
    rect(W/2-169,y-22,338,43,'#071520')
    text(message,W/2,y,14,gold)
-  }else message=''
+  }else if(!drawer?.closing)message=''
  }
  function tick(stamp){
   running=false
@@ -1068,6 +1196,7 @@ export function boot(api,frame,createScene){
    }
   }
   if(dirty||fight||message){dirty=false;draw()}
+  if(guide){if(guide.animated)invalidate();return}
   if((fight&&!paused&&!fight.draft&&!fight.reviewPerks)||message||page==='field'&&animating)invalidate()
   else if(page==='intel'&&intel?.defeating)invalidate()
   else if(page==='intel'&&intel?.playing&&!previewTimer){
@@ -1100,6 +1229,10 @@ export function boot(api,frame,createScene){
   grip.y=((rotated?h-t.clientX:t.clientY)-dy)/scale
   grip.u=((rotated?s.clientY:s.clientX)-dx)/scale
   grip.v=((rotated?h-s.clientX:s.clientY)-dy)/scale
+  if(fullField){
+   grip.x+=fieldRect.x;grip.u+=fieldRect.x
+   grip.y+=fieldRect.y;grip.v+=fieldRect.y
+  }
   grip.time=Date.now()
   if(begin)view.camera.begin(grip.x,grip.y,grip.u,grip.v,grip.time)
   else grip.pending=true
@@ -1111,12 +1244,12 @@ export function boot(api,frame,createScene){
   grip.pending=false
  }
  function cameraReady(){
-  return page==='field'&&view?.camera&&!fight?.draft&&!fight?.reviewPerks&&!hidden&&!paused&&!drawer&&!ordersOpen&&!victory&&!fight?.finishing
+  return !guide&&page==='field'&&view?.camera&&!fight?.draft&&!fight?.reviewPerks&&!hidden&&!paused&&!drawer&&!ordersOpen&&!victory&&!fight?.finishing
  }
  api.onCameraWheel?.((event,delta)=>{
   if(!cameraReady()||grip||press)return
   const [x,y]=point(event)
-  view.camera.wheel(x,y,delta);invalidate()
+  view.camera.wheel(fullField?x+fieldRect.x:x,fullField?y+fieldRect.y:y,delta);invalidate()
  })
  api.onTouchStart(e=>{
   if(grip){
@@ -1131,10 +1264,15 @@ export function boot(api,frame,createScene){
   if(press?.id==='inspect'&&e.touches.length===2){press.distance=spacing(e.touches);return}
   if(e.touches.length>1)return
   const t=e.touches[0]
-  if(press||!t||hidden||dirty&&!fight&&!message&&!animating&&!(page==='intel'&&intel?.playing))return
+  if(press||!t||hidden||!guide&&dirty&&!fight&&!message&&!animating&&!(page==='intel'&&intel?.playing))return
   const [x,y]=point(t)
   const btn=hits.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h)
   audio.resume()
+  // Delay card actions until release, including the confirm row and card gaps.
+  if(cardArea&&api.onTouchEnd&&y>=cardArea.top&&y<=cardArea.bottom&&x>=cardArea.left&&x<=W){
+   press={id:'card-swipe',source:drawer,page,pages:cardArea.pages,pointer:t.identifier,start:x,top:y,offset:0,btn}
+   return
+  }
   if(!btn)return
   if(btn.disabled){audio.play('deny');return}
   if(btn.id==='command'||btn.id==='plot')view?.camera?.stop()
@@ -1143,7 +1281,7 @@ export function boot(api,frame,createScene){
    press={...btn,pointer:t.identifier,inside:true}
    if(btn.id==='plot'||btn.id==='minimap'){press.start=x;press.top=y}
    if(btn.id==='inspect')press.start=x
-   if(btn.id==='command')press.path=[{x,y}]
+   if(btn.id==='command'||btn.id==='practice')press.path=[{x,y}]
    if(btn.id==='quantity'){
     press.start=x
     press.step=press.initial=quantities.indexOf(p.batch[btn.tabId])
@@ -1174,6 +1312,13 @@ export function boot(api,frame,createScene){
   }
   const t=tracked(e)
   if(!t)return
+  if(press.id==='card-swipe'){
+   const [x,y]=point(t),delta=x-press.start
+   if(Math.hypot(delta,y-press.top)>9)press.dragged=true
+   const edge=delta>0?index===0:index===press.pages-1
+   press.offset=Math.max(-80,Math.min(80,delta*(edge ? .14 : .65)))
+   invalidate();return
+  }
   if(press.id==='inspect'){
    const x=point(t)[0]
    intel.rotate(x-press.start);press.start=x;invalidate();return
@@ -1183,7 +1328,7 @@ export function boot(api,frame,createScene){
    if(Math.hypot(x-press.start,y-press.top)>9)press.dragged=true
    return
   }
-  if(press.id==='command'){
+  if(press.id==='command'||press.id==='practice'){
    const [x,y]=point(t),path=press.path,prev=path[path.length-1]
    if(Math.hypot(prev.x-x,prev.y-y)>4&&path.length<256)path.push({x,y})
    invalidate();return
@@ -1203,6 +1348,21 @@ export function boot(api,frame,createScene){
   if(press?.id==='inspect'&&press.distance){cancelPress();return}
   const t=tracked(e)
   if(!t)return
+  if(press.id==='card-swipe'){
+   const {source,page:origin,start,top,dragged,btn,pages}=press
+   press=null
+   const [x,y]=point(t),dx=x-start,dy=y-top
+   if(page===origin&&cardArea&&drawer===source){
+    if(Math.abs(dx)>=32&&Math.abs(dx)>Math.abs(dy)*1.25){
+     const dir=dx<0?1:-1
+     if(drawer)turnTray(dir)
+     else index=Math.max(0,Math.min(pages-1,index+dir))
+    }else if(!dragged&&Math.hypot(dx,dy)<=9&&btn&&armorHit(btn,x,y)){
+     audio.play('tap');btn.action(x,y)
+    }
+   }
+   invalidate();return
+  }
   const btn=hits.find(a=>a.id===press.id)
   if(press.id==='inspect'){
    intel.rotate(point(t)[0]-press.start);press=null;invalidate();return
@@ -1213,6 +1373,9 @@ export function boot(api,frame,createScene){
     if(btn.id==='minimap')mapHUD.jump(view.camera,x,y)
     else btn.action(x,y)
    }
+   press=null
+  }else if(press.id==='practice'){
+   if(btn&&armorHit(btn,...point(t)))btn.action(press.path)
    press=null
   }else if(press.id==='command'){
    if(btn)finishCommand(press.path,...point(t))

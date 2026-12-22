@@ -201,8 +201,8 @@ export function expansionModel(u,time,body,kit,rigid,group,pos,lod,kick,fallen){
     kit(hull).box(steel,15,46+18*t-122*t*t,s*(27+57*t),51,14,26,s*t*3,0,-.15)
    }
    if(beast)for(const a of sides){
-    const gait=Math.sin((u.phase||0)+a*s*1.57)*(u.gait||0)
-    kit(hull).rod(black,[a*34,4,s*35],[a*43+gait*13,-38+Math.abs(gait)*7,s*50],23)
+    const gait=a*s*(u.gait||0),phase=u.phase||0
+    kit(hull).rod(black,[a*34,4,s*35],[a*43+Math.cos(phase)*gait*13,-38+Math.max(0,-Math.sin(phase)*gait)*7,s*50],23)
    }
    if(k===56)kit(hull).box(red,75,10+charge*27,s*62,65,25,26,0,s*(.7-charge*.6))
    if(space)kit(hull).box(light,0,18+s*42,0,123,5,14,0,s*time*1.6)

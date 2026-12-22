@@ -41,7 +41,8 @@ modern.forEach(([name,cost,hp,d,r,t],i)=>{
   health:hp,guard:k===10?hp:0,factory:plans[required(k)].name,target:k===15?'空中':air(k)?'全域':'地面',
   ...(k===15?{info:'对空直击增伤 15%，爆炸波及附近敌机'}:{}),
   ...(k===9?{armor:true,info:'优先打击地面装甲，命中装甲增伤 30%'}:{}),
-  damage:d,period:t,range:Math.round(65+r*.13),blast:[9,12,15].includes(k)
+  // Player fire intervals are independent of the shared enemy weapon table.
+  damage:d,period:k===16?.23:k===6?.36:t,range:Math.round(65+r*.13),blast:[9,12,15].includes(k)
  })
 })
 items.push(...specialists)

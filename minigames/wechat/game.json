@@ -1,3 +1,25 @@
 {
-  "deviceOrientation": "landscape"
+  "deviceOrientation": "landscape",
+  "subpackages": [
+    {
+      "name": "battle",
+      "root": "battle/"
+    },
+    {
+      "name": "army",
+      "root": "army/"
+    },
+    {
+      "name": "structures",
+      "root": "structures/"
+    },
+    {
+      "name": "intel",
+      "root": "intel/"
+    },
+    {
+      "name": "sfx",
+      "root": "sfx/"
+    }
+  ]
 }

@@ -60,7 +60,7 @@ test('building stays locked between waves, opens after the stage, then locks at 
  enter(p,0)
  const r=p.run
  r.cash=5000
- for(const [i,name] of ['矿场','哨戒炮','哨戒炮'].entries()){
+ for(const [i,name] of ['矿场','兵工厂','哨戒炮'].entries()){
   assert.ok(acquire(r,i))
   assert.ok(deploy(r,byName[name],i))
  }

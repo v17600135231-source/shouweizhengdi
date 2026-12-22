@@ -1,4 +1,4 @@
-import {advanceIngress} from './ingress.js'
+import {advanceIngress,advanceStride} from './ingress.js'
 import {spacingGrid,moved,separation} from './spacing.js'
 import {defender,disengage,setTarget,wound} from './engagement.js'
 import {bend} from '../battle/region.js'
@@ -95,25 +95,36 @@ function behind(e,t,targets){
 export function assault(e,b,dt,slow){
  const {targets,enemies,r,time}=b
  const grid=spacingGrid(b)
+ const march=assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)
  if(e.entryEnd!=null){
-  advanceIngress(e,dt,assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)*slow*1.85)
+  advanceIngress(e,dt,march*slow)
   moved(grid,e)
   return
  }
  // Follow the road only outside building range. No per-enemy path search.
  if(e.lane!=null&&e.d>201){
-  const speed=assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)*slow
-  const d=Math.max(201,e.d-speed*dt*1.85)
+  const speed=march*slow,step=speed*dt
+  let d=Math.max(201,e.d-step)
   const angle=e.lane*Math.PI/4+e.offset+bend(r.zone,e.lane,d)
-  const x=d*Math.cos(angle),y=d*Math.sin(angle)/aspect
+  let x=d*Math.cos(angle),y=d*Math.sin(angle)/aspect
+  // Limit travel along the bend, including its sideways component.
+  const chord=Math.hypot(x-e.x,(y-e.y)*aspect)
+  if(chord>step+1e-8){
+   x=e.x+(x-e.x)*step/chord
+   y=e.y+(y-e.y)*step/chord
+   d=Math.max(201,Math.hypot(x,y*aspect))
+  }
   // Outer decks plus a vehicle's clearance can extend past the road end.
   // Hand over before crossing the hull, never push the model back next tick.
   const radius=clearance(e.k)
   if(d>=lastSite+radius||!obstructed(targets,x,y,radius)){
    const dx=x-e.x,dz=(y-e.y)*aspect
    if(dx||dz)e.yaw=Math.atan2(dz,dx)
-   e.x=x;e.y=y;e.d=d;e.moving=d>201
-   e.phase+=Math.hypot(dx,dz)*(vehicle(e.k)?.45:.529)
+   e.x=x;e.y=y;e.d=d;e.moving=step>0
+   if(vehicle(e.k))e.drive=speed
+   const travel=Math.hypot(dx,dz)
+   advanceStride(e,travel)
+   e.phase+=travel*(vehicle(e.k)?.45:.529)
    if(d===201)e.lane=null
    moved(grid,e)
    return
@@ -166,7 +177,7 @@ export function assault(e,b,dt,slow){
     break
    }
   }
-  const speed=slow*assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)*(rage?1.55:1)
+  const speed=slow*march*(rage?1.55:1)
   const turn=Math.max(-.65,Math.min(.65,side))
   const step=truck?rollStep(e,dt,d-range,speed,true,turn*.35):Math.min(d-range,dt*speed)
   // If a neighbour blocks the direct approach, try both tangents.
@@ -176,6 +187,7 @@ export function assault(e,b,dt,slow){
    const x=e.x+step*Math.cos(heading+offset),y=e.y+step*Math.sin(heading+offset)/aspect
    if(obstructed(targets,x,y,radius))continue
    e.x=x;e.y=y;heading+=offset
+   advanceStride(e,step)
    e.phase+=step*((e.k<11||e.k===15) ? .529 : .45)
    break
   }
@@ -211,7 +223,7 @@ export function assault(e,b,dt,slow){
   e.fired=b.visualTime??time
   const force=e.k===33&&e.strikes===1?2:e.k===57?Math.min(1.8,1+.2*(e.strikes-1)):1
   // Siege damage is tuned for building durability. Mobile targets have a smaller profile.
-  const mobileHit=Math.max(1,Math.round(force*damage*.25*(1-(b.support?.cover||0)/100)))
+  const mobileHit=Math.max(1,Math.round(force*damage*.32*(1-(b.support?.cover||0)/100)))
   const hit=t.army!=null?mobileHit:Math.round(force*damage*(1-(b.network?.fx.shield||0)/100)*(1-(b.support?.cover||0)/100))
   const rocket=e.k===9||e.k===15||e.bomber
   if(!b.ops?.deflect(e,rocket)){

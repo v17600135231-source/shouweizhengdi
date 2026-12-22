@@ -22,13 +22,13 @@ export const statIcons={
 
 const authors={valley:'Valley',lorc:'Lorc',delapouite:'Delapouite',skoll:'Skoll'}
 const sources=[...new Map(names.map(key=>[selection[key][0],key])).values()]
-export function attribution(W,page,{text,button,icon,back,select}){
+export function attribution(W,page,{topWidth=W,text,button,icon,back,select}){
  const pages=Math.ceil(sources.length/12),width=(W-48)/3
  button('‹ 返回',14,9,90,44,back)
  text('图标署名   /   暮谷前线',120,31,19,'#eef9ff','left',true)
- button('‹',W-164,9,46,44,page?()=>select(page-1):null)
- text((page+1)+' / '+pages,W-87,31)
- button('›',W-58,9,46,44,page+1<pages?()=>select(page+1):null)
+ button('‹',topWidth-164,9,46,44,page?()=>select(page-1):null)
+ text((page+1)+' / '+pages,topWidth-87,31)
+ button('›',topWidth-58,9,46,44,page+1<pages?()=>select(page+1):null)
  sources.slice(page*12,page*12+12).forEach((key,i)=>{
   const [author,slug]=selection[key][0].split('/')
   const x=26+i%3*width,y=91+Math.floor(i/3)*62

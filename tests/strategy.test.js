@@ -177,11 +177,12 @@ test('a full roster replaces an unselected jeep offer without rerolling other or
  assert.ok(battle(r).guns[0].item.period<20/75)
 })
 test('the first five stages can be played through with live battle steps and save restores',()=>{
- let p=profile('兵工厂','矿场')
+ let p=profile('兵工厂','矿场','机场')
  for(let i=1;i<=4;i++)assert.ok(upgradeCore(p.run))
  for(let i=0;i<5;i++){
   p=JSON.parse(JSON.stringify(p))
   if(i===2||i===4)assert.ok(chooseOrder(p.run,p.run.options[2]))
+  while(deploy(p.run,byName['战斗机'],null)){}
   const b=battle(p.run)
   for(let j=0;j<b.count*1800&&!b.won&&!b.lost;j++)b.step(.04)
   assert.ok(b.won)

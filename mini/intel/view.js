@@ -105,13 +105,14 @@ export function intelligence(p,ui){
    hit(x,327,cell,81,()=>select(i))
   }
  }
- function draw(W){
+ function draw(W,topWidth=W){
   playing=false
   const count=discovered(p)
   button('‹ 返回',12,9,86,44,()=>{hint=null;pose=0;ui.back()})
   text('情报中心',114,31,19,white,'left',true)
-  tabs.forEach((label,i)=>button(label,212+i*104,9,102,44,()=>{hint=null;pose=0;tab=i},tab===i))
-  text(tab===2?p.points+' 研究点':'已发现  '+count+' / '+enemies.length,W-28,31,14,cyan,'right',true)
+  const step=Math.min(104,(topWidth-212-152)/tabs.length)
+  tabs.forEach((label,i)=>button(label,212+i*step,9,step-2,44,()=>{hint=null;pose=0;tab=i},tab===i))
+  text(tab===2?p.points+' 研究点':'已发现  '+count+' / '+enemies.length,topWidth-28,31,14,cyan,'right',true)
   rect(14,57,W-28,1,'#385568',0)
   if(tab===0)card(W)
   else if(tab===1)archive(p,ui,W,archiveState)

@@ -1,6 +1,12 @@
 import {mid} from '../battle/map.js'
 
 const size=96,half=size/2
+// Capsule coordinates use window pixels, the HUD uses scaled safe-area units.
+export function capsuleMap(menu,dx,dy,scale){
+ const right=(menu.right-dx)/scale
+ const top=Math.max(9,(menu.bottom+10-dy)/scale)
+ return {right,top,bottom:top+size}
+}
 function diamond(c,x,y,r){
  c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath()
 }
@@ -32,18 +38,20 @@ export function minimap(createLayer){
  const corners=new Float32Array(8)
  let scale=half/1600,frame,revision=-1,oldW,oldH
  const hit={id:'minimap',y:9,w:size,h:size}
- function draw(c,view,w,h){
+ function draw(c,view,w,h,viewport,position){
+  const width=viewport?.width??w,height=viewport?.height??h
   const radar=view.radar
   if(!radar)return
-  if(scale!==half/(radar.extent||1600)||frame!==radar||revision!==radar.revision||oldW!==w||oldH!==h){
+  if(scale!==half/(radar.extent||1600)||frame!==radar||revision!==radar.revision||oldW!==width||oldH!==height){
    scale=half/(radar.extent||1600)
-   frame=radar;revision=radar.revision;oldW=w;oldH=h
+   frame=radar;revision=radar.revision;oldW=width;oldH=height
    for(let i=0;i<4;i++){
-    const p=radar.ground(i===1||i===2?w:0,i>=2?h:0)
+    const p=radar.ground(i===1||i===2?width:0,i>=2?height:0)
     corners[i*2]=(p[0]-mid)*scale;corners[i*2+1]=p[1]*scale
    }
   }
-  hit.x=w-size-13
+  hit.x=(position?.right??w-13)-size
+  hit.y=position?.top??9
   c.save();c.translate(hit.x+half,hit.y+half)
   c.beginPath();c.moveTo(-48,-41);c.lineTo(-41,-48);c.lineTo(48,-48)
   c.lineTo(48,41);c.lineTo(41,48);c.lineTo(-48,48);c.closePath()

@@ -1,7 +1,7 @@
 import {browserAudio} from './audio/web.js'
 import {scene} from './scene.js'
 import {webLayer} from './webLayer.js'
-import {boot} from './game.js'
+import {launch} from './launch.js'
 import gameIcons from './game-icons.png'
 import defenseSheet from './defenses.png'
 import enemySheet from './enemies.png'
@@ -45,7 +45,7 @@ function pointer(type,cb){
   cb({touches:Array.from(pointers.values()),changedTouches:[touch]})
  })
 }
-boot({
+launch({
  async loadFont(path){
   const face=await new FontFace('ValleyDisplay','url('+path+')').load()
   document.fonts.add(face)
@@ -58,6 +58,9 @@ boot({
  getStorageSync:key=>localStorage.getItem(key),
  setStorageSync:(key,data)=>localStorage.setItem(key,data),
  onWindowResize:cb=>window.addEventListener('resize',cb),
+ offWindowResize:cb=>window.removeEventListener('resize',cb),
+ onRetry:cb=>screen.addEventListener('pointerdown',cb),
+ offRetry:cb=>screen.removeEventListener('pointerdown',cb),
  onCameraWheel:cb=>screen.addEventListener('wheel',event=>{
   event.preventDefault()
   cb(event,event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?innerHeight:1))

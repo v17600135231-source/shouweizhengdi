@@ -3,20 +3,21 @@ import assert from 'node:assert/strict'
 import {boot} from '../mini/game.js'
 import {saveKey} from '../mini/testing.js'
 
-function harness(t,seed,view={}){
+function harness(t,seed,view={},device={}){
  let now=1000
  t.mock.method(Date,'now',()=>now)
  const noop=()=>{},frames=[],events={},labels=[]
- const ctx=new Proxy({measureText:s=>({width:s.length*12}),fillText:s=>labels.push(s),createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
+ const ctx=new Proxy({...device.context,measureText:s=>({width:s.length*12}),fillText:s=>labels.push(s),createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
  const store=new Map()
  if(seed)store.set(saveKey,JSON.stringify(seed))
  const api={createCanvas:()=>({getContext:()=>ctx}),createImage:()=>({}),
-  getWindowInfo:()=>({windowWidth:840,windowHeight:420,pixelRatio:1}),
+  getWindowInfo:()=>({windowWidth:840,windowHeight:420,pixelRatio:1,...device.window}),
+  getMenuButtonBoundingClientRect:()=>device.menu,setViewport:device.setViewport,
   getStorageSync:k=>store.get(k),setStorageSync:(k,v)=>store.set(k,v),
   onHide:f=>events.hide=f,onShow:f=>events.show=f}
  for(const name of ['Start','Move','End','Cancel'])api['onTouch'+name]=f=>events[name]=f
  boot(api,f=>frames.push(f),()=>({draw:()=>false,pick:()=>0,screen:()=>[350,205],anchor:()=>[350,205],...view}))
- const flush=()=>{if(!frames.length)return;now+=300;labels.length=0;frames.shift()?.()}
+ const flush=()=>{if(!frames.length)return;now+=device.step??300;labels.length=0;frames.shift()?.()}
  const touch=(name,x,y=295)=>{
   const touches=[{clientX:x,clientY:y,identifier:1}]
   events[name]({touches,changedTouches:touches});flush()
@@ -28,7 +29,7 @@ function harness(t,seed,view={}){
 test('quantity drag previews, cancels and commits separately by category',t=>{
  const {flush,touch,tap,labels,store}=harness(t)
  const batch=()=>JSON.parse(store.get(saveKey)).batch
- flush();touch('Start',540,150)
+ flush();touch('Start',540,150);tap(696,84)
  tap(660,386)
  touch('Start',560);touch('Move',655)
  assert.ok(labels.includes('×10'))
@@ -133,7 +134,7 @@ test('second contact supersedes a pending plot tap and lifting the last finger d
  const camera={stop(){},begin(...args){calls.push(['begin',...args.slice(0,4)])},
   move(...args){calls.push(['move',...args.slice(0,4)])},end(){calls.push(['end'])}}
  const {flush,tap,events}=harness(t,null,{camera,pick(){calls.push(['plot']);return 0}})
- flush();tap(540,150)
+ flush();tap(540,150);tap(696,84)
  const finger=(x,id)=>({clientX:x,clientY:190,identifier:id})
  const a=finger(320,1),b=finger(490,2)
  events.Start({touches:[a]});flush()
@@ -166,4 +167,136 @@ test('draft survives backgrounding and the owned view closes without triggering 
  assert.ok(labels.includes('Lv.1'))
  tap(420,210)
  assert.ok(!labels.includes('本战区强化'))
+})
+
+test('construction and troop trays cover the full canvas while cards avoid system insets',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const {enter,acquire}=await import('../mini/campaign.js')
+ const p=fresh()
+ enter(p,0);acquire(p.run,0)
+ let viewport
+ const fills=[],edges=[]
+ const {flush,tap,labels}=harness(t,p,{},{
+  setViewport:v=>viewport=v,
+  window:{windowWidth:980,windowHeight:460,safeArea:{left:40,right:940,top:10,bottom:430}},
+  menu:{left:886,right:970,bottom:42,height:32},
+  context:{
+   fillRect(...args){if(String(this.fillStyle).startsWith('rgba(4,14,22,'))fills.push(args)},
+   arcTo(...args){if(args[4]===15)edges.push(args)}
+  }
+ })
+ flush();tap(580,160)
+ for(const [x,y,top] of [[350,205,221],[760,396,268]]){
+  fills.length=edges.length=0
+  tap(x,y);flush()
+  const {x:left,y:up,width,height}=viewport,k=height/420
+  const [a,b,w,h]=fills.at(-1)
+  assert.deepEqual([a,b,w,h].map(v=>Math.round(v*k)),[-left,-up,980,460])
+  assert.ok(edges.some(([x,y,,bottom])=>Math.round(left+x*k)===980&&y===top&&up+bottom*k>=460))
+  assert.ok(edges.some(([x,y])=>Math.round(left+x*k)===0&&up+y*k>=460))
+  assert.ok(left+15*k>=40&&left+width-15*k<=940)
+  assert.ok(up+height-8*k<=430&&up+height>420)
+  tap(908,top+35)
+  assert.ok(labels.includes('开始第 1 关'))
+  assert.ok(!labels.includes('×'))
+ }
+})
+
+test('swiping build cards pages both ways without confirming a purchase',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const {enter,acquire}=await import('../mini/campaign.js')
+ const p=fresh()
+ p.sandbox=true;enter(p,0);acquire(p.run,0)
+ const {tap,touch,flush,labels,store}=harness(t,p)
+ flush();tap(540,150);tap(350,205);flush()
+ const page=()=>labels.findLast(s=>/^\d+ \/ \d+$/.test(s)&&!s.startsWith('0 '))
+ const first=page()
+ assert.match(first,/^1 \/ /)
+ tap(218,312)
+ assert.ok(labels.includes('确认建造'))
+ touch('Start',218,385);touch('Move',120,380);touch('End',90,380);flush()
+ assert.match(page(),/^2 \/ /)
+ assert.equal(JSON.parse(store.get(saveKey)).run.land[0].name,'')
+ touch('Start',230,312);touch('Move',400,312);touch('Cancel',400,312)
+ assert.match(page(),/^2 \/ /)
+ touch('Start',230,312);touch('End',400,312);flush()
+ assert.equal(page(),first)
+ assert.ok(!labels.includes('确认建造'))
+})
+
+test('base archive swipes without opening details and retains taps',t=>{
+ const {flush,tap,touch,labels}=harness(t)
+ flush();tap(540,242)
+ assert.ok(labels.includes('矿场'))
+ touch('Start',350,125);touch('Move',270,126);touch('End',210,126)
+ assert.ok(!labels.includes('矿场'))
+ touch('Start',350,125);touch('End',480,125)
+ assert.ok(labels.includes('矿场'))
+ tap(350,125)
+ assert.ok(labels.includes('返回图鉴')||labels.some(s=>s.includes('升级图纸')))
+})
+
+test('confirming a building fades the shade without accepting a second tap',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const {enter,acquire}=await import('../mini/campaign.js')
+ const p=fresh()
+ p.sandbox=true;enter(p,0);acquire(p.run,0)
+ const shades=[]
+ const {flush,tap,labels,store}=harness(t,p,{},{
+  step:20,context:{fillRect(){
+   const match=/^rgba\(4,14,22,([\d.]+)\)$/.exec(this.fillStyle)
+   if(match)shades.push(Number(match[1]))
+  }}
+ })
+ flush();tap(540,150);tap(350,205)
+ for(let i=0;i<14;i++)flush()
+ tap(70,312)
+ assert.equal(shades.at(-1),.36)
+ shades.length=0
+ tap(70,385)
+ assert.ok(JSON.parse(store.get(saveKey)).run.land[0].name)
+ tap(770,386)
+ for(let i=0;i<12;i++)flush()
+ assert.ok(shades.length>=8&&shades.at(-1)<.03)
+ assert.ok(shades.every((v,i)=>!i||v<=shades[i-1]))
+ assert.ok(labels.includes('开始第 1 关'))
+ assert.ok(!labels.includes('确认建造'))
+})
+
+test('tutorial exercises teach building, group orders, technology and deployment without spending',t=>{
+ const {flush,tap,touch,labels,store}=harness(t)
+ const saved=()=>JSON.parse(store.get(saveKey))
+ const next=()=>tap(666,340)
+ flush();tap(540,150)
+ const initial=saved().run
+ assert.ok(labels.includes('解锁与建造'))
+ tap(770,386)
+ assert.ok(labels.includes('点地块'))
+ for(const y of [201,177,201,173,238])tap(264,y)
+ assert.ok(labels.includes('矿场已建成，每秒增加 5 金'))
+ next();assert.ok(labels.includes('开局布防'))
+ next();assert.ok(labels.includes('移动视角'))
+ next();assert.ok(labels.includes('选兵与指挥'))
+ touch('Start',145,145)
+ for(const [x,y] of [[255,145],[255,246],[145,246],[145,145]])touch('Move',x,y)
+ touch('End',145,145)
+ assert.ok(labels.includes('点红圈内的敌方坦克'))
+ tap(354,195)
+ assert.ok(labels.includes('集火命令已下达'))
+ next();assert.ok(labels.includes('研发与搭配'))
+ tap(264,272);assert.ok(labels.includes('悬浮侦察车'))
+ tap(364,272);assert.ok(labels.includes('雷达站'))
+ next();tap(181,252);tap(264,238)
+ assert.ok(labels.includes('增援已到达  ·  注意 24 人口上限'))
+ next()
+ assert.ok(saved().tutorialSeen)
+ assert.deepEqual(saved().run,initial)
+ tap(32,28);tap(80,178)
+ assert.ok(labels.includes('解锁与建造'))
+ tap(697,84);tap(540,150)
+ assert.ok(!labels.includes('解锁与建造'))
+ tap(770,386);tap(32,28);tap(301,299)
+ assert.ok(labels.includes('解锁与建造'))
+ tap(697,84)
+ assert.ok(labels.includes('继续战斗'))
 })

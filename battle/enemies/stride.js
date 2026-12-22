@@ -3,7 +3,7 @@
 const a=[0,0,0],b=[0,0,0],c=[0,0,0]
 export function stride(u,body,kit,group,heavy,kick){
  const gait=u.gait||0,phase=u.phase||0
- const reach=Math.cos(phase)*gait*12,lift=Math.sin(phase)*gait*10
+ const reach=Math.cos(phase)*gait*12,lift=-Math.sin(phase)*gait*10
  const hip=(heavy?32:35)+Math.cos(2*phase)*gait*1.6-(u.charge||0)*5
  const surge=kick*(heavy?10:14)
  const hull=group(body,surge,hip,0,0,-.12*kick)

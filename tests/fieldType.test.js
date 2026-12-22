@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {drawDigits,typeface} from '../mini/type.js'
+import {drawDigits,typeface,digitWidth} from '../mini/type.js'
 
 test('both mini games include the same font, bitmap and license as Web',()=>{
  for(const file of ['valley.ttf','digits.png','OFL.txt']){
@@ -35,4 +35,17 @@ test('custom Latin font supports sync and async registration and failure fallbac
  assert.equal(redraws,1)
  const fallback=typeface({loadFont(){throw Error('unsupported')}},()=>{})
  assert.match(fallback(14),/^400 14px "PingFang SC"/)
+})
+
+test('HUD widths follow the painted digit advances at both readout sizes',()=>{
+ for(const size of [18,21]){
+  for(const value of ['1.1','150.5','123456','9 / 15','01:30','3200 / 3200','24 / 24']){
+   const calls=[]
+   drawDigits({drawImage:(...args)=>calls.push(args)},{ready:true,img:{}},value,0,28,size,'#f6f4e7')
+   const last=calls.at(-1)
+   const right=last[5]+last[7]/2+16*size/60
+   assert.ok(Math.abs(digitWidth(value,size)-right)<1e-6)
+   assert.ok(calls.every(a=>a[6]+a[8]/2===28))
+  }
+ }
 })

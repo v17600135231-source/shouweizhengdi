@@ -19,7 +19,7 @@ export function hexGrid(origin,radius){
  }
  return {add,edges}
 }
-export const edgeColors=['#d6c8b1','#ffdb81','#76efd4','#ffffff']
+export const edgeColors=['#afbac3','#ffe2a0','#86ffe4','#fffbd3']
 export function plotStyle(fort,s,edit){
  if(!edit||s.unit?.hp>0||(!s.owned&&!fort.available(s)))return -1
  return edit.plot===s?3:s.owned?2:edit.cash>=s.price?1:0

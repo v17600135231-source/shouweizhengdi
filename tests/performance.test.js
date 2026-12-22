@@ -452,3 +452,13 @@ test('terrain partial transfers preserve visible transforms and colors across ca
   assert.equal(ids.size,mesh.count)
  }
 })
+
+test('native high density retains a sharp HUD and adaptive field budget',async()=>{
+ const {canvasRatio,fieldDensity}=await import('../battle/performance.js')
+ const d=canvasRatio(844,390,3,true)
+ assert.equal(d,3)
+ const pixels=(quality,close)=>844*390*fieldDensity(844,390,d,quality,close,true)**2
+ assert.ok(pixels(1,false)>2500000&&pixels(1,false)<=2600001)
+ assert.ok(pixels(1,true)>pixels(1,false)&&pixels(1,true)<=3100001)
+ assert.ok(pixels(.64,false)<pixels(1,false)/2)
+})

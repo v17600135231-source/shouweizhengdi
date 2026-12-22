@@ -13,16 +13,16 @@ function hex(c,x,y,r,fill,edge,width=1){
  c.strokeStyle=edge;c.lineWidth=width;c.stroke()
 }
 
-function terrain(c,w){
+function terrain(c,w,{x=0,width=w}={}){
  c.save()
- c.beginPath();c.rect(0,60,w,285);c.clip()
+ c.beginPath();c.rect(-x,60,width,285);c.clip()
  const bg=c.createLinearGradient(0,60,w,345)
  bg.addColorStop(0,'#183741');bg.addColorStop(.55,sea);bg.addColorStop(1,'#1a323c')
- c.fillStyle=bg;c.fillRect(0,60,w,285)
+ c.fillStyle=bg;c.fillRect(-x,60,width,285)
  c.lineWidth=1;c.strokeStyle='#73a7b61a'
  c.beginPath()
- for(let i=0;i<w;i+=32){c.moveTo(i,60);c.lineTo(i,345)}
- for(let i=60;i<345;i+=32){c.moveTo(0,i);c.lineTo(w,i)}
+ for(let i=-Math.floor(x/32)*32;i<width-x;i+=32){c.moveTo(i,60);c.lineTo(i,345)}
+ for(let i=60;i<345;i+=32){c.moveTo(-x,i);c.lineTo(width-x,i)}
  c.stroke()
  c.strokeStyle='#76aba91e'
  for(const [x,y,seed] of [[.14,285,1],[.54,90,4],[.92,300,7]]){
@@ -41,8 +41,8 @@ function terrain(c,w){
 
 // The directed spine is the actual zone prerequisite chain. Its five leaves
 // show the selected zone's stages without changing the saved campaign.
-export function zoneMap(c,w,p,focus,text,hit,choose,launch){
- terrain(c,w)
+export function zoneMap(c,w,p,focus,text,hit,choose,launch,viewport){
+ terrain(c,w,viewport)
  const start=Math.floor(focus/perRegion)*perRegion
  const points=zones.slice(start,start+perRegion).map((_,i)=>{
   const row=Math.floor(i/5),col=row===1?4-i%5:i%5

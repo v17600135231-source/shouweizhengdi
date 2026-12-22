@@ -31,23 +31,24 @@ export function startIngress(e,heading,planes){
  e.yaw=heading+Math.PI
 }
 
-// Close to the authored road use its normal march speed. For a wide camera
-// ease out the extra distance rather than making the player wait a full map.
+// One planted half-cycle travels two leg reaches. Keep visual stride
+// independent from the phase used by combat timers and formation logic.
+export function advanceStride(e,distance){
+ const reach=e.k===22?12*1.95:e.k===56||e.k===59||e.k===60?13:0
+ if(!reach)return
+ const span=2*reach*.85*.17*(e.bossScale||1)
+ e.walkPhase=(e.walkPhase??e.phase)+distance*Math.PI/span
+}
+
+// The camera determines spawn distance only, never march speed.
 export function advanceIngress(e,dt,speed){
  const left=e.d-e.entryEnd
- const pace=Math.max(1,speed)
- if(e.entryDuration==null){
-  e.entryDuration=Math.min(air(e.k)?3:4.5,left/pace)
-  e.entryClock=0
-  e.entryExtra=Math.max(0,left-e.entryDuration*pace)
- }
- const f=Math.max(0,1-e.entryClock/e.entryDuration)
- e.entryClock+=dt
- const next=Math.max(0,1-e.entryClock/e.entryDuration)
- const step=Math.min(left,dt*pace+e.entryExtra*(f*f-next*next))
+ const step=Math.min(left,dt*speed)
  e.d=step>=left?e.entryEnd:e.d-step
  e.x=e.entryX*e.d;e.y=e.entryY*e.d
+ advanceStride(e,step)
  e.phase+=step*(vehicle(e.k)?.45:.529)
- e.moving=true
+ e.moving=step>0
+ if(vehicle(e.k)&&!air(e.k))e.drive=speed
  if(e.d<=e.entryEnd)e.entryEnd=null
 }
