@@ -3,7 +3,6 @@
   "name": "排水泵站",
   "cost": 160,
   "hp": 1200,
-  "power": -1,
   "limit": 2,
   "unlock": {
     "clearZone": 4
@@ -19,7 +18,7 @@
     11,
     12
   ],
-  "slot": 28,
+  "slot": 24,
   "sounds": {
     "select": "repair",
     "build": "repair",

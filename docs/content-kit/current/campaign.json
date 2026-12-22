@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "revision": 8,
+  "seed": 2134,
+  "waveCounts": [
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "overrides": {
+    "1": {
+      "theme": 3,
+      "seed": 8061,
+      "cash": 1100,
+      "health": 1.05,
+      "waveCounts": [
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "boss": "driller",
+      "specialty": 14
+    }
+  }
+}

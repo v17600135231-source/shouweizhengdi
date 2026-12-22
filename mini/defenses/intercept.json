@@ -1,0 +1,29 @@
+{
+  "id": "intercept",
+  "name": "反导拦截塔",
+  "cost": 350,
+  "hp": 1050,
+  "damage": 0,
+  "period": 0.85,
+  "range": 153,
+  "target": "空中",
+  "mode": "intercept",
+  "radius": 0,
+  "level": 0,
+  "length": 81,
+  "info": "主动拦截来袭导弹",
+  "upgradeCosts": [
+    228,
+    315,
+    438,
+    578
+  ],
+  "upgradeHp": [
+    1281,
+    1575,
+    1942,
+    2415
+  ],
+  "tipExtension": 6,
+  "sound": "laser"
+}

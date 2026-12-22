@@ -3,7 +3,6 @@
   "name": "气象站",
   "cost": 140,
   "hp": 850,
-  "power": 0,
   "limit": 1,
   "unlock": {
     "clearZone": 2
@@ -13,7 +12,7 @@
   "effects": {
     "flightRange": 15
   },
-  "slot": 21,
+  "slot": 19,
   "sounds": {
     "select": "radar",
     "build": "radar",

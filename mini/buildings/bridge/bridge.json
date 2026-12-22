@@ -3,7 +3,6 @@
   "name": "桥梁控制室",
   "cost": 200,
   "hp": 1250,
-  "power": 0,
   "limit": 1,
   "unlock": {
     "clearZone": 4
@@ -22,7 +21,7 @@
     11,
     12
   ],
-  "slot": 27,
+  "slot": 23,
   "sounds": {
     "select": "select",
     "build": "build",

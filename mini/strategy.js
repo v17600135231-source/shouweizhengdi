@@ -1,3 +1,4 @@
+import {defenseByName} from './defenses/catalog.js'
 import {population} from './library.js'
 import baseConfig from './buildings/core/core.json' with {type:'json'}
 import {catalog} from './facilities/catalog.js'
@@ -10,7 +11,11 @@ export const balance=r=>r.sandbox?Infinity:r.cash
 export function spend(r,amount){
  if(!r.sandbox)r.cash-=amount
 }
-export const facilityMax=(name,level=1)=>name===baseConfig.name?baseConfig.hp:catalog.names.get(name)?.upgradeHp?.[level-2]??catalog.names.get(name)?.hp??plans.find(p=>p.name===name)?.hp??(name.includes('塔')?1040:1250)
+export function facilityMax(name,level=1){
+ if(name===baseConfig.name)return baseConfig.hp
+ const d=defenseByName.get(name)??catalog.names.get(name)
+ return d?.upgradeHp?.[level-2]??d?.hp??plans.find(p=>p.name===name)?.hp??(name.includes('塔')?1040:1250)
+}
 export const movesLeft=r=>r.inBattle?0:r.moves??(r.stage>0?1:0)
 export function relocate(r,from,to){
  if(r.inBattle||movesLeft(r)<=0||from===to||!r.land[from]?.name||!r.land[to])return false

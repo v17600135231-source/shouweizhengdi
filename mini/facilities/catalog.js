@@ -1,12 +1,13 @@
+import {zones as campaignZones} from '../../battle/season.js'
 import {knownCue} from '../audio/sounds.js'
 import {buildings} from '../buildings/configs.js'
 import operations from './operations.json' with {type:'json'}
 
 // Model slots double as indexes in the baked sprite sheet. Append, never reorder.
 export const models=buildings.map(d=>d.model)
-const effects=new Set('income repair range flightRate coreRate supply salvage heal infantry infantryDiscount vehicle vehicleDiscount rotor airDiscount march rescue flightRange groundRange towerRange antiArmor backup pair slowGround shield nano swarm vehicleRate flight towerRate'.split(' '))
+const effects=new Set('income repair range flightRate coreRate supply salvage heal infantry infantryDiscount vehicle vehicleDiscount rotor airDiscount march rescue flightRange groundRange towerRange antiArmor slowGround shield nano swarm vehicleRate flight towerRate'.split(' '))
 const blueprints=new Set('lab training barracks radar hive airport factory'.split(' '))
-const fields=new Set('id name cost hp power limit unlock model info effects neighbor requires zones sounds slot'.split(' '))
+const fields=new Set('id name cost hp limit unlock model info effects neighbor requires zones sounds slot'.split(' '))
 const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v)
 export function compileFacilities(pack=operations){
@@ -27,10 +28,10 @@ export function compileFacilities(pack=operations){
   check(typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=8&&!names.has(name)&&!(name in Object.prototype),'name')
   check(models.includes(model),'model')
   check(typeof info==='string'&&info.length>0&&info.length<=40,'info')
-  for(const [key,min,max] of [['cost',1,99999],['hp',1,99999],['power',-100,100],['limit',1,36]])check(integer(entry[key],min,max),key)
-  check(object(u)&&(Object.keys(u).length===1&&integer(u.clearZone,0,12)||
+  for(const [key,min,max] of [['cost',1,99999],['hp',1,99999],['limit',1,36]])check(integer(entry[key],min,max),key)
+  check(object(u)&&(Object.keys(u).length===1&&integer(u.clearZone,0,campaignZones.length)||
     Object.keys(u).length===2&&blueprints.has(u.blueprint)&&integer(u.level,2,5)),'unlock')
-  check(zones===undefined||Array.isArray(zones)&&zones.length&&zones.every(z=>integer(z,1,12)),'zones')
+  check(zones===undefined||Array.isArray(zones)&&zones.length&&zones.every(z=>integer(z,1,campaignZones.length)),'zones')
   check(object(fx),'effects')
   const template=buildings[models.indexOf(model)]
   if('sounds' in entry){
@@ -38,14 +39,13 @@ export function compileFacilities(pack=operations){
     ['select','build','move','repair','destroy','upgrade'].includes(key)&&knownCue(value)),'sounds')
   }
   for(const [key,v] of Object.entries(fx)){
-   const max=key==='pair'?1:['repair','rescue','heal','income'].includes(key)?1000:80
+   const max=['repair','rescue','heal','income'].includes(key)?1000:80
    check(effects.has(key)&&integer(v,1,max),key)
   }
   if(ids.size>=buildings.length){
    check(!('slot' in entry),'slot')
-   check(entry.power>0||Object.keys(fx).length>0,'建筑没有可用效果')
+   check(Object.keys(fx).length>0,'建筑没有可用效果')
    check(!fx.income,'持续金币只允许主基地和矿场')
-   check(!fx.backup||entry.power===0,'应急电源不能自供电')
   }
   const growth=entry.upgradeHp?{upgradeHp:Object.freeze([...entry.upgradeHp])}:{}
   if(entry.upgradeRates)growth.upgradeRates=Object.freeze([...entry.upgradeRates])
@@ -58,7 +58,7 @@ export function compileFacilities(pack=operations){
   // Prerequisites are passive base facilities. No active dependency cycles.
   for(const key of ['neighbor','requires'])if(key in d){
    const dep=ids.get(d[key])
-   if(!dep||dep===d||dep.neighbor||dep.requires||dep.power<0)throw Error(d.id+' 无效前置 '+key)
+   if(!dep||dep===d||dep.neighbor||dep.requires)throw Error(d.id+' 无效前置 '+key)
   }
  }
  return {ids,names,pack:JSON.parse(JSON.stringify(pack))}

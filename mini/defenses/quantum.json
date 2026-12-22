@@ -1,0 +1,29 @@
+{
+  "id": "quantum",
+  "name": "量子歼灭塔",
+  "cost": 670,
+  "hp": 1450,
+  "damage": 350,
+  "period": 3.45,
+  "range": 238,
+  "target": "全域",
+  "mode": "quantum",
+  "radius": 42,
+  "level": 5,
+  "length": 107,
+  "info": "优先锁定高血量目标引发爆破",
+  "upgradeCosts": [
+    436,
+    603,
+    838,
+    1106
+  ],
+  "upgradeHp": [
+    1769,
+    2175,
+    2682,
+    3335
+  ],
+  "tipExtension": 2,
+  "sound": "plasma"
+}

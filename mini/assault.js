@@ -1,5 +1,15 @@
+import {advanceIngress} from './ingress.js'
+import {spacingGrid,moved,separation} from './spacing.js'
+import {defender,disengage,setTarget,wound} from './engagement.js'
+import {bend} from '../battle/region.js'
+import {rollStep} from './groundMotion.js'
+import {reload} from './fireControl.js'
+import {shockTargets,hasShock} from './boss.js'
+import {invader} from '../battle/enemies/catalog.js'
+import {structureHeight} from './attackVisuals.js'
+import {targetHeight} from './mount.js'
 import {guardHit} from './specialists.js'
-import {padRadius} from './board.js'
+import {padRadius,tiles} from './board.js'
 import core from './buildings/core/core.json' with {type:'json'}
 import {unitStats,air,vehicle,unitSpeed} from '../battle/catalog.js'
 import {facilityMax} from './strategy.js'
@@ -7,7 +17,10 @@ import {facilityMax} from './strategy.js'
 // Convert both axes to the same world scale before testing the hex circumcircle.
 const aspect=17/15
 export const gap=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*aspect)
-export const clearance=k=>padRadius+(vehicle(k)?19:7)
+const lastSite=Math.max(...tiles.map(t=>Math.hypot(t.x,t.y*aspect)))
+export const clearance=k=>padRadius+(invader[k]?.boss?26:vehicle(k)?19:7)
+export const assaultRange=(k,reach=unitStats(k)[4])=>Math.max(clearance(k)+6,Math.min(107,reach*.17+14))
+export const assaultSpeed=k=>Math.min(39,12+unitSpeed(k)*.12)
 export function prepareTargets(guns,r){
  const targets=guns.filter(g=>g.army==null)
  for(const g of targets){
@@ -16,24 +29,47 @@ export function prepareTargets(guns,r){
  }
  return targets
 }
-function choose(e,targets){
- let best=Infinity,pick
- const radius=clearance(e.k)
+function obstructed(targets,x,y,radius){
  for(const t of targets){
   if(t.hp<=0)continue
-  const dx=t.x-e.x,dy=(t.y-e.y)*aspect,d=Math.hypot(dx,dy)
-  const priority=air(e.k)&&t.item.target==='空中'?48:
-   (e.k===9||vehicle(e.k))&&t.item.group===1?35:
+  const dx=x-t.x
+  if(Math.abs(dx)>=radius)continue
+  const dy=(y-t.y)*aspect
+  if(dx*dx+dy*dy<radius*radius)return true
+ }
+ return false
+}
+function choose(e,targets,radius,flying,large){
+ let best=Infinity,pick
+ const siege=e.k===9||large
+ const raider=e.k===31||e.k===34||e.k===11
+ // A nearest live target cannot have a closer blocker. Every bonus
+ // subtracts from distance, so its raw distance bounds the winning score.
+ let nearest2=Infinity
+ for(const t of targets){
+  if(t.hp<=0)continue
+  const x=t.x-e.x,y=(t.y-e.y)*aspect
+  nearest2=Math.min(nearest2,x*x+y*y)
+ }
+ const bound=Math.sqrt(nearest2)
+ for(const t of targets){
+  if(t.hp<=0)continue
+  const dx=t.x-e.x,dy=(t.y-e.y)*aspect,d2=dx*dx+dy*dy,d=Math.sqrt(d2)
+  const priority=!t.sleeping&&t.item.defense?.mode==='decoy'&&d<=t.item.range*t.reach?120:
+   flying&&t.item.target==='空中'?48:
+   siege&&t.item.group===1?35:
    e.k===11&&t.item.name==='矿场'?32:t.item.name==='维修站'?18:0
-  const score=d-priority-25*(1-t.hp/t.max)-(e.target===t?14:0)
-  if(score>=best)continue
+  const focus=e.squad?.focus===t?20:0
+  const support=raider&&(t.item.name==='兵工厂'||t.item.name==='机场'||t.item.name==='战车工厂')?30:0
+  const score=d-priority-focus-support-25*(1-t.hp/t.max)-(e.target===t?14:0)
+  if(score>=best||score>bound)continue
+  if(d2===nearest2){best=score;pick=t;continue}
   // Only consider exposed buildings. A rear target cannot be fired on through a front one.
   let blocked=false
   for(const other of targets){
    if(other===t||other.hp<=0)continue
    const ox=other.x-e.x,oy=(other.y-e.y)*aspect
-   const along=(ox*dx+oy*dy)/d
-   if(along>0&&along<d&&Math.abs(ox*dy-oy*dx)<radius*d&&ox*ox+oy*oy<d*d){
+   if(ox*ox+oy*oy<d2&&ox*dx+oy*dy>0&&Math.abs(ox*dy-oy*dx)<radius*d){
     blocked=true;break
    }
   }
@@ -41,74 +77,201 @@ function choose(e,targets){
  }
  return pick
 }
+// Lock at most one building behind the visible front target. Never jump to
+// a fresh target after the player has already seen the warning line.
+function behind(e,t,targets){
+ const x=t.x-e.x,y=(t.y-e.y)*aspect,d=Math.hypot(x,y)
+ let best=85,pick=null
+ for(const q of targets){
+  if(q===t||q.hp<=0)continue
+  const dx=q.x-t.x,dy=(q.y-t.y)*aspect
+  const along=(dx*x+dy*y)/d
+  if(along>0&&along<best&&Math.abs(dx*y-dy*x)<d*padRadius*.52){
+   best=along;pick=q
+  }
+ }
+ return pick
+}
 export function assault(e,b,dt,slow){
  const {targets,enemies,r,time}=b
+ const grid=spacingGrid(b)
+ if(e.entryEnd!=null){
+  advanceIngress(e,dt,assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)*slow*1.85)
+  moved(grid,e)
+  return
+ }
+ // Follow the road only outside building range. No per-enemy path search.
+ if(e.lane!=null&&e.d>201){
+  const speed=assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)*slow
+  const d=Math.max(201,e.d-speed*dt*1.85)
+  const angle=e.lane*Math.PI/4+e.offset+bend(r.zone,e.lane,d)
+  const x=d*Math.cos(angle),y=d*Math.sin(angle)/aspect
+  // Outer decks plus a vehicle's clearance can extend past the road end.
+  // Hand over before crossing the hull, never push the model back next tick.
+  const radius=clearance(e.k)
+  if(d>=lastSite+radius||!obstructed(targets,x,y,radius)){
+   const dx=x-e.x,dz=(y-e.y)*aspect
+   if(dx||dz)e.yaw=Math.atan2(dz,dx)
+   e.x=x;e.y=y;e.d=d;e.moving=d>201
+   e.phase+=Math.hypot(dx,dz)*(vehicle(e.k)?.45:.529)
+   if(d===201)e.lane=null
+   moved(grid,e)
+   return
+  }
+  e.lane=null
+ }
+ // A fully built outer ring can extend into the nominal spawn circle.
+ if(e.review==null&&Math.hypot(e.x,e.y*aspect)>=190){
+  const radius=clearance(e.k)
+  while(obstructed(targets,e.x,e.y,radius)){
+   e.x*=1.025;e.y*=1.025
+   e.d=Math.hypot(e.x,e.y)
+  }
+  moved(grid,e)
+ }
  e.cd=(e.cd??.25)-dt
- if(!e.target||e.target.hp<=0||time>=e.review){
-  e.target=choose(e,targets)
-  e.review=time+.45+(e.phase%1)*.18
+ const stats=unitStats(e.k),damage=stats[3],reach=stats[4],period=stats[5]
+ const radius=clearance(e.k),flying=air(e.k),large=vehicle(e.k),truck=large&&!flying
+ const buildingRange=assaultRange(e.k,reach)
+ // The building stand-off includes its deck. Ground troops have smaller footprints.
+ const unitRange=flying||e.k===15?buildingRange:Math.max(22,buildingRange-padRadius)
+ const drop=disengage(e,b,unitRange)
+ if(drop||!e.target||e.target.hp<=0||time>=e.review){
+  if(drop||!e.charge||!(e.target?.hp>0)){
+   const building=choose(e,targets,radius,flying,large)
+   const next=defender(e,b,building,unitRange,radius)??building
+   if(next&&next.army==null&&e.squad&&!(e.squad.focus?.hp>0))e.squad.focus=next
+   setTarget(e,next,time)
+  }
+  e.review=time+.35+((e.phase||0)%1)*.22
  }
  const t=e.target
  if(!t)return
+ const range=t.army==null?buildingRange:unitRange
  const dx=t.x-e.x,dy=(t.y-e.y)*aspect,d=Math.hypot(dx,dy)
- const radius=clearance(e.k),[,,,damage,reach,period]=unitStats(e.k)
- const range=Math.max(radius+6,Math.min(107,reach*.17+14))
  let heading=Math.atan2(dy,dx)
+ const spec=invader[e.k]
+ const rage=e.k===18&&e.hp<=e.max*.5||e.k===22&&e.stage===2
  e.moving=d>range+.01
+ if(spec&&e.moving){
+  e.charge=e.k===45?Math.min(.95,(e.charge||0)+dt/(1+(e.jam||0))):0
+ }
  if(e.moving){
-  let side=0
-  for(const q of enemies){
-   if(q===e||q.hp<=0)continue
-   const x=q.x-e.x,y=(q.y-e.y)*aspect,space=vehicle(e.k)||vehicle(q.k)?25:14
-   if(x*x+y*y>=space*space||x*dx+y*dy<=0)continue
-   side+=x*dy-y*dx>=0?.52:-.52
+  let side=e.k===52?.55:0
+  if(e.flank&&d>range+10)side+=e.flank*Math.min(.54,(d-range-10)*.012)
+  side=separation(grid,enemies,e,dx,dy,large,side)
+  if(b.support?.barrier&&!air(e.k)){
+   for(const u of b.units)if(u.item.barrier&&!u.deploying&&(u.x-e.x)**2+(u.y-e.y)**2<95**2){
+    slow*=1-b.support.barrier/100
+    break
+   }
   }
-  const step=Math.min(d-range,dt*slow*Math.min(39,12+unitSpeed(e.k)*.12))
+  const speed=slow*assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)*(rage?1.55:1)
   const turn=Math.max(-.65,Math.min(.65,side))
-  for(const offset of [turn,0]){
+  const step=truck?rollStep(e,dt,d-range,speed,true,turn*.35):Math.min(d-range,dt*speed)
+  // If a neighbour blocks the direct approach, try both tangents.
+  for(let attempt=0;attempt<4;attempt++){
+   if(attempt===1&&!turn)continue
+   const offset=attempt===0?turn:attempt===1?0:(attempt===2?1:-1)*(e.flank||1)*1.38
    const x=e.x+step*Math.cos(heading+offset),y=e.y+step*Math.sin(heading+offset)/aspect
-   if(targets.some(g=>g.hp>0&&gap({x,y},g)<radius))continue
-   e.x=x;e.y=y;heading+=offset;break
+   if(obstructed(targets,x,y,radius))continue
+   e.x=x;e.y=y;heading+=offset
+   e.phase+=step*((e.k<11||e.k===15) ? .529 : .45)
+   break
   }
   e.d=Math.hypot(e.x,e.y)
-  e.phase+=step*.45
  }else{
+  e.drive=0
   // Slide along the firing arc when another unit crowds this position.
-  let turn=0
-  for(const q of enemies){
-   if(q===e||q.hp<=0)continue
-   const x=q.x-e.x,y=(q.y-e.y)*aspect,space=vehicle(e.k)||vehicle(q.k)?27:17
-   const dist=Math.hypot(x,y)
-   if(dist>=space)continue
-   turn+=(x*dy-y*dx>=0?-1:1)*(space-dist)
-  }
-  if(Math.abs(turn)>.2){
+  const turn=!e.charge&&d>.001?separation(grid,enemies,e,dx,dy,large,0):0
+  if(d>.001&&!e.charge&&Math.abs(turn)>.2){
    const a=heading+Math.max(-12,Math.min(12,turn*2))*dt/d
    const x=t.x-d*Math.cos(a),y=t.y-d*Math.sin(a)/aspect
-   if(!targets.some(g=>g.hp>0&&gap({x,y},g)<radius)){
+   if(!obstructed(targets,x,y,radius)){
     e.x=x;e.y=y;heading=a;e.d=Math.hypot(x,y)
    }
   }
  }
- if(!e.moving&&e.cd<=0){
-  e.cd=period*(1+(b.support?.delay||0)/100);e.fired=b.visualTime??time
-  b.fire(e,t,e.k===9||e.k===12)
-  if(r.directive==='smoke'&&b.smokeUntil==null)b.smokeUntil=time+15
-  const factor=time<b.smokeUntil ? .5 : r.directive==='armor' ? .8 : 1
-  const hit=Math.round(damage*factor*(1-(b.network?.fx.shield||0)/100)*(1-(b.support?.cover||0)/100))
-  t.hp=Math.max(0,t.hp-guardHit(b,t,hit))
-  if(t.site==null){
-   if(!t.hp)b.play?.(core.sounds.destroy)
-   else if(r.hp>t.max*.25&&t.hp<=t.max*.25)b.play?.('alert')
-   r.hp=t.hp
+ moved(grid,e)
+ if(spec&&!e.moving&&e.cd<=0){
+  if(!e.charge){
+   if(e.k===22||e.k===59)e.chargeStage=e.stage
+   if(t.army==null&&(e.k===20||e.k===47||e.k===54))e.pierce=behind(e,t,targets)
   }
-  else if(!t.hp){
-   r.land[t.site]={name:'',level:1}
-   b.play?.(t.item?.facility?.sounds.destroy??'collapse')
-   b.ruins.push({x:t.x,y:t.y,at:b.visualTime??time})
+  e.charge=(e.charge||0)+dt*(e.k===20?slow:1)/(spec.windup*(1+(e.jam||0)))
+ }
+ if(!e.moving&&e.cd<=0&&(!spec||e.charge>=1)){
+  e.charge=0
+  const interval=Math.max(.05,period*(rage?.76:1)-(spec?.windup||0))*(1+(e.jam||0))*(1+(b.support?.delay||0)/100)*(b.mods?.jam??1)
+  e.cd=e.boss?interval:reload(e,interval,e.fireSlot??=e.phase??0)
+  if(e.k===54&&e.hp<=e.max*.5&&!e.double){e.double=true;e.cd=.08}
+  else e.double=false
+  if(e.k===38&&(e.strikes||0)%3<2)e.cd=.1
+  e.strikes=(e.strikes||0)+1
+  e.fired=b.visualTime??time
+  const force=e.k===33&&e.strikes===1?2:e.k===57?Math.min(1.8,1+.2*(e.strikes-1)):1
+  // Siege damage is tuned for building durability. Mobile targets have a smaller profile.
+  const mobileHit=Math.max(1,Math.round(force*damage*.25*(1-(b.support?.cover||0)/100)))
+  const hit=t.army!=null?mobileHit:Math.round(force*damage*(1-(b.network?.fx.shield||0)/100)*(1-(b.support?.cover||0)/100))
+  const rocket=e.k===9||e.k===15||e.bomber
+  if(!b.ops?.deflect(e,rocket)){
+   if(e.k===44||e.k===61)t.cd=Math.max(t.cd||0,1.1)
+   if(e.k!==22&&hasShock(e))shockTargets(e,b,q=>{
+    if(e.k===61)q.cd=Math.max(q.cd||0,1.1)
+    else impact(b,q,Math.round(hit*.4))
+    b.defense?.flash(q.x,q.y,structureHeight(b,q),66,e.k===59?'cannon':'arc')
+   })
+   if(e.k===48){
+    for(const u of b.units||[])if(u!==t&&!u.flight&&!u.deploying&&u.hp>0&&gap(u,t)<=40)
+     impact(b,u,Math.round(mobileHit*.45))
+   }
+   if(rocket&&b.ops){
+    const m=b.ops.missiles.take()
+    m.x=m.sx=e.x;m.y=m.sy=e.y;m.age=0;m.damage=hit;m.target=t;m.splash=e.bomber?Math.round(mobileHit*.45):0
+    m.startHeight=m.height=air(e.k)?targetHeight(e.k):71
+    m.endHeight=structureHeight(b,t)
+    m.arc=air(e.k)?40:126
+    b.play?.('rocket')
+   }else if(spec&&!spec.air&&!spec.weapon&&e.k!==21){
+    b.play?.(spec.sound)
+    b.defense?.flash(t.x,t.y,structureHeight(b,t),e.k===18?96:46,e.k===18?'cannon':'arc')
+    impact(b,t,hit)
+    if(e.k===22&&hasShock(e))shockTargets(e,b,q=>{
+     b.defense.flash(q.x,q.y,structureHeight(b,q),90,'cannon')
+     impact(b,q,Math.round(hit*.45))
+    })
+   }else{
+    const rear=e.pierce?.hp>0?e.pierce:null
+    b.fire(e,rear||t,e.k===12||e.k===21||e.k===32||e.k===39||e.k===57)
+    impact(b,t,hit,e.k===12||e.k===37||e.k===48)
+    if(rear)impact(b,rear,Math.round(hit*.5))
+    if(e.k===19||e.k===41||e.k===52)t.scannedUntil=time+3
+   }
   }
  }
  const old=e.yaw??heading
  const delta=Math.atan2(Math.sin(heading-old),Math.cos(heading-old))
  e.yaw=old+Math.max(-dt*8,Math.min(dt*8,delta))
+}
+
+export function impact(b,t,hit,ignite=false){
+ const {r,time}=b
+ if(t.hp<=0)return
+ if(t.army!=null){wound(b,t,hit);return}
+ // Resolve the directive at impact. Intercepted missiles never consume smoke.
+ if(hit>0&&r.directive==='smoke'&&b.smokeUntil==null)b.smokeUntil=time+15
+ const factor=time<b.smokeUntil ? .5 : r.directive==='armor' ? .8 : 1
+ if(b.mods)hit*=b.mods.armor*(b.waveTime<8?b.mods.aegis:1)
+ if(ignite&&t.site!=null)t.burning=time+4
+ t.hp=Math.max(0,t.hp-guardHit(b,t,Math.round(hit*factor*(1-(t.ward||0))*(t.scannedUntil>time?1.15:1))))
+ if(t.site==null){
+  if(!t.hp)b.play?.(core.sounds.destroy)
+  else if(r.hp>t.max*.25&&t.hp<=t.max*.25)b.play?.('alert')
+  r.hp=t.hp
+ }
+ else if(!t.hp){
+  r.land[t.site]={name:'',level:1}
+  b.play?.(t.item?.facility?.sounds.destroy??'collapse')
+  b.ruins.push({x:t.x,y:t.y,at:b.visualTime??time})
+ }
 }

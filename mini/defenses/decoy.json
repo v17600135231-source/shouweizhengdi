@@ -1,0 +1,28 @@
+{
+  "id": "decoy",
+  "name": "诱饵发生器",
+  "cost": 190,
+  "hp": 1720,
+  "damage": 0,
+  "period": 1.0,
+  "range": 147,
+  "target": "全域",
+  "mode": "decoy",
+  "radius": 0,
+  "level": 0,
+  "length": 47,
+  "info": "吸引附近敌军转移火力",
+  "upgradeCosts": [
+    124,
+    171,
+    238,
+    314
+  ],
+  "upgradeHp": [
+    2098,
+    2580,
+    3182,
+    3956
+  ],
+  "sound": "power"
+}

@@ -3,7 +3,6 @@
   "name": "情报分析室",
   "cost": 240,
   "hp": 960,
-  "power": -2,
   "limit": 1,
   "unlock": {
     "clearZone": 3
@@ -13,7 +12,7 @@
   "effects": {
     "antiArmor": 20
   },
-  "slot": 24,
+  "slot": 22,
   "sounds": {
     "select": "radar",
     "build": "radar",

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "type": "infantry",
+  "id": "pathfinder",
+  "name": "前线侦察兵",
+  "revision": 1,
+  "template": "infantry.scout",
+  "params": {
+    "factory": "barracks",
+    "unlock": {
+      "clearZone": 1
+    },
+    "population": 1,
+    "cost": 85,
+    "health": 110,
+    "damage": 9,
+    "period": 0.4,
+    "range": 126,
+    "target": "地面",
+    "sight": 7,
+    "pace": 1.1,
+    "info": "全军视野增幅 7%"
+  }
+}

@@ -33,6 +33,7 @@ export const growth=Array.from({length:6},(_,level)=>{
 export const protection=(item,level)=>Math.round((item.guard||item.health||(item.group===2?110:450))*growth[level].guard)
 export function trainingInfo(t,level){
  const s=growth[level]
+ if(t.armor||t.antiPersonnel||t.target==='空中'&&!t.jamAir)return t.info
  if(t.heal)return '每秒修复基地 '+s.heal+' 点'
  if(t.boost)return '全军伤害增加 '+s.boost+'% · 不叠加'
  if(t.slow)return '来敌减速 '+s.slow+'% · 不叠加'

@@ -21,7 +21,7 @@ export const waves=[
  [[0,2,4,6],[12,12,12,12,14,14,13,13,9,9,8,8,6,6,6,6,10,10,10,10]],
  [[0,1,2,3,4,5,6,7],[12,16,12,16,12,13,12,13,14,11,14,11,14,11,14,11,9,8,9,8,9,8,9,8]]
 ]
-export const deckHeight=(ring,count)=>132+(3-ring)*(6+8*Math.sqrt(count))
+export const deckHeight=(ring,count,outer)=>10+Math.max(0,outer-ring)*(20+8*Math.sqrt(count))
 export function outpost(arena){
  const x=arena.width/2,radius=Math.min(176,arena.depth/13)
  const distance=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))
@@ -42,21 +42,30 @@ export function outpost(arena){
   site.owned=true
   return true
  }
- const core={x,y:0,t:0,kind:0,tier:0,ring:0,cd:0,hp:plans[0].hp,max:plans[0].hp,lift:deckHeight(0,0)}
+ const core={x,y:0,t:0,kind:0,tier:0,ring:0,cd:0,hp:plans[0].hp,max:plans[0].hp,lift:deckHeight(0,0,0)}
  function elevate(){
-  const count=buildings.filter(b=>b.hp>0).length
-  for(const b of [core,...buildings])b.lift=deckHeight(b.ring,count)
+  let count=0,outer=0
+  for(const b of buildings)if(b.hp>0){count++;outer=Math.max(outer,b.ring)}
+  for(const b of [core,...buildings])b.lift=deckHeight(b.ring,count,outer)
  }
  // Point-up hexagons with a shared edge. Use the animated deck height for walkers.
- function groundHeight(x,y){
-  const onTile=b=>{
-   const dx=Math.abs(x-b.x),dy=Math.abs(y-b.y)
-   return dx<=radius*Math.sqrt(3)/2&&dy+dx/Math.sqrt(3)<=radius
+ // Index intersecting sites by horizontal strip. Preserve original
+ // site order on shared edges and read animated heights at query time.
+ const root=Math.sqrt(3),halfWidth=radius*root/2
+ const rows=Array.from({length:12},(_,i)=>sites.filter(s=>
+  s.y+radius>=(i-6)*radius&&s.y-radius<=(i-5)*radius))
+ function groundHeight(px,py){
+  if(Math.abs(px-x)>7*halfWidth||Math.abs(py)>5.5*radius)return 0
+  const dx=Math.abs(px-x)
+  if(dx<=halfWidth&&Math.abs(py)+dx/root<=radius)return (core.deck??core.lift)+1.5
+  const row=rows[Math.floor(py/radius)+6]
+  for(const site of row){
+   if(!site.owned)continue
+   const u=Math.abs(px-site.x)
+   if(u<=halfWidth&&Math.abs(py-site.y)+u/root<=radius)
+    return site.unit?.hp>0?(site.unit.deck??site.unit.lift)+1.5:3.5
   }
-  if(onTile(core))return (core.deck??core.lift)+1.5
-  const site=sites.find(s=>s.owned&&onTile(s))
-  if(!site)return 0
-  return site.unit?.hp>0?(site.unit.deck??site.unit.lift)+1.5:3.5
+  return 0
  }
  function place(kind,site,money){
   const plan=plans[kind]

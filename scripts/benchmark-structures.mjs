@@ -1,5 +1,5 @@
 import {perimeter} from '../mini/egress.js'
-import {Scene} from 'three'
+import {Scene,Vector3} from 'three'
 import {structures} from '../battle/structures.js'
 import {models} from '../mini/facilities/catalog.js'
 import {map} from '../battle/map.js'
@@ -11,11 +11,11 @@ base.sites.forEach((site,i)=>{
  site.owned=true
  const b=base.place(i<4?i+1:2,site,Infinity)
  b.level=5
- if(i>=4)b.model=models[i]
+ if(i>=4)b.model=models[4+(i-4)%(models.length-4)]
 })
-for(const {index,gate,exposed} of perimeter({land:base.sites.map(()=>({name:'occupied'}))})){
+for(const {index,exposed} of perimeter({land:base.sites.map(()=>({name:'occupied'}))})){
  const unit=index<0?base.core:base.sites[index].unit
- Object.assign(unit,{gate,exposed})
+ Object.assign(unit,{exposed})
 }
 const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]
 function run(label,frame){
@@ -35,12 +35,15 @@ run('Alternating views',i=>draw(base,i%2?frustum:null))
 
 function report(label){
  const visible=scene.children.filter(m=>m.visible&&m.count)
- const triangles=m=>m.count*m.geometry.index.count/3
+ const triangles=m=>m.count*Math.min(m.geometry.drawRange.count,m.geometry.index.count)/3
  console.log(label,{
   draws:visible.reduce((n,m)=>n+(Array.isArray(m.material)?m.geometry.groups.length:1),0),
   triangles:visible.reduce((n,m)=>n+triangles(m),0),
-  shadowTriangles:visible.reduce((n,m)=>n+(m.castShadow?triangles(m):0),0)
+  shadowTriangles:visible.reduce((n,m)=>n+(m.castShadow?m.count*(m.geometry.userData.ranges?.shadowCount??m.geometry.index.count)/3:0),0)
  })
 }
 draw(base)
 report('37 buildings, full view')
+const eye=new Vector3(base.core.x,2480,3070),sun=new Vector3(900-base.core.x,2200,1340).normalize()
+draw(base,null,null,null,eye,sun)
+report('37 buildings, direction filtering')

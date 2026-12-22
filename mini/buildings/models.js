@@ -9,33 +9,28 @@ import m6, {expand as u6} from './training/training.js'
 import m7, {expand as u7} from './radar/radar.js'
 import m8, {expand as u8} from './hive/hive.js'
 import m9, {expand as u9} from './repair/repair.js'
-import m10, {expand as u10} from './generator/generator.js'
-import m11, {expand as u11} from './battery/battery.js'
-import m12, {expand as u12} from './supply/supply.js'
-import m13, {expand as u13} from './recycler/recycler.js'
-import m14, {expand as u14} from './hospital/hospital.js'
-import m15, {expand as u15} from './reserve/reserve.js'
-import m16, {expand as u16} from './garageMod/garageMod.js'
-import m17, {expand as u17} from './garage/garage.js'
-import m18, {expand as u18} from './helipad/helipad.js'
-import m19, {expand as u19} from './hangar/hangar.js'
-import m20, {expand as u20} from './dispatch/dispatch.js'
-import m21, {expand as u21} from './fire/fire.js'
-import m22, {expand as u22} from './weather/weather.js'
-import m23, {expand as u23} from './comms/comms.js'
-import m24, {expand as u24} from './relay/relay.js'
-import m25, {expand as u25} from './intel/intel.js'
-import m26, {expand as u26} from './backup/backup.js'
-import m27, {expand as u27} from './substation/substation.js'
-import m28, {expand as u28} from './bridge/bridge.js'
-import m29, {expand as u29} from './pump/pump.js'
-import m30, {expand as u30} from './port/port.js'
-import m31, {expand as u31} from './fusion/fusion.js'
-import m32, {expand as u32} from './nano/nano.js'
-import m33, {expand as u33} from './swarm/swarm.js'
-import m34, {expand as u34} from './warp/warp.js'
-import m35, {expand as u35} from './skydeck/skydeck.js'
-import m36, {expand as u36} from './compute/compute.js'
+import m10, {expand as u10} from './supply/supply.js'
+import m11, {expand as u11} from './recycler/recycler.js'
+import m12, {expand as u12} from './hospital/hospital.js'
+import m13, {expand as u13} from './reserve/reserve.js'
+import m14, {expand as u14} from './garageMod/garageMod.js'
+import m15, {expand as u15} from './garage/garage.js'
+import m16, {expand as u16} from './helipad/helipad.js'
+import m17, {expand as u17} from './hangar/hangar.js'
+import m18, {expand as u18} from './dispatch/dispatch.js'
+import m19, {expand as u19} from './fire/fire.js'
+import m20, {expand as u20} from './weather/weather.js'
+import m21, {expand as u21} from './comms/comms.js'
+import m22, {expand as u22} from './relay/relay.js'
+import m23, {expand as u23} from './intel/intel.js'
+import m24, {expand as u24} from './bridge/bridge.js'
+import m25, {expand as u25} from './pump/pump.js'
+import m26, {expand as u26} from './port/port.js'
+import m27, {expand as u27} from './nano/nano.js'
+import m28, {expand as u28} from './swarm/swarm.js'
+import m29, {expand as u29} from './warp/warp.js'
+import m30, {expand as u30} from './skydeck/skydeck.js'
+import m31, {expand as u31} from './compute/compute.js'
 export const prefabs={
  core:m0,
  mine:m1,
@@ -47,33 +42,28 @@ export const prefabs={
  radar:m7,
  hive:m8,
  repair:m9,
- generator:m10,
- battery:m11,
- supply:m12,
- recycler:m13,
- hospital:m14,
- reserve:m15,
- garageMod:m16,
- garage:m17,
- helipad:m18,
- hangar:m19,
- dispatch:m20,
- fire:m21,
- weather:m22,
- comms:m23,
- relay:m24,
- intel:m25,
- backup:m26,
- substation:m27,
- bridge:m28,
- pump:m29,
- port:m30,
- fusion:m31,
- nano:m32,
- swarm:m33,
- warp:m34,
- skydeck:m35,
- compute:m36
+ supply:m10,
+ recycler:m11,
+ hospital:m12,
+ reserve:m13,
+ garageMod:m14,
+ garage:m15,
+ helipad:m16,
+ hangar:m17,
+ dispatch:m18,
+ fire:m19,
+ weather:m20,
+ comms:m21,
+ relay:m22,
+ intel:m23,
+ bridge:m24,
+ pump:m25,
+ port:m26,
+ nano:m27,
+ swarm:m28,
+ warp:m29,
+ skydeck:m30,
+ compute:m31
 }
 export const upgrades={
  mine:u1,
@@ -85,31 +75,26 @@ export const upgrades={
  radar:u7,
  hive:u8,
  repair:u9,
- generator:u10,
- battery:u11,
- supply:u12,
- recycler:u13,
- hospital:u14,
- reserve:u15,
- garageMod:u16,
- garage:u17,
- helipad:u18,
- hangar:u19,
- dispatch:u20,
- fire:u21,
- weather:u22,
- comms:u23,
- relay:u24,
- intel:u25,
- backup:u26,
- substation:u27,
- bridge:u28,
- pump:u29,
- port:u30,
- fusion:u31,
- nano:u32,
- swarm:u33,
- warp:u34,
- skydeck:u35,
- compute:u36
+ supply:u10,
+ recycler:u11,
+ hospital:u12,
+ reserve:u13,
+ garageMod:u14,
+ garage:u15,
+ helipad:u16,
+ hangar:u17,
+ dispatch:u18,
+ fire:u19,
+ weather:u20,
+ comms:u21,
+ relay:u22,
+ intel:u23,
+ bridge:u24,
+ pump:u25,
+ port:u26,
+ nano:u27,
+ swarm:u28,
+ warp:u29,
+ skydeck:u30,
+ compute:u31
 }

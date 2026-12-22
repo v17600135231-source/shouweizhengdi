@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "type": "building",
+  "id": "fireControl",
+  "name": "火控终端",
+  "revision": 1,
+  "template": "building.radar",
+  "params": {
+    "model": "radar",
+    "info": "主塔射速提升 10%",
+    "cost": 178,
+    "hp": 816,
+    "limit": 1,
+    "unlock": {
+      "clearZone": 0
+    },
+    "effects": {
+      "coreRate": 10
+    },
+    "upgradeCosts": [
+      100,
+      150,
+      210,
+      280
+    ],
+    "upgradeHp": [
+      960,
+      1120,
+      1310,
+      1560
+    ],
+    "sounds": {
+      "build": "radar",
+      "upgrade": "transform"
+    }
+  }
+}

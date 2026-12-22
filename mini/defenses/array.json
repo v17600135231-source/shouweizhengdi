@@ -1,0 +1,28 @@
+{
+  "id": "array",
+  "name": "相控阵塔",
+  "cost": 210,
+  "hp": 1040,
+  "damage": 0,
+  "period": 1.0,
+  "range": 0,
+  "target": "全域",
+  "mode": "boost",
+  "radius": 0,
+  "level": 2,
+  "length": 52,
+  "info": "全军增伤20%起，同类取最高",
+  "upgradeCosts": [
+    136,
+    189,
+    262,
+    346
+  ],
+  "upgradeHp": [
+    1269,
+    1560,
+    1924,
+    2392
+  ],
+  "sound": "power"
+}

@@ -3,7 +3,6 @@
   "name": "补给仓",
   "cost": 130,
   "hp": 1150,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 1
@@ -13,7 +12,7 @@
   "effects": {
     "supply": 15
   },
-  "slot": 11,
+  "slot": 9,
   "sounds": {
     "select": "select",
     "build": "build",

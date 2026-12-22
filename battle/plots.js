@@ -2,7 +2,7 @@ import {eachBorder,edgeColors,plotStyle} from './hex.js'
 import * as T from 'three'
 
 // Both layers use the scene depth buffer. The small markers face the camera.
-export function plotLayer(scene,createCanvas){
+export function plotLayer(scene,createCanvas,font){
  const batches=new Map(),pose=new T.Object3D(),plane=new T.PlaneGeometry()
  function batch(key,paint){
   if(batches.has(key))return batches.get(key)
@@ -52,7 +52,7 @@ export function plotLayer(scene,createCanvas){
   eachBorder(fort,edit,([x,y],[u,v],style)=>{
    pose.position.set((x+u)/2,5,(y+v)/2)
    pose.rotation.set(-Math.PI/2,0,Math.atan2(y-v,u-x))
-   pose.scale.set(r,style===3?10:6,1);pose.updateMatrix()
+   pose.scale.set(r,style===3?8:4,1);pose.updateMatrix()
    lines.setMatrixAt(lines.count,pose.matrix);lines.setColorAt(lines.count++,colors[style])
   })
   for(const mesh of [fill,lines]){
@@ -63,20 +63,29 @@ export function plotLayer(scene,createCanvas){
  }
  function badge(price,dim){
   return batch('cost'+price+dim,c=>{
-   const text=price?String(price):'+'
-   c.font='900 74px system-ui';c.textAlign='center';c.lineJoin='round';c.lineWidth=12
-   const x=price?168:128
-   c.strokeStyle=price?'#734312':'#125547';c.strokeText(text,x,73)
-   c.fillStyle=price?dim?'#dfdacf':'#fff5ba':'#d1fff2';c.fillText(text,x,73)
-   if(!price)return
+   if(!price){
+    c.translate(128,48);c.beginPath()
+    for(let i=0;i<4;i++){
+     c.moveTo(36,0);c.arc(0,0,36,0,Math.PI*.35);c.rotate(Math.PI/2)
+    }
+    c.strokeStyle='#95f7e2';c.lineWidth=4;c.stroke()
+    c.beginPath();c.moveTo(-19,0);c.lineTo(19,0);c.moveTo(0,-19);c.lineTo(0,19)
+    c.strokeStyle='#f1fffb';c.lineWidth=8;c.lineCap='round';c.stroke()
+    return
+   }
+   const text=String(price)
+   c.font=font?font(69,500):'500 61px system-ui';c.textAlign='center';c.lineJoin='round';c.lineWidth=7
+   const x=163
+   c.strokeStyle='#543e24';c.strokeText(text,x,70)
+   c.fillStyle=dim?'#dfdacf':'#fff5cd';c.fillText(text,x,70)
    const px=115-c.measureText(text).width/2
    c.translate(px,48)
    const grad=c.createLinearGradient(-25,-28,23,32)
    grad.addColorStop(0,'#fff1a6');grad.addColorStop(.5,'#ffbd21');grad.addColorStop(1,'#da7d09')
-   c.beginPath();c.arc(0,0,34,0,2*Math.PI)
-   c.strokeStyle='#864910';c.lineWidth=10;c.stroke();c.fillStyle=dim?'#aca494':grad;c.fill()
+   c.beginPath();c.arc(0,0,27,0,2*Math.PI)
+   c.strokeStyle='#864910';c.lineWidth=7;c.stroke();c.fillStyle=dim?'#aca494':grad;c.fill()
    c.strokeStyle='#ffefa9';c.lineWidth=4;c.stroke()
-   c.fillStyle='#fff5bf';c.beginPath();c.moveTo(0,-21);c.lineTo(14,0);c.lineTo(0,21);c.lineTo(-14,0);c.fill()
+   c.fillStyle='#fff5bf';c.beginPath();c.moveTo(0,-16);c.lineTo(10,0);c.lineTo(0,16);c.lineTo(-10,0);c.fill()
   })
  }
  const cameraMatrix=new T.Matrix4()
@@ -89,7 +98,7 @@ export function plotLayer(scene,createCanvas){
   lastHeight=height;lastFocal=focal;cameraMatrix.copy(cam.matrixWorld)
   for(const mesh of batches.values())mesh.count=0
   if(edit)for(const s of fort.sites){
-   if(s.unit?.hp>0||!s.owned&&!fort.available(s))continue
+   if(s.unit?.hp>0||!s.owned&&(edit.plot===s||!fort.available(s)))continue
    const dim=!s.owned&&edit.cash<s.price,r=fort.radius
    pose.position.set(s.x,5,s.y)
    const tag=badge(s.owned?0:s.price,dim)

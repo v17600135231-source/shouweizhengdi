@@ -3,7 +3,6 @@
   "name": "训练中心",
   "cost": 210,
   "hp": 1200,
-  "power": 0,
   "limit": 1,
   "unlock": {
     "clearZone": 2

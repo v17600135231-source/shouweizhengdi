@@ -1,3 +1,4 @@
+import {invader} from './enemies/catalog.js'
 // Cost, hit points, per-shot damage, reach and interval are game units.
 export const modern=[
  ['步枪兵',65,110,12,284,.32],
@@ -13,8 +14,8 @@ export const modern=[
  ['战斗机',320,288,38,830,.19]
 ]
 // IDs 6–16 are shared by wave data, saved games and the sprite atlas.
-export const unitStats=k=>modern[k-6]
+export const unitStats=k=>modern[k-6]??invader[k]?.stats
 const speeds=[78,57,56,64,51,139,47,155,103,61,485]
-export const unitSpeed=k=>speeds[k-6]
-export const air=k=>k===13||k===16
-export const vehicle=k=>k>=11&&k!==15
+export const unitSpeed=k=>speeds[k-6]??invader[k]?.speed
+export const air=k=>k===13||k===16||!!invader[k]?.air
+export const vehicle=k=>k>=11&&k!==15&&(k<=16||k===21||invader[k]?.kind===2||invader[k]?.boss&&![22,56,59,60].includes(k)||!!invader[k]?.air)

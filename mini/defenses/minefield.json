@@ -1,0 +1,42 @@
+{
+  "id": "minefield",
+  "name": "地雷布设塔",
+  "cost": 230,
+  "hp": 1020,
+  "damage": 128,
+  "period": 2.25,
+  "range": 117,
+  "target": "地面",
+  "mode": "mine",
+  "radius": 29,
+  "level": 0,
+  "length": 58,
+  "info": "投放感应雷等待地面目标触发",
+  "upgradeCosts": [
+    150,
+    207,
+    288,
+    380
+  ],
+  "upgradeHp": [
+    1244,
+    1530,
+    1887,
+    2346
+  ],
+  "ports": [
+    [
+      0,
+      -23.0
+    ],
+    [
+      0,
+      0.0
+    ],
+    [
+      0,
+      23.0
+    ]
+  ],
+  "sound": "cannon"
+}

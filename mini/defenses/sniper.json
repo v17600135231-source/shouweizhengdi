@@ -1,0 +1,28 @@
+{
+  "id": "sniper",
+  "name": "狙击塔",
+  "cost": 270,
+  "hp": 890,
+  "damage": 151,
+  "period": 1.52,
+  "range": 239,
+  "target": "地面",
+  "mode": "sniper",
+  "radius": 0,
+  "level": 0,
+  "length": 131,
+  "info": "远程狙杀低血量步兵",
+  "upgradeCosts": [
+    176,
+    243,
+    338,
+    446
+  ],
+  "upgradeHp": [
+    1086,
+    1335,
+    1646,
+    2047
+  ],
+  "sound": "sniper"
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "type": "zone",
+  "id": "northGate",
+  "name": "北境关口",
+  "revision": 1,
+  "template": "zone.generated",
+  "params": {
+    "zone": 1,
+    "mapId": "snowPass",
+    "seed": 2301,
+    "cash": 1050,
+    "health": 1.05,
+    "waveCounts": [
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "specialtyId": "ironHound",
+    "bossId": "duskCarrier"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "twin",
+  "name": "双联机炮",
+  "cost": 235,
+  "hp": 1120,
+  "damage": 26,
+  "period": 0.21,
+  "range": 149,
+  "target": "地面",
+  "mode": "kinetic",
+  "radius": 0,
+  "level": 0,
+  "length": 96,
+  "info": "双管交替射击压制步兵",
+  "upgradeCosts": [
+    153,
+    212,
+    294,
+    388
+  ],
+  "upgradeHp": [
+    1366,
+    1680,
+    2072,
+    2576
+  ],
+  "ports": [
+    [
+      0,
+      -10.0
+    ],
+    [
+      0,
+      10.0
+    ]
+  ],
+  "sound": "rifle"
+}

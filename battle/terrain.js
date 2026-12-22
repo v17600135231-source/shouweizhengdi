@@ -1,9 +1,12 @@
-import {terrainVisibility} from './visibility.js'
+import {water} from './region.js'
+import {landscape,paintSurface} from './landscape.js'
+import {terrainVisibility,shadowVisibility} from './visibility.js'
 import {map,mid,half} from './map.js'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 export const river=x=>360*Math.sin((x-mid)/544)
-export function terrain(scene,{mobile=false,createCanvas}={}){
+// Source for the packaged mobile texture, also used if local image loading fails.
+export function groundCanvas(mobile,createCanvas){
  let seed=2134
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const canvas=createCanvas?createCanvas():document.createElement('canvas')
@@ -43,10 +46,45 @@ export function terrain(scene,{mobile=false,createCanvas}={}){
   for(let x=-1536;x<1536;x+=5)c.lineTo(x+1536,768+sign*(322+60*Math.cos(x/230))+side*11)
   c.stroke()
  }
- seed=13621
- const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.repeat.set(3,3);tex.offset.set(-1,-1)
- const ground=new T.Mesh(new T.PlaneGeometry(18432,9216),new T.MeshStandardMaterial({map:tex,roughness:1}))
- ground.rotation.x=-Math.PI/2;ground.position.x=mid;ground.receiveShadow=true;scene.add(ground)
+ return canvas
+}
+export function terrain(scene,{mobile=false,createCanvas,groundImage,ellipses}={}){
+ const canvas=groundImage||groundCanvas(mobile,createCanvas)
+ const surface=createCanvas?.()
+ if(surface)surface.width=surface.height=mobile?1536:2048
+ const tex=new T.CanvasTexture(surface||canvas)
+ tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+ const root=new T.Group()
+ scene.add(root)
+ let current,zoneId,ground,prevTint,cullers
+ function update(zone=0,bounds,projection,tint){
+  if(zoneId!==zone){
+   for(const m of root.children){
+    m.geometry.dispose();m.material.dispose()
+    if(m.isInstancedMesh)m.dispose()
+   }
+   root.clear()
+   zoneId=zone;current=landscape(zone)
+   if(surface){paintSurface(surface,canvas,current);tex.needsUpdate=true}
+   ground=new T.Mesh(current.geometry,new T.MeshStandardMaterial({map:tex,roughness:1}))
+   ground.rotation.x=-Math.PI/2;ground.position.x=mid;ground.receiveShadow=true;root.add(ground)
+   cullers=decorate(root,current,zone,mobile,ellipses)
+   prevTint=null
+  }
+  if(prevTint!==tint){
+   ground.material.color.set(tint??0xffffff)
+   prevTint=tint
+  }
+  for(const cull of cullers)cull(bounds,projection)
+ }
+ update.roads=()=>current?.roads
+ update.pick=ray=>ground&&ray.intersectObject(ground,false)[0]?.point
+ update.height=(x,z)=>current?.height(x,z)??0
+ return update
+}
+function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
+ let seed=13621+zone*107
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const groups={},box=new T.BoxGeometry(),tree=new T.ConeGeometry(.5,1,mobile?5:7,1,mobile),stone=new T.DodecahedronGeometry(.5),pole=new T.CylinderGeometry(.5,.5,1,mobile?4:8,1,mobile)
  // Foliage layers share a transform. Keep the trunks separate for constant width.
  function crown(layers){
@@ -60,28 +98,43 @@ export function terrain(scene,{mobile=false,createCanvas}={}){
  const pine=crown([[0x2a493c,.42,.52,.56,0],[0x3d5943,.59,.42,.56,.43],[0x516747,.76,.32,.56,-.31]])
  const shrub=crown([[0x43583a,.8,1,1.45,0],[0x5b7342,1.23,.68,1.16,0]])
  function add(shape,color,x,y,z,w,h,d,ry=0,rz=0,rx=0){
+  if(style===3&&shape!==box&&water(x-mid,z))return
+  if(shape!==box&&d<400&&onRoad(x,z,102+Math.min(85,d*.28)))return
+  const level=height(x,z)
+  y+=level
+  if(shape===pine||shape===shrub)ellipses?.add(x,z,level,h*.34,h*.83,.32)
+  else if(shape===stone&&d>22&&d<140)ellipses?.add(x,z,level,d*.74,h*.45,.36)
   const key=shape.uuid
   const g=groups[key]??={shape,items:[]}
   const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz,'YXZ')).scale(new T.Vector3(w,h,d)).setPosition(x,y,z)
   g.items.push([matrix,new T.Color(color)])
  }
- add(box,0x817955,mid,-12,0,14000,20,14000)
+ // Edge reflectors reuse the same instance batch as roadside barriers.
+ for(const {points,loop} of roads)for(let i=2;i<points.length-2;i+=loop?5:4){
+  const [x,z]=points[i],dx=points[i+1][0]-x,dz=points[i+1][1]-z
+  const a=Math.atan2(dz,dx),side=i%3===0?-1:1
+  const px=mid+x-Math.sin(a)*side*109,pz=z+Math.cos(a)*side*109
+  if(Math.hypot(px-mid,pz)<1090||onRoad(px,pz,85))continue
+  add(box,0x373c40,px,13,pz,11,36,11,-a)
+  add(box,0xffcb58,px,33,pz,12,8,12,-a)
+ }
  for(let i=0;i<260;i++){
-  const x=rand()*7200-2400,z=-1250-rand()*3200
+  const x=mid/2+rand()*5400-2700,z=-2300-rand()*3200
   add(stone,i%2?0x66596a:0x4f5260,x*2,-160,z*2,1100+rand()*2760,700+(-z-720)*rand()*1.45,1100+rand()*900,rand(),rand()*.35)
  }
  for(let i=0;i<3600;i++){
   const x=rand()*9600-2400,z=rand()*6400-3460
   if(x>-135&&x<map.width+135&&Math.abs(z)<half+105)continue
-  const h=(80+rand()*255)*(z>1700?1.25:z>1000?.50:1)
+  if(style===1&&i%5||style===4&&i%3||onRoad(x,z,192))continue
+  const h=(80+rand()*255)*(Math.hypot(x-mid,z)<2460?.52:1)
   if(mobile&&i%2&&Math.abs(z)>1700)continue
   add(pole,0x493426,x,h*.2,z,8,h*.45,8)
-  add(pine,0xffffff,x,0,z,h,h,h,rand())
+  add(pine,style===2?0xddefff:0xffffff,x,0,z,h,h,h,rand())
   rand();rand() // Preserve subsequent seeded placements.
  }
  for(let i=0;i<2800;i++){
   const x=rand()*5500-350,z=rand()*3000-1500
-  if(Math.abs(z)<half-65&&rand()<.85)continue
+  if(Math.abs(z)<half-65&&rand()<.85||onRoad(x,z,116))continue
   if(i%4===0){
    const d=rand()*(Math.abs(z)>half?68:9)+3
    add(stone,i%3?0x897b66:0x655e52,x,0,z,d*1.5,d,d,rand())
@@ -102,44 +155,45 @@ export function terrain(scene,{mobile=false,createCanvas}={}){
     }
    }
   }
-  for(let j=0;j<5;j++){
-   const x=mid+side*(510+j*305)
-   add(box,0x594935,x,17,sign*830,6,34,6)
-   add(box,0xc4b08a,x,33,sign*830,35,11,5)
+ }
+ if(style===3)for(const s of [-1,1]){
+  add(box,0x455260,mid+2220,6,s*94,1620,13,8)
+  for(let x=1430;x<3000;x+=140){
+   add(box,0x344651,mid+x,18,s*94,15,40,14)
+   add(box,0xf6cf72,mid+x,38,s*94,16,8,15)
   }
  }
+ // A few modular blocks outside the asphalt, sharing the existing box batch.
+ if(style===4)for(let i=0;i<64;i++){
+  const a=i*2.4,r=1640+rand()*1320,x=mid+r*Math.cos(a),z=r*Math.sin(a)
+  if(onRoad(x,z,218))continue
+  const h=85+rand()*155
+  add(box,0x616769,x,h*.5-24,z,162,h+48,136)
+  add(box,0xb9b5a3,x,h+4,z,167,9,142)
+  add(box,0x444d52,x-28,h+16,z,56,18,43)
+  for(let j=28;j<h-10;j+=38)add(box,0x263a45,x,j,z,164,13,138)
+ }
+ // Low rock outcrops frame the approaches without hiding the central grid.
+ for(let i=0;i<105;i++){
+  const angle=rand()*Math.PI*2,r=1530+rand()*1200
+  const x=mid+r*Math.cos(angle),z=r*Math.sin(angle)
+  const size=80+rand()*215
+  if(onRoad(x,z,245))continue
+  add(stone,[0x908265,0xbc7350,0xc9d5da,0x738987,0x777677,0x737667][style],x,-6,z,size*1.2,size*.88,size,angle)
+ }
+ ellipses?.finish()
  const cullers=[]
+ if(mobile&&ellipses?.mesh)cullers.push(shadowVisibility(ellipses.mesh))
  for(const {shape,items} of Object.values(groups)){
-  const batch=new T.InstancedMesh(shape,new T.MeshStandardMaterial({flatShading:true,vertexColors:!!shape.attributes.color}),items.length)
+  // Flat materials derive normals in the fragment shader. UVs are unused.
+  // Retain vertex paint so the three canopy layers keep their separate tones.
+  shape.deleteAttribute('normal');shape.deleteAttribute('uv')
+  const indexed=mergeVertices(shape)
+  indexed.clearGroups()
+  const batch=new T.InstancedMesh(indexed,new T.MeshStandardMaterial({flatShading:true,vertexColors:!!shape.attributes.color}),items.length)
   if(mobile)cullers.push(terrainVisibility(batch,items))
   else items.forEach(([matrix,color],i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,color)})
   batch.castShadow=batch.receiveShadow=true;scene.add(batch)
  }
- // Shallow gravel channel for the dry river zone.
- const verts=[],colors=[],indices=[]
- for(let i=0;i<=128;i++){
-  const x=mid+(i-64)*50,z=river(x),r=100+rand()*18
-  for(const t of [-1,-.78,.78,1]){
-   verts.push(x,.8,z+t*r)
-   const shade=(Math.abs(t)===1?.63:.94)+rand()*.09
-   colors.push(shade,shade*.69,shade*.38)
-  }
-  for(let j=0;i&&j<3;j++){
-   const a=(i-1)*4+j
-   indices.push(a,a+1,a+4,a+4,a+1,a+5)
-  }
- }
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- g.setIndex(indices);g.computeVertexNormals()
- const bed=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true,opacity:.56,depthWrite:false}))
- bed.receiveShadow=true;scene.add(bed)
- let prev
- return (zone=0,bounds,projection)=>{
-  for(const cull of cullers)cull(bounds,projection)
-  if(prev===zone)return
-  prev=zone;bed.visible=zone===1
-  ground.material.color.set(zone?0xffc496:0xffffff)
- }
+ return cullers
 }

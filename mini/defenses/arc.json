@@ -1,0 +1,29 @@
+{
+  "id": "arc",
+  "name": "电弧塔",
+  "cost": 380,
+  "hp": 1040,
+  "damage": 160,
+  "period": 1.75,
+  "range": 153,
+  "target": "全域",
+  "mode": "arc",
+  "radius": 0,
+  "level": 4,
+  "length": 77,
+  "info": "电弧最多命中三个敌人，首击额外消耗 60% 伤害值的护盾",
+  "upgradeCosts": [
+    247,
+    342,
+    475,
+    627
+  ],
+  "upgradeHp": [
+    1269,
+    1560,
+    1924,
+    2392
+  ],
+  "tipExtension": 2,
+  "sound": "electric"
+}

@@ -3,7 +3,6 @@
   "name": "无人机巢",
   "cost": 260,
   "hp": 1100,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 4

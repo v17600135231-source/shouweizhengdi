@@ -82,13 +82,52 @@ function facility(renderer,id){
 }
 
 import {models} from '../mini/facilities/catalog.js'
-export function facilityAtlas(){
+import {defenses} from '../mini/defenses/catalog.js'
+export const defenseAtlas=()=>facilityAtlas(defenses)
+export function facilityAtlas(list=models.slice(4)){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
- const images=buildingIcons(renderer,models.slice(4))
+ const images=buildingIcons(renderer,list)
  const sheet=document.createElement('canvas')
  sheet.width=8*240;sheet.height=Math.ceil(images.length/8)*176
  const ctx=sheet.getContext('2d')
  images.forEach((img,i)=>ctx.drawImage(img,i%8*240,Math.floor(i/8)*176,240,176))
+ renderer.dispose()
+ return sheet.toDataURL()
+}
+
+import {fleet} from '../mini/fleet.js'
+export function fleetAtlas(){
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
+ const sheet=document.createElement('canvas'),w=208,h=152
+ sheet.width=w*8;sheet.height=h*Math.ceil(fleet.length/8)
+ const ctx=sheet.getContext('2d')
+ const scene=new T.Scene(),models=workshop(scene,true)
+ const sun=new T.DirectionalLight(0xfff3dc,3.4)
+ sun.position.set(3,7,4)
+ scene.add(sun,new T.HemisphereLight(0xe2faff,0x8f99b2,2.2))
+ renderer.setSize(w,h,false)
+ const camera=new T.OrthographicCamera(-w/2,w/2,h/2,-h/2,1,2000)
+ const root=new T.Matrix4()
+ for(const spec of fleet){
+  const k=spec.icon-5,fly=k===13||k===16
+  const yaw=.63,aim=.42
+  models.begin()
+  models.model({k,spec,phase:0,world:true,yaw,direction:aim,gait:0,alt:0},spec.payload==='dish'?0:.65,root)
+  models.finish()
+  const bounds=new T.Box3()
+  for(const mesh of scene.children)if(mesh.visible&&mesh.isInstancedMesh){
+   mesh.computeBoundingBox()
+   bounds.union(mesh.boundingBox)
+  }
+  const center=bounds.getCenter(new T.Vector3())
+  camera.position.copy(center).add(new T.Vector3(0,fly?590:340,650))
+  camera.lookAt(center);camera.updateMatrixWorld()
+  const box=bounds.applyMatrix4(camera.matrixWorldInverse)
+  camera.zoom=Math.min((w-14)/(box.max.x-box.min.x),(h-10)/(box.max.y-box.min.y))
+  camera.updateProjectionMatrix()
+  renderer.render(scene,camera)
+  ctx.drawImage(renderer.domElement,spec.sheet%8*w,Math.floor(spec.sheet/8)*h)
+ }
  renderer.dispose()
  return sheet.toDataURL()
 }

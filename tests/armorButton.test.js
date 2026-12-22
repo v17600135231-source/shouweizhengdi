@@ -8,7 +8,7 @@ test('armor button keeps a stable hit box and ignores disabled and cooling state
  assert.ok(!armorHit({...b,disabled:true},90,45))
  assert.ok(!armorHit({...b,cooldown:.1},90,45))
 })
-test('armor press translates by 1,4 without scaling or changing the label',()=>{
+test('tactical press translates by 0,1 without scaling or changing the label',()=>{
  const origins=[],labels=[]
  const ctx=new Proxy({
   translate:(x,y)=>origins.push([x,y]),scale:()=>assert.fail('no scale'),
@@ -16,6 +16,6 @@ test('armor press translates by 1,4 without scaling or changing the label',()=>{
   createLinearGradient:()=>({addColorStop(){}})
  },{get:(o,k)=>o[k]??(()=>{})})
  for(const pressed of [false,true])drawArmorButton(ctx,{...b,icon:false,pressed})
- assert.deepEqual(origins,[[20,30],[21,34]])
+ assert.deepEqual(origins,[[20,30],[20,31]])
  assert.deepEqual(labels,[b.label,b.label])
 })

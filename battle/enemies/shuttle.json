@@ -1,0 +1,5 @@
+{
+ "id":"shuttle","k":20,"faction":"stellar","name":"星核穿梭体","zone":9,"air":true,
+ "hp":345,"damage":72,"reach":564,"period":2.1,"speed":148,"windup":0.8,"sound":"plasma",
+ "threat":"离子束贯穿，后方建筑受半伤","tip":"核心展开时承受额外 30% 伤害","counter":"激光防空塔 · 远程防空导弹","analysis":"减速延缓蓄能，避免两座建筑共线"
+}

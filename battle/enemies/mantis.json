@@ -1,0 +1,28 @@
+{
+ "counter": "重力发生器 · 加特林炮塔",
+ "id": "mantis",
+ "k": 24,
+ "faction": "insect",
+ "name": "刀锋虫",
+ "zone": 4,
+ "hp": 145,
+ "damage": 48,
+ "reach": 42,
+ "period": 1.35,
+ "speed": 190,
+ "windup": 0.31,
+ "weapon": null,
+ "sound": "blast",
+ "kind": 4,
+ "air": false,
+ "drop": "tissue",
+ "affixes": [
+  "shield",
+  "haste",
+  "regen"
+ ],
+ "threat": "挥动双刃，快速切入外圈",
+ "tip": "拦在外圈，别让它贴近建筑",
+ "analysis": "减速后用速射武器覆盖接近路线",
+ "span": 69
+}

@@ -122,7 +122,11 @@ test('smoke starts on first damage, expires after 15 seconds and cannot retrigge
 test('lasso and group orders steer around base and buildings to separate positions',()=>{
  const b=battle(profile('兵工厂','矿场').run)
  assert.ok(insideLoop([{x:0,y:0},{x:10,y:0},{x:10,y:10},{x:0,y:10}],4,5))
- assert.equal(issue(b,[0,1],{x:-150,y:0}),2)
+ const marks=[]
+ assert.equal(issue(b,[0,1],{x:-150,y:0},null,(unit,point)=>marks.push([unit,point])),2)
+ assert.equal(marks.length,2)
+ for(const [unit,point] of marks)assert.equal(point,unit.route[0])
+ assert.notDeepEqual(marks[0][1],marks[1][1])
  const [a,c]=b.units
  for(let i=0;i<500;i++)for(const u of [a,c]){
   advance(u,.04)
@@ -145,11 +149,15 @@ test('manual patrol yields to explicit focus, rejects invalid targets and resume
  assert.ok(deploy(r,byName['战斗机']))
  const b=battle(r),plane=b.units.at(-1)
  b.step(.04)
- assert.equal(issue(b,[plane.army],{x:-130,y:-40}),1)
+ const marks=[]
+ const record=(unit,point)=>marks.push(point)
+ assert.equal(issue(b,[plane.army],{x:-130,y:-40},null,record),1)
+ assert.deepEqual(marks,[{x:-130,y:-40}])
  b.step(.04)
  assert.equal(plane.target,null)
  const enemy=b.enemies[0]
- assert.equal(issue(b,[plane.army],enemy,enemy),1)
+ assert.equal(issue(b,[plane.army],enemy,enemy,record),1)
+ assert.equal(marks.length,1)
  b.step(.04)
  assert.equal(plane.target,enemy)
  enemy.hp=0
@@ -175,7 +183,7 @@ test('the first five stages can be played through with live battle steps and sav
   p=JSON.parse(JSON.stringify(p))
   if(i===2||i===4)assert.ok(chooseOrder(p.run,p.run.options[2]))
   const b=battle(p.run)
-  for(let j=0;j<5000&&!b.won&&!b.lost;j++)b.step(.04)
+  for(let j=0;j<b.count*1800&&!b.won&&!b.lost;j++)b.step(.04)
   assert.ok(b.won)
   settle(p,b)
  }

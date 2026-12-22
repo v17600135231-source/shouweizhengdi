@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {fresh,items,byName} from '../mini/library.js'
 import {enter,battle,settle,deploy,acquire,tiles} from '../mini/campaign.js'
 import {train,trainingCost} from '../mini/infantry.js'
-import {perimeter,departures,travel,gateOpening} from '../mini/egress.js'
+import {perimeter,departures,travel} from '../mini/egress.js'
 import {refreshGrid} from '../mini/facilities/effects.js'
 import {outpost} from '../battle/defense.js'
 import {map,mid} from '../battle/map.js'
@@ -59,21 +59,20 @@ test('one charge covers every matching soldier, with atomic rejection on insuffi
  assert.equal(r.training,undefined)
  assert.equal(b.trainClass(t),false)
 })
-test('full base has eighteen exterior exits, with no doors into a courtyard',()=>{
+test('full base only exposes the outer ring and has no physical gates',()=>{
  const land=tiles.map(()=>({name:'矿场'}))
- const outer=perimeter({land}).filter(f=>f.gate>=0)
- assert.equal(outer.length,18)
- assert.ok(outer.every(f=>f.exposed&(1<<f.gate)))
- land[0]=null
- assert.deepEqual(perimeter({land}).filter(f=>f.gate>=0).map(f=>f.index),outer.map(f=>f.index))
+ const faces=perimeter({land})
+ assert.equal(faces.filter(f=>f.exposed).length,18)
+ assert.ok(faces.every(f=>!('gate' in f)))
 })
-test('gate opens before launch, preserves motion on battle start and routes around walls',()=>{
+test('three portals open for initial infantry, preserve motion at battle start and route around walls',()=>{
  const {run:r}=setup()
  assert.ok(acquire(r,1))
  assert.ok(deploy(r,byName['兵工厂'],1))
  assert.equal(departures(r).size,10)
  travel(r,.7)
- assert.ok(gateOpening(r,1)>0)
+ assert.equal(departures(r).portals.length,3)
+ assert.ok(departures(r).portals.every(p=>p.age>0))
  travel(r,.25)
  const x=departures(r).get(0).x,b=battle(r)
  assert.equal(departures(b.r).get(0).x,x)
@@ -89,7 +88,6 @@ test('gate opens before launch, preserves motion on battle start and routes arou
    assert.equal(fort.groundHeight(mid+q.x/.17,q.y/.15),0)
   }
  }
- assert.equal(gateOpening(b.r,1),0)
  assert.equal(departures(b.r),undefined)
  for(const u of b.units)if(!u.flight){
   assert.equal(u.deploying,false)
@@ -124,19 +122,19 @@ test('support upgrades repair allied protection, fix facilities and preserve dam
 test('exits follow expansion and airborne deployments launch from their own pad',()=>{
  const {run:r}=setup()
  deploy(r,byName['步枪兵'])
- assert.equal(departures(r).get(0).index,-1)
+ const first=departures(r).get(0).portal
  acquire(r,1);deploy(r,byName['机场'],1)
- assert.equal(departures(r).get(0).index,1)
+ assert.notEqual(departures(r).get(0).portal,first)
  for(const name of ['战斗机','直升机'])assert.ok(deploy(r,byName[name]))
  assert.equal(departures(r).size,1)
  for(const f of Object.values(r.flights)){
   assert.equal(f.pad,1)
   assert.equal(f.x,tiles[1].x)
   assert.equal(f.y,tiles[1].y)
-  assert.ok(f.height>150&&f.clearance>f.height)
+  assert.ok(f.height>10&&f.clearance>f.height)
  }
 })
-test('a new wall does not teleport units that are already outside the door',()=>{
+test('a new wall does not teleport units that are already outside the portal',()=>{
  const {run:r}=setup()
  deploy(r,byName['步枪兵'])
  travel(r,1)
@@ -146,4 +144,29 @@ test('a new wall does not teleport units that are already outside the door',()=>
  deploy(r,byName['矿场'],0)
  assert.equal(departures(r).get(0).x,x)
  assert.equal(departures(r).get(0).y,y)
+})
+
+test('portals share one reusable batch, split ten soldiers across sectors, and close after departure',async()=>{
+ const {Scene}=await import('three')
+ const {portalBatch}=await import('../battle/portals.js')
+ const scene=new Scene(),render=portalBatch(scene)
+ const {run:r}=setup()
+ deploy(r,byName['步枪兵'],null,10)
+ const active=departures(r),mesh=scene.children[0],stream=mesh.geometry.attributes.exitData
+ assert.equal(scene.children.length,1)
+ assert.equal(new Set([...active.values()].map(q=>q.portal)).size,3)
+ travel(r,.47)
+ render(active.portals)
+ assert.equal(mesh.geometry.instanceCount,3)
+ for(const p of active.portals)for(const q of active.portals)if(q!==p)
+  assert.ok(Math.hypot(p.x-q.x,(p.y-q.y)*17/15)>80)
+ assert.ok(stream.getZ(0)<0)
+ for(let i=0;i<250;i++)travel(r,.04)
+ render(departures(r)?.portals)
+ assert.equal(mesh.visible,false)
+ deploy(r,byName['坦克'],null,3)
+ travel(r,.47)
+ render(departures(r).portals)
+ assert.equal(mesh.geometry.attributes.exitData,stream)
+ assert.ok(stream.getZ(0)>0)
 })

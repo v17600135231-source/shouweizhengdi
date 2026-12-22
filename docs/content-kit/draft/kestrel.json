@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "type": "aircraft",
+  "id": "kestrel",
+  "name": "红隼截击机",
+  "revision": 1,
+  "template": "aircraft.interceptor",
+  "params": {
+    "factory": "airport",
+    "unlock": {
+      "clearZone": 1
+    },
+    "cost": 320,
+    "population": 1,
+    "hull": "delta",
+    "payload": "missile",
+    "health": 295,
+    "damage": 64,
+    "period": 1.2,
+    "range": 191,
+    "target": "空中",
+    "role": "intercept",
+    "info": "优先拦截轰炸机"
+  }
+}

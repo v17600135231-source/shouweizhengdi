@@ -1,30 +1,51 @@
+import {startIngress} from './ingress.js'
+import {releaseTarget} from './engagement.js'
+import {initAugments,offer,coreExtras} from './augments.js'
+import {spawnGap,tallyKill,spawnAxis,waveDirections} from './battleTempo.js'
+import {region,bend} from '../battle/region.js'
+import {assign,fireCost,reload,waitForOpening} from './fireControl.js'
+import {equipElite,affixFor,collect,payMaterials,traits} from './intel/research.js'
+import {enemyTick,escort} from './hostiles.js'
+import {startBoss,bossTick} from './boss.js'
+import {invader} from '../battle/enemies/catalog.js'
+import {intelSession} from './intel/catalog.js'
+import {prepareShot,shotLife} from './attackVisuals.js'
+import {defenseCombat} from './defenses/combat.js'
+import {defenseByName} from './defenses/catalog.js'
 import {supportState,supportTick} from './specialists.js'
-import {dispatch,departures,travel,handoff,replan} from './egress.js'
+import {dispatch,departures,clearDepartures,travel,handoff,replan} from './egress.js'
 import {train,growth} from './infantry.js'
 import barracks from './buildings/barracks/barracks.json' with {type:'json'}
 import {weaponCue} from './audio/sounds.js'
 import baseConfig from './buildings/core/core.json' with {type:'json'}
 import {catalog} from './facilities/catalog.js'
 import {layout,placement} from './facilities/grid.js'
-import {unitPrice,production,refreshGrid,tickFacilities,damageBonus} from './facilities/effects.js'
-import {advance,pursue,reachOf,canAttack} from './command.js'
+import {unitPrice,production,refreshGrid,tickFacilities} from './facilities/effects.js'
+import {takePosition,wander,patrolIdle} from './groundPatrol.js'
+import {advance,pursue,rangeFactor,gunReach,canAttack} from './command.js'
 import {balance,spend,refreshOrders,prepareStage,coreWeapon} from './strategy.js'
 export {balance} from './strategy.js'
 import {NodePool} from './nodePool.js'
-import {launch,patrol,intercept} from './patrol.js'
+import {launch,patrol,reserveIntercepts,scanIntercept} from './patrol.js'
 import {removalAge} from './transitions.js'
 import {trackCore} from './mount.js'
-import {assault,prepareTargets} from './assault.js'
-import {deckHeight,directions} from '../battle/defense.js'
-import {tiles,launchHeight,padRadius} from './board.js'
+import {airOps} from './airOps.js'
+import {assault,impact,prepareTargets} from './assault.js'
+import {deckHeight} from '../battle/defense.js'
+import {tiles,launchHeight,padRadius,outerRing} from './board.js'
 export {tiles} from './board.js'
 import {chapter} from '../battle/campaign.js'
 import {unitStats,air,vehicle} from '../battle/catalog.js'
-import {zones,rank,byName,population} from './library.js'
+import {zones,rank,byName,population,slotsFor} from './library.js'
 
-export function enter(p,zone){
+import {seasonFor} from '../battle/season.js'
+import {recordResult,migrateCampaign} from './records.js'
+
+export function enter(p,zone,api){
  if(!Number.isInteger(zone)||zone<0||zone>=zones.length||(!p.sandbox&&zone>p.cleared)||p.run)return
- p.run={zone,stage:0,hp:baseConfig.hp,cash:chapter(zone).cash,land:tiles.map(()=>null),army:[],levels:{...p.levels},cleared:p.cleared}
+ migrateCampaign(p)
+ const mission=chapter(zone,seasonFor(api))
+ p.run={zone,mission,stage:0,hp:baseConfig.hp,cash:mission.cash,land:tiles.map(()=>null),army:[],levels:{...p.levels},cleared:p.cleared}
  p.run.buildingPack=catalog.pack
  if(p.sandbox)p.run.sandbox=true
 }
@@ -48,7 +69,7 @@ export function need(r,item,i,count=1){
  if(!r.sandbox&&item.factory&&!has(r,item.factory))return '需建'+item.factory
  if(!r.sandbox&&item.factory==='训练中心'&&!r.land.some((s,j)=>s?.name==='训练中心'&&tiles[j].near.some(n=>r.land[n]?.name==='兵工厂')))return '训练中心需紧邻兵工厂'
  if(item.group<2&&(!r.land[i]||r.land[i].name))return '请选择空地'
- if(item.group>=2&&population(r)+count*(item.population||1)+(r.directive==='jeep'&&!r.inBattle?1:0)>24)return '驻军空位不足'
+ if(item.group>=2&&population(r)+count*slotsFor(r,item)+(r.directive==='jeep'&&!r.inBattle?1:0)>24)return '驻军空位不足'
  if(!r.sandbox&&item.group<2){
   const why=placement(r,item,i)
   if(why)return why
@@ -56,7 +77,7 @@ export function need(r,item,i,count=1){
  if(balance(r)<price(r,item,count))return '金币不足'
  return ''
 }
-function addBatch(r,item,count){
+function addBatch(r,item,count,enemies){
  const first=r.army.length
  const base=first*2.39996323+.31
  for(let j=0;j<count;j++){
@@ -67,7 +88,7 @@ function addBatch(r,item,count){
   }
  }
  arrange(r)
- if(!air(item.icon-5))dispatch(r,first)
+ if(!air(item.icon-5))dispatch(r,first,0,null,null,enemies)
 }
 export function deploy(r,item,i,count=1){
  if(r.inBattle||!item.cost||need(r,item,i,count))return false
@@ -91,14 +112,14 @@ export function minePrice(r,i){
  return Math.max(0,(mine.upgradeCosts[site.level-1]??Infinity)-(r.discount||0))
 }
 export function upgradePrice(r,i){
- const s=r.land[i],d=catalog.names.get(s?.name)
+ const s=r.land[i],d=defenseByName.get(s?.name)??catalog.names.get(s?.name)
  if(!d?.upgradeCosts||!Number.isInteger(s.level)||s.level<1||s.level>=5)return Infinity
  return d.id==='mine'?minePrice(r,i):d.upgradeCosts[s.level-1]
 }
 export function improve(r,i){
  const s=r.land[i],fee=upgradePrice(r,i)
  if(r.inBattle||!Number.isFinite(fee)||balance(r)<fee)return false
- const d=catalog.names.get(s.name)
+ const d=defenseByName.get(s.name)??catalog.names.get(s.name)
  if(d.upgradeHp&&s.hp!=null)s.hp+=d.upgradeHp[s.level-1]-(d.upgradeHp[s.level-2]??d.hp)
  spend(r,fee)
  s.paid=(s.paid??0)+(r.sandbox?0:fee)
@@ -110,16 +131,15 @@ export function improve(r,i){
 export const income=r=>r.land.reduce((v,s)=>v+production(s),baseConfig.income)
 export function settle(p,b){
  if(!b.won||b.lost||b.r.hp<=0||b.paid||!p.run||p.run.zone!==b.r.zone||p.run.stage!==b.r.stage)return
+ if(p.run.mission?.version!==b.r.mission?.version)return
+ migrateCampaign(p)
+ b.r.mission=p.run.mission
  b.paid=true
+ payMaterials(p,b)
  delete b.r.inBattle
  const r=b.r,key=r.zone+'-'+r.stage,stars=1+Number(r.hp>=baseConfig.hp*.7)+Number(r.hp>=baseConfig.hp*.9375)
  if(!p.stars[key])p.points+=40
- const best=p.stars[key]||0
- if(Number.isFinite(b.time)&&stars>=best){
-  p.times??={}
-  p.times[key]=stars>best?b.time:Math.min(p.times[key]??Infinity,b.time)
- }
- p.stars[key]=Math.max(best,stars)
+ recordResult(p,key,stars,b.time)
  if(++r.stage===5){
   if(r.zone===p.cleared){p.points+=120;p.cleared++}
   p.run=null
@@ -137,22 +157,27 @@ export function settle(p,b){
    for(const [slot,f] of Object.entries(r.flights||{}))f.slot=Number(slot)
    arrange(r)
   }
-  departures(r)?.clear()
-  delete r.emergencyPower
+  clearDepartures(r)
   prepareStage(r)
   r.cash+=120+(b.salvage||0);r.hp=Math.min(baseConfig.hp,r.hp+baseConfig.recovery)
   p.run=r
  }
 }
-const forecasts=new Map()
+const forecasts=new WeakMap()
 export function forecast(r){
- if(!forecasts.has(r.zone)){
-  const data=chapter(r.zone)
-  forecasts.set(r.zone,data.stages.map(s=>({
-   count:s.count,axes:data.attack[s.start][0].map(a=>directions[a]).join('、')
-  })))
+ const data=r.mission??chapter(r.zone)
+ if(!forecasts.has(data)){
+  forecasts.set(data,data.stages.map((s,stage)=>{
+   const last=data.attack[s.end-1][1]
+   const wave=data.attack[s.end-2]?.[1]
+   const unit=wave&&invader[wave[wave.length-1]]
+   const affix=unit?.affixes?affixFor(unit,{zone:r.zone,stage}):null
+   const warning=affix?unit.name+'  ['+traits[affix].name+']':''
+   const finale=invader[last.find(k=>invader[k]?.boss)]
+   return {count:s.count,warning,affix,champion:affix?unit.k:null,escort:invader[last.at(-1)]?.name,elite:finale?.name,finale:finale?.k,axes:waveDirections(data.attack[s.start])}
+  }))
  }
- return forecasts.get(r.zone)[r.stage]
+ return forecasts.get(data)[r.stage]
 }
 export const waveCount=r=>forecast(r).count
 export {reachOf} from './command.js'
@@ -163,14 +188,15 @@ export function initialSquad(r){
  r.squadIssued=true
  r.squadStart=r.army.length
  const available=(r.directive==='jeep'?23:24)-population(r)
- for(let i=0;i<Math.min(squadSize,available);i++)r.army.push('步枪兵')
+ r.squadCount=Math.max(0,Math.min(squadSize,available))
+ for(let i=0;i<r.squadCount;i++)r.army.push('步枪兵')
  return true
 }
 
 // Work in circular world coordinates. The campaign stores the Z axis at 15/17.
 export function arrange(r){
  const positions=[]
- const clearance=(deckHeight(0,r.land.filter(s=>s?.name).length)+265)/.85
+ const clearance=(deckHeight(0,r.land.filter(s=>s?.name).length,outerRing(r))+265)/.85
  let delay=0
  const pads=r.land.flatMap((tile,i)=>tile?[tiles[i]]:[])
  for(let i=0;i<r.army.length;i++){
@@ -189,15 +215,18 @@ export function arrange(r){
     delay+=.32
    }
    const flight=r.flights[i]
+   flight.pace=item.pace||1
+   flight.turn=item.hull==='heavy'||item.hull==='carrier' ? .74:item.hull==='delta'?1.22:1
    flight.clearance=clearance
    if(flight.age<=0)flight.alt=flight.height=launchHeight(r,flight.pad,k)
    positions.push(null)
    continue
   }
   const order=r.squadStart==null?-1:i-r.squadStart
-  const starter=order>=0&&order<squadSize
-  const slot=starter?order:i-(order>=squadSize?squadSize:0)
-  const a=starter?slot*Math.PI*2/squadSize:(r.bearings?.[i]??(slot*2.39996323+.31))
+  const count=r.squadCount??squadSize
+  const starter=order>=0&&order<count
+  const slot=starter?order:i-(order>=count?count:0)
+  const a=starter?slot*Math.PI*2/count:(r.bearings?.[i]??(slot*2.39996323+.31))
   const size=vehicle(k)?16:8
   let radius=starter?padRadius*3.2:110
   const dx=Math.cos(a),dz=Math.sin(a)
@@ -225,9 +254,9 @@ function credit(owner,dt,rate){
  owner.credit=Math.max(0,seconds-whole)
  return whole*rate
 }
-export function battle(run,play=null){
+export function battle(run,play=null,profile=null,entryPlanes=null){
  if(!run||run.inBattle||run.options?.length)return null
- const r=JSON.parse(JSON.stringify(run)),data=chapter(r.zone)
+ const r=JSON.parse(JSON.stringify(run)),data=r.mission??chapter(r.zone)
  initialSquad(r)
  arrange(r)
  handoff(run,r)
@@ -239,49 +268,115 @@ export function battle(run,play=null){
  const guns=[{tier:r.tier??0,item:weapon,x:0,y:0,cd:0}]
  const trial=r.directive==='jeep'&&population(r)<24?r.army.length:null
  if(trial!=null)addBatch(r,byName['武装吉普'],1)
- r.land.forEach((s,i)=>{if(s?.name)guns.push({item:byName[s.name],...tiles[i],site:i,cd:0})})
+ r.land.forEach((s,i)=>{if(s?.name)guns.push({item:byName[s.name],...tiles[i],site:i,cd:0,level:s.level||1})})
  const targets=prepareTargets(guns,r)
  const units=[],aircraft=[]
  function arm(item,army){
   const {x,y,size}=post(r,army)
   const unit={item,army,x,y,size,cd:0,deploying:departures(r)?.has(army)??false}
   if(r.flights?.[army]){unit.flight=r.flights[army];aircraft.push(unit)}
+  if(!unit.flight&&!unit.deploying)takePosition(run,unit)
   units.push(unit)
   guns.push(unit)
  }
  r.army.forEach((name,i)=>arm(byName[name],i))
  let wave=start,spawn=0,delay=0,elapsed=0
- const projectiles=new NodePool()
- const enemies=[],shots=projectiles.active,fallen=[]
- function fire(gun,target,blast,origin){
-  play?.(weaponCue(gun))
+ const plans={...profile?.intel?.plans}
+ const intel=profile?intelSession(profile,run):null
+ const projectiles=new NodePool(),casualties=new NodePool()
+ const enemies=[],shots=projectiles.active,fallen=casualties.active
+ function fire(gun,target,blast,origin,mode){
+  play?.(mode==='missile'?'rocket':weaponCue(gun))
   const shot=projectiles.take()
   const hostile=gun.k!=null
   shot.enemy=hostile?gun:null
-  shot.building=hostile?target:null
   shot.gun=hostile?null:gun
-  shot.origin=origin;shot.alt=gun.flight?.alt;shot.k=target.k
+  shot.origin=origin;shot.alt=gun.flight?.alt??gun.alt
   shot.x=gun.x;shot.y=gun.y;shot.u=target.x;shot.v=target.y
-  shot.life=.14;shot.blast=blast
+  shot.blast=blast
+  prepareShot(shot,gun,target,b,mode)
  }
  function reinforce(item,count=1){
-  if(b.finishing||b.won||b.lost||item.group<2||need(r,item,null,count))return false
+  if(b.reviewPerks||b.draft||b.finishing||b.won||b.lost||item.group<2||need(r,item,null,count))return false
   spend(r,price(r,item,count))
   const first=r.army.length
-  addBatch(r,item,count)
+  addBatch(r,item,count,enemies)
   for(let i=first;i<r.army.length;i++)arm(item,i)
   refreshGrid(b)
   return true
  }
  function trainClass(item){
-  if(b.finishing||b.won||b.lost||!train(r,item))return false
+  if(b.reviewPerks||b.draft||b.finishing||b.won||b.lost||!train(r,item))return false
   refreshGrid(b)
   return true
  }
- const b={support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,ruins:[],count:end-start,wave:1,step}
+ const area=region(r.zone)
+ const squads=new Array(8)
+ // Cache a wave only once, including when radar is temporarily disabled.
+ const directions=[]
+ const warningFor=i=>directions[i]??=waveDirections(data.attack[i])
+ const b={area,speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:end-start,wave:1,step}
+ initAugments(b)
+ const ops=b.ops=airOps(b,aircraft)
+ const defense=b.defense=defenseCombat(b)
+ b.impact=(t,damage,ignite)=>impact(b,t,damage,ignite)
  refreshGrid(b)
+ // All roster-indexed state moves once per casualty batch. Buildings form
+ // the fixed prefix of guns; flight and selection order must remain stable.
+ const remap=[]
+ function removeSpent(){
+  const exits=departures(r),n=units.length,base=guns.length-n
+  const start=r.squadStart,end=start+(r.squadCount??squadSize)
+  let count=0,planes=0
+  for(let i=0;i<n;i++){
+   const u=units[i]
+   if(u.spent){
+    remap[i]=-1
+    exits?.delete(i)
+    if(b.orderMark?.unit===u)b.orderMark=null
+    if(i<start)r.squadStart--
+    else if(i<end)r.squadCount=(r.squadCount??squadSize)-1
+    continue
+   }
+   remap[i]=count
+   u.army=count
+   if(u.flight){
+    aircraft[planes++]=u
+    u.flight.slot=count
+   }
+   if(count!==i){
+    units[count]=guns[base+count]=u
+    r.army[count]=r.army[i]
+    r.formation[count]=r.formation[i]
+    if(exits?.has(i)){exits.set(count,exits.get(i));exits.delete(i)}
+    if(r.flights){
+     if(u.flight)r.flights[count]=u.flight
+     else delete r.flights[count]
+    }
+    if(r.bearings){
+     if(r.bearings[i]!=null)r.bearings[count]=r.bearings[i]
+     else delete r.bearings[count]
+    }
+   }
+   count++
+  }
+  for(let i=count;i<n;i++){
+   if(r.flights)delete r.flights[i]
+   if(r.bearings)delete r.bearings[i]
+  }
+  units.length=r.army.length=r.formation.length=count
+  guns.length=base+count
+  aircraft.length=planes
+  if(b.trial!=null)b.trial=remap[b.trial]<0?null:remap[b.trial]
+  if(b.selected){
+   let kept=0
+   for(const id of b.selected)if(id<n&&remap[id]>=0)b.selected[kept++]=remap[id]
+   b.selected.length=kept
+  }
+  ops.spent=false
+ }
  function ready(){
-  if(!b.intermission||b.lost||b.won)return false
+  if(b.reviewPerks||b.draft||!b.intermission||b.lost||b.won)return false
   b.intermission=0
   play?.('wave')
   b.nextAxes=null
@@ -289,54 +384,87 @@ export function battle(run,play=null){
  }
  function moveAircraft(dt){
   if(!aircraft.length)return
-  for(const e of enemies)e.assigned=0
+  reserveIntercepts(aircraft,enemies,b.visualTime)
   for(const u of aircraft){
-   u.target=u.flight.age<0||u.flight.age<u.manualUntil?null:u.focus?.hp>0?u.focus:intercept(u.flight,enemies)
-   const f=patrol(u.flight,u.item.icon-5,dt,u.target,aircraft)
+   if(ops.move(u,dt))continue
+   u.clock=b.time
+   scanIntercept(u,enemies,b.visualTime)
+   const f=patrol(u.flight,u.item.icon-5,dt,u.target,aircraft,u,area.spawn+27)
    u.x=f.x;u.y=f.y
   }
  }
  function step(dt){
-  if(b.won||b.lost)return
-  for(let i=fallen.length-1;i>=0;i--)if((fallen[i].age+=dt)>=removalAge)fallen.splice(i,1)
-  for(let i=shots.length-1;i>=0;i--)if((shots[i].life-=dt)<=0){
-   if(shots[i].blast)play?.('blast')
-   projectiles.release(i)
-  }
+  if(b.reviewPerks||b.draft||b.won||b.lost)return
+  for(let i=fallen.length-1;i>=0;i--)if((fallen[i].age+=dt)>=removalAge)casualties.release(i)
   b.visualTime+=dt
+  b.chainQueries=0
+  defense.advance(dt)
+  for(let i=shots.length-1;i>=0;i--){
+   const s=shots[i]
+   s.life-=dt
+   if(!s.arrived&&(s.beam||shotLife-s.life>=s.duration)){
+    s.arrived=true
+    defense.flash(s.u,s.v,s.end,s.size,s.mode)
+    if(s.blast)play?.('blast')
+   }
+   if(s.life<=0)projectiles.release(i)
+  }
   travel(r,dt,units)
   if(b.finishing||b.intermission){
    for(const u of units){
     if(u.focus){u.focus=null;u.route=null}
-    if(!u.flight&&!b.finishing)advance(u,dt)
+    if(u.flight||b.finishing||u.deploying)continue
+    if(u.route?.length){u.walk=null;advance(u,dt,b.support.mobility)}
+    else wander(r,units,u,u.army,dt)
    }
    moveAircraft(dt)
+   ops.coast()
    if(b.intermission){
     b.intermission=Math.max(0,b.intermission-dt)
     if(b.intermission<1e-8){play?.('wave');b.intermission=0;b.nextAxes=null}
     return
    }
-   if(!fallen.length)b.won=true
+   if(!fallen.length){
+    if(!b.finalOffered){
+     b.finalOffered=true
+     offer(b,b.wave,b.bossCleared)
+    }
+    if(!b.draft)b.won=true
+   }
    return
   }
   const [axes,list]=data.attack[wave]
+  // Resolve missiles, burning and direct hits at the same end-of-step timestamp.
+  const paidTime=Math.min(dt,Math.max(0,90-b.waveTime))
+  b.waveTime+=dt
   const before=Math.floor(elapsed)
   elapsed+=dt;b.time=elapsed
   const tick=Math.floor(elapsed)>before
   tickFacilities(b,tick)
+  ops.step(dt,tick)
+  if(ops.spent)removeSpent()
+  if(ops.warning&&wave+1<end&&b.radioWave!==wave){
+   b.radioWave=wave
+   play?.('radar')
+  }
+  b.earlyAxes=ops.warning&&wave+1<end?warningFor(wave+1):null
+  if(tick)for(const t of targets)if(t.burning>b.time&&t.hp>0)impact(b,t,6)
+  if(!r.hp){b.lost=true;return}
   supportTick(b,tick)
   const fx=b.network.fx,team=b.support
-  let repair=fx.heal||0,slow=1,boost=1,radar=1+((fx.range||0)+team.sight-team.fog)/100
+  let repair=fx.heal||0,slow=1,boost=1,radar=rangeFactor(b)
   for(const g of guns){
-   if(g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
+   if(g.offline||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
    const stats=growth[g.level??1]
    if(g.item.rescue)repair+=Math.round(g.item.rescue*g.strength)
    if(g.item.heal)repair+=stats.heal
    if(g.item.boost)boost=Math.max(boost,1+stats.boost/100)
    if(g.item.slow)slow=Math.min(slow,1-stats.slow/100)
   }
-  const paidTime=Math.min(dt,Math.max(0,90-b.waveTime))
-  b.waveTime+=dt
+  if(b.mods){
+   repair+=b.mods.heal
+   slow*=b.mods.slow
+  }
   if(paidTime>0){
    r.cash+=credit(r,paidTime,baseConfig.income)
    for(const g of targets)if(g.hp>0&&!g.sleeping&&g.item.facility?.effects.income){
@@ -349,64 +477,132 @@ export function battle(run,play=null){
   }
   delay-=dt
   if(spawn<list.length&&delay<=0){
-   const k=list[spawn],a=(axes[spawn%axes.length]+(spawn%3-1)*.25)*Math.PI/4
+   const k=list[spawn],direction=spawnAxis(axes,k,spawn),a=(direction+(spawn%3-1)*.25)*Math.PI/4
    const hp=unitStats(k)[2]*data.health
-   enemies.push({phase:spawn*1.8,k,hp,max:hp,a,d:201,x:201*Math.cos(a),y:201*Math.sin(a)*15/17})
-   delay=.58;spawn++
+   const d=area.spawn
+   const axis=direction%8
+   const lane=d>201&&!air(k)
+   const offset=(spawn%3-1)*.016
+   const heading=lane?axis*Math.PI/4+bend(r.zone,axis,d)+offset:a
+   const enemy={phase:spawn*1.8,k,bomber:k===16&&spawn%2===0,hp,max:hp,a,d,x:d*Math.cos(heading),y:d*Math.sin(heading)*15/17}
+   if(!spawn)squads.fill(null)
+   if(!air(k)&&!invader[k]?.boss){
+    let squad=squads[axis]
+    if(!squad||squad.count===4)squads[axis]=squad={count:0,focus:null}
+    enemy.squad=squad
+    const slot=squad.count++
+    // Split the two wings after leaving the approach road.
+    enemy.flank=slot===1?1:slot===2?-1:0
+   }
+   if(lane){enemy.lane=axis;enemy.offset=offset}
+   if(invader[k]?.affixes)equipElite(enemy,invader[k],r,plans)
+   if(invader[k]?.boss)startBoss(b,enemy,wave===end-1)
+   startIngress(enemy,heading,entryPlanes)
+   intel?.encounter(enemy)
+   enemies.push(enemy)
+   delay+=spawnGap(b.wave-1+r.stage,spawn++)
   }
   pursue(b,radar)
-  for(const u of units)if(!u.flight)advance(u,dt)
+  for(const u of units)if(!u.flight){
+   if(u.route?.length){
+    u.walk=null
+    advance(u,dt,b.support.mobility)
+   }else u.moving=false
+  }
   moveAircraft(dt)
+  defense.step(dt,boost,radar)
   for(const g of guns){
    const w=g.item
-   if(!w.damage||w.stationary&&g.moving||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
+   if(w.defense||g.offline||!w.damage||w.stationary&&g.moving||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
    g.cd-=dt
    const core=g===guns[0]
    if(!core&&g.cd>0)continue
    let target,best=Infinity
-   const reach=reachOf(w)*radar*g.reach*(w.blast?1+team.observer/100:1)
+   const reach=gunReach(g,radar,team.observer)
    for(const e of enemies){
     if(e.hp<=0||!canAttack(w,e))continue
     const dist=(g.x-e.x)**2+(g.y-e.y)**2
     if(w.minRange&&dist<w.minRange**2)continue
-    const score=e===(g.focus||g.target)?-Infinity:e.d-(w.armor&&vehicle(e.k)||w.antiPersonnel&&!vehicle(e.k)?200:0)
-    if(score<best&&dist<reach*reach){
+    if(w.role==='dive'&&(dist>19**2||g.flight.alt>140)||w.role==='siege'&&dist>42**2)continue
+    if(dist>=reach*reach)continue
+    if(e===(g.focus||g.target)){target=e;break}
+    const score=(e.d??0)-(e.k===40?100:0)+fireCost(g,e,dist)-(w.armor&&vehicle(e.k)||w.antiPersonnel&&!vehicle(e.k)?200:0)
+    if(score<best){
      target=e;best=score
     }
    }
+   assign(g,target)
    if(!target)continue
-   const origin=core?trackCore(g,target,deckHeight(0,targets.length-1-b.ruins.length),dt):null
+   const origin=core?trackCore(g,target,deckHeight(0,targets.length-1-b.ruins.length,b.outerRing),dt,g.cd<=0):null
    if(g.cd>0||core&&!origin)continue
    const speed=w.group===2?team.reload:w.group<2||core?team.towerSpeed:g.flight?0:team.convoy
-   g.cd=(w.period||Math.max(.25,w.damage/75))/(g.rate*(1+speed/100))
+   const period=w.period||Math.max(.25,w.damage/75)
+   if(!core&&!g.flight&&!g.focus&&waitForOpening(b,g,period,dt))continue
+   if(!g.volley)g.volley=w.role==='strafe'?1:w.burst||1
+   const hover=w.role==='tilt'&&!g.tilt?1.35:1
+   const interval=period/(g.rate*hover*(1+speed/100))
+   g.cd=--g.volley>0 ? .11 : core?interval/(b.mods?.reload??1):reload(g,interval)
    if(!core&&!g.flight){
     g.aim=Math.atan2((target.y-g.y)/.15,(target.x-g.x)/.17)
-    if(!g.moving)g.yaw=g.aim
+    if(!g.moving&&!w.hull)g.yaw=g.aim
    }
    g.fired=b.visualTime
-   fire(g,target,w.blast,origin)
    const damage=w.damage*boost*g.strength
-   target.hp-=damage*damageBonus(fx,target.k)
-   if(w.blast)for(const e of enemies)if(e!==target&&canAttack(w,e)&&Math.hypot(e.x-target.x,e.y-target.y)<(w.splash?w.splash*.17:35))e.hp-=damage*.6*damageBonus(fx,e.k)
+   if(w.role!=='strafe'&&w.role!=='carpet'&&w.role!=='dive')fire(g,target,w.blast,origin)
+   if(g.army!=null){target.attacker=g;target.attackedAt=b.visualTime}
+   if(ops.attack(g,target,damage))continue
+   if(core&&b.mods?.hasExtras)coreExtras(b,g,target,damage,origin)
+   if(w.blast)for(const e of enemies)if(e!==target&&canAttack(w,e)&&Math.hypot(e.x-target.x,e.y-target.y)<(w.splash?w.splash*.17:35))ops.hit(e,damage*.6)
   }
+  patrolIdle(b,dt)
+  if(ops.spent)removeSpent()
   for(let i=enemies.length-1;i>=0;i--){
    const e=enemies[i]
    if(e.hp<=0){
-    if(fx.salvage){
-     b.scrap=(b.scrap||0)+7*fx.salvage
+    releaseTarget(e)
+    if(e.k===53&&!e.summoned)escort(b,e,17,2)
+    if(e===b.boss){b.boss=null;b.bossCleared=true}
+    tallyKill(b,e)
+    intel?.defeat(e)
+    if(e.material)collect(b,e)
+    if(!e.summoned&&(fx.salvage||team.salvage)){
+     b.scrap=(b.scrap||0)+7*((fx.salvage||0)+team.salvage)
      b.salvage=Math.min(120,Math.floor(b.scrap/100))
     }
-    r.cash+=7;fallen.push({...e,age:0});enemies.splice(i,1)
-   }else assault(e,b,dt,air(e.k)?slow*(1-team.jamAir/100):slow*(1-(fx.slowGround||0)/100))
+    if(!e.summoned)r.cash+=7
+    // Keep only render data, never the target, squad or guardian graph.
+    const body=casualties.take()
+    body.ally=false;body.k=e.k;body.x=e.x;body.y=e.y;body.age=0
+    body.yaw=e.yaw??e.a+Math.PI;body.phase=e.phase;body.spec=body.alt=undefined
+    body.stage=e.stage;body.bossScale=e.bossScale
+    enemies.splice(i,1)
+   }else{
+    const x=e.x,y=e.y
+    if(e.regen&&b.visualTime-(e.hitAt??-10)>=2)e.hp=Math.min(e.max,e.hp+dt*e.regen)
+    if(e.entryEnd==null){
+     if(e.k>=30)enemyTick(b,e)
+     if(e.boss)bossTick(b,e,dt)
+    }else if(e.boss)e.dropAt+=dt
+    assault(e,b,dt,slow*(1-(e.drag||0))*(e.tracked>b.time?.75:1)*(e.pinned>b.time?.65:1)*
+    (air(e.k)?1-team.jamAir/100:1-(fx.slowGround||0)/100))
+    if(dt>0){e.vx=(e.x-x)/dt;e.vy=(e.y-y)/dt}
+   }
   }
+  if(ops.spent)removeSpent()
   if(b.gridRuins!==b.ruins.length){replan(r);refreshGrid(b)}
   if(!r.hp)b.lost=true
-  else if(!enemies.length&&spawn===list.length){
+  else if(!enemies.length&&!ops.missiles.active.length&&!ops.runs.active.length&&spawn===list.length){
    if(wave===end-1)b.finishing=true
    else{
-    play?.('alert');wave++;b.wave++;spawn=0;delay=0
+    // Apply field repairs once before the countdown, even if it is skipped.
+    for(const u of units)if(u.hp>0&&u.hp<u.max&&has(r,u.item.factory))
+     u.hp=Math.min(u.max,u.hp+Math.ceil(u.max*.35))
+    offer(b,b.wave,!!b.bossCleared)
+    b.bossCleared=false
+    if(!b.draft)play?.('alert')
+    wave++;b.wave++;spawn=0;delay=0
     b.waveTime=0;b.intermission=12
-    b.nextAxes=data.attack[wave][0].map(a=>directions[a]).join('、')
+    b.earlyAxes=null;b.nextAxes=warningFor(wave)
    }
   }
  }

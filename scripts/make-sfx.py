@@ -1,6 +1,7 @@
 """Bake original, deterministic mono effects. Requires numpy and ffmpeg with libmp3lame."""
 from pathlib import Path
 import subprocess
+import sys
 import numpy as np
 
 out=Path(__file__).resolve().parents[1]/'public'/'sfx'
@@ -31,6 +32,9 @@ def latch(t,scale=1):
         layer(t,.092,f*scale,f*.8*scale,a,7)
 
 def save(name):
+    if '--defenses' in sys.argv and name not in {'laser','electric','plasma'}:
+        mix.fill(0)
+        return
     last=np.flatnonzero(abs(mix)>.00015)[-1]
     s=mix[:last+240].copy()
     s=np.tanh(s*1.25)
@@ -96,3 +100,19 @@ layer(.4,.75,72,124,.27,1.6,.11,pulse=15)
 layer(1.32,.35,132,35,1.15,5)
 layer(1.32,.27,300,gain=.68,air=820,decay=5)
 save('transform')
+
+# Defense bus. Short transients leave room for the next salvo.
+rng=np.random.default_rng(117)
+layer(0,.22,1780,370,.62,5)
+layer(.007,.16,290,82,.62)
+layer(0,.13,2330,gain=.22,air=900)
+save('laser')
+for t in [0,.032,.091]:
+    layer(t,.1,3600,gain=.58,air=2700,decay=7)
+    layer(t,.145,966,108,.5,5,pulse=83)
+save('electric')
+layer(0,.38,414,63,.65,4)
+layer(.01,.44,146,48,.86,3)
+layer(0,.21,1370,gain=.57,air=1200)
+layer(.062,.31,480,gain=.33,air=620)
+save('plasma')

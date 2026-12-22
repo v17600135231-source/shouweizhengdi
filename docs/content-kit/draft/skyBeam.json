@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "type": "defense",
+  "id": "skyBeam",
+  "name": "天穹光塔",
+  "revision": 1,
+  "template": "defense.laser",
+  "params": {
+    "cost": 410,
+    "hp": 1080,
+    "target": "空中",
+    "mode": "laser",
+    "damage": 65,
+    "period": 0.44,
+    "range": 224,
+    "radius": 0,
+    "level": 0,
+    "length": 95,
+    "tipExtension": 6,
+    "sound": "laser",
+    "upgradeCosts": [
+      180,
+      245,
+      320,
+      420
+    ],
+    "upgradeHp": [
+      1300,
+      1540,
+      1830,
+      2200
+    ],
+    "info": "持续拦截空中目标"
+  },
+  "modelId": "skyBeam"
+}

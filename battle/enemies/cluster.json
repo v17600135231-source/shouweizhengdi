@@ -1,0 +1,28 @@
+{
+ "counter": "近防炮 · 远程防空导弹",
+ "id": "cluster",
+ "k": 28,
+ "faction": "nano",
+ "name": "分形机械体",
+ "zone": 10,
+ "hp": 316,
+ "damage": 52,
+ "reach": 402,
+ "period": 1.78,
+ "speed": 104,
+ "windup": 0.59,
+ "weapon": "pulse",
+ "sound": "electric",
+ "kind": 3,
+ "air": true,
+ "drop": "prism",
+ "affixes": [
+  "shield",
+  "haste",
+  "regen"
+ ],
+ "threat": "多个子体环绕核心，共享生命",
+ "tip": "锁定中央核心，无需追踪子体",
+ "analysis": "用远程导弹提前锁定",
+ "span": 86
+}

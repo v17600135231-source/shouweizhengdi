@@ -3,7 +3,6 @@
   "name": "超算中心",
   "cost": 460,
   "hp": 1000,
-  "power": -4,
   "limit": 1,
   "unlock": {
     "blueprint": "lab",
@@ -14,7 +13,7 @@
   "effects": {
     "towerRate": 25
   },
-  "slot": 35,
+  "slot": 30,
   "sounds": {
     "select": "tech",
     "build": "tech",

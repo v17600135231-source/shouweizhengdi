@@ -1,0 +1,28 @@
+{
+  "id": "medic",
+  "name": "维修塔",
+  "cost": 270,
+  "hp": 1050,
+  "damage": 0,
+  "period": 1.0,
+  "range": 109,
+  "target": "全域",
+  "mode": "repair",
+  "radius": 0,
+  "level": 0,
+  "length": 48,
+  "info": "自动维修范围内受损建筑",
+  "upgradeCosts": [
+    176,
+    243,
+    338,
+    446
+  ],
+  "upgradeHp": [
+    1281,
+    1575,
+    1942,
+    2415
+  ],
+  "sound": "repair"
+}

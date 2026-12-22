@@ -3,7 +3,6 @@
   "name": "港口调度台",
   "cost": 210,
   "hp": 1300,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 4
@@ -20,7 +19,7 @@
     11,
     12
   ],
-  "slot": 29,
+  "slot": 25,
   "sounds": {
     "select": "select",
     "build": "engine",

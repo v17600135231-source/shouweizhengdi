@@ -1,0 +1,42 @@
+{
+  "id": "flame",
+  "name": "火焰喷射塔",
+  "cost": 225,
+  "hp": 1160,
+  "damage": 18,
+  "period": 0.24,
+  "range": 92,
+  "target": "地面",
+  "mode": "flame",
+  "radius": 21,
+  "level": 0,
+  "length": 62,
+  "info": "近距喷火附加持续灼烧",
+  "upgradeCosts": [
+    146,
+    202,
+    281,
+    371
+  ],
+  "upgradeHp": [
+    1415,
+    1740,
+    2146,
+    2668
+  ],
+  "ports": [
+    [
+      0,
+      -20.0
+    ],
+    [
+      0,
+      0.0
+    ],
+    [
+      0,
+      20.0
+    ]
+  ],
+  "sound": "rifle"
+}

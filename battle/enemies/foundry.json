@@ -1,0 +1,6 @@
+{
+ "id":"foundry","k":21,"faction":"machine","boss":true,"enabled":true,"name":"战争母机","zones":[3,7,11],
+ "hp":2650,"damage":98,"reach":400,"period":2.8,"speed":35,"windup":1.05,"sound":"cannon",
+ "phases":["生产舱在线","维修舱在线","熔芯暴露"],
+ "threat":"投放机械犬，维修舱可自愈","tip":"持续集火打断维修，破甲后增伤","counter":"反装甲塔 · 重炮塔","analysis":"生命降至 70% 停产，35% 停修"
+}

@@ -1,0 +1,26 @@
+{
+ "counter": "狙击塔 · 加特林炮塔",
+ "id": "mutant",
+ "k": 26,
+ "faction": "infected",
+ "name": "再生感染体",
+ "zone": 6,
+ "hp": 286,
+ "damage": 39,
+ "reach": 46,
+ "period": 1.44,
+ "speed": 94,
+ "windup": 0.43,
+ "weapon": null,
+ "sound": "blast",
+ "kind": 1,
+ "air": false,
+ "drop": "tissue",
+ "affixes": [
+  "regen"
+ ],
+ "threat": "近身挥击，脱战后恢复生命",
+ "tip": "持续命中打断再生",
+ "analysis": "用速射塔压住恢复，再补重击",
+ "span": 78
+}

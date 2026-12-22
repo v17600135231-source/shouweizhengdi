@@ -1,3 +1,7 @@
+import {worksite,ramp} from './construction.js'
+import {defenseFaces,packStructure,structureRanges,beforeStructureShadow,afterStructureShadow} from './defenseGeometry.js'
+import {defenseArt} from './defenseArt.js'
+import {shadowBudget} from './shadowBudget.js'
 import {foundation,deckPalette} from './foundation.js'
 import {expansion,assembly} from './expansion.js'
 import {coreMotion} from './coreMotion.js'
@@ -10,12 +14,13 @@ import {gun,mounts} from './towers.js'
 import * as T from 'three'
 
 // Bake each facility once and reuse its colored mesh on all occupied pads.
-export function structures(scene){
+export function structures(scene,shadowMode){
  const steel=0x425669,blue=0x237ca3,cyan=0x67daef,ink=0x202d38,roof=0x91a4ac,gold=0xf1b449,white=0xf2eac6
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.17,flatShading:true})
  const hex=new T.CylinderGeometry(1,1,1,6)
  const wall=new T.MeshStandardMaterial({map:deckPalette(hex),roughness:.77,flatShading:true})
  const paving=new T.MeshStandardMaterial({color:0x536b71,roughness:.95})
+ for(const mat of [material,wall,paving])shadowBudget(mat,shadowMode)
  const cache=new Map(),modules=new Map()
  const legacy=['core','mine','barracks','factory','airport']
  const facilityMeshes=new Set(),offscreen=new Set()
@@ -32,10 +37,10 @@ export function structures(scene){
  const moduleKey=b=>b.assemblyKey??b.site??b
  const deckKey=Symbol('coreDeck')
  const coreKeys=coreConfig.formByTier.map((_,i)=>i?Symbol('core'+i):0)
- function geometry(kind,tier=0,level=1){
+ function geometry(kind,tier=0,level=1,parts){
   const key=kind===0?(tier===-1?deckKey:coreKeys[tier]):facilityKey(kind,level)
-  if(cache.has(key))return cache.get(key)
-  const {box,tube,finish}=structureBuilder()
+  if(!parts&&cache.has(key))return cache.get(key)
+  const {box,tube,finish}=parts??structureBuilder(defenseFaces)
   const r=kind===0?245:194
   if(typeof kind==='string'&&kind!=='coreBarrel'){
    facilityArt(kind,box,tube)
@@ -124,13 +129,22 @@ export function structures(scene){
    const id=legacy[kind]??kind
    for(let n=2;n<=level;n++)expansion(id,n,{box,tube})
   }
+  if(parts)return
   if((kind>=1&&kind<=4)||(typeof kind==='string'&&kind!=='coreBarrel'))facilityMeshes.add(key)
-  const merged=finish();cache.set(key,merged);return merged
+  const body=kind!=='coreBarrel'&&!(kind>=10)
+  const merged=packStructure(finish(),body,kind!=='coreBarrel')
+  cache.set(key,merged)
+  return merged
  }
  // Batch by geometry. Only upload matrices for a moving or changed batch.
  const batches=new Map(),pose=new T.Object3D()
  let owner=null
  function place(key,shape,mat,x,y,z,w=1,h=1,d=1,yaw=0,pitch=0){
+  const scale=shape.userData.ranges?.scale
+  if(scale){w*=scale;h*=scale;d*=scale}
+  submit(key,shape,mat,x,y,z,w,h,d,yaw,pitch)
+ }
+ function submit(key,shape,mat,x,y,z,w,h,d,yaw,pitch){
   let batch=batches.get(key)
   if(!batch||batch.size===batch.mesh.instanceMatrix.count){
    // Only the shared foundations need a slot per tile. Grow repeated
@@ -138,20 +152,26 @@ export function structures(scene){
    const old=batch?.mesh
    const slots=old?.instanceMatrix.count
    const capacity=slots?(slots===32?37:slots*2):shape===hex?37:
-    key==='gateLeaf'||typeof key==='string'&&key.startsWith('panel:')?8:1
+    typeof key==='string'&&key.startsWith('panel:')?8:1
    const mesh=new T.InstancedMesh(shape,mat,capacity)
    mesh.userData.owners=old?.userData.owners??[]
    mesh.userData.structure=key!=='plot'
    // The solid hex already casts the full silhouette. Small attached details
    // still receive light and shadows without a second geometry pass.
+   if(shape.userData.ranges){
+    mesh.onBeforeShadow=beforeStructureShadow
+    mesh.onAfterShadow=afterStructureShadow
+   }
    mesh.receiveShadow=true
-   mesh.castShadow=key!=='gateLeaf'&&key!=='plot'&&
-    !(typeof key==='string'&&/^(rim|portal|panel):/.test(key))
+   mesh.castShadow=!shape.attributes.motion&&key!=='plot'&&
+    !(typeof key==='string'&&/^(rim|panel):/.test(key))
    mesh.frustumCulled=false
    mesh.matrixAutoUpdate=false
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   if(shape.userData.weld)mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
    if(old){
     mesh.instanceMatrix.array.set(old.instanceMatrix.array)
+    if(mesh.instanceColor)mesh.instanceColor.array.set(old.instanceColor.array)
     scene.remove(old)
     old.dispose()
     batch.mesh=mesh
@@ -163,8 +183,16 @@ export function structures(scene){
    scene.add(mesh)
   }
   const {mesh}=batch,i=batch.size++
+  if(shape.userData.ranges){
+   // A shared batch uses the most detailed level needed by any owner.
+   if(!i||!farTower)batch.far=farTower
+  }
   if(mesh.material!==mat)mesh.material=mat
   mesh.userData.owners[i]=owner
+  if(shape.userData.weld){
+   mesh.instanceColor.setXYZ(i,shape.userData.weld.cut,shape.userData.ranges.scale,0)
+   if(!i)mesh.instanceColor.needsUpdate=true
+  }
   // Most placements are translation + scale only. Avoid composing
   // quaternions and checking sixteen elements for every stationary tile.
   if(!yaw&&!pitch){
@@ -186,12 +214,16 @@ export function structures(scene){
    mesh.setMatrixAt(i,pose.matrix);batch.dirty=true;break
   }
  }
+ let farTower=false
+ const drawDefense=defenseArt(submit,material,cache,facilityMeshes)
+ const works=worksite(place,material)
  let transform,facade
- function drawModel(b,tier,mat,h,rise){
+ function drawModel(b,tier,mat,h,t){
    const {x,y:z,kind}=b,model=b.model??kind
    const level=kind>=1&&kind<=4?Math.max(1,Math.min(5,b.level||1)):1
    const shown=b.assembly!=null?level-1:level
-   place(model===0?coreKeys[tier]:facilityKey(model,shown),geometry(model,tier,shown),mat,x,h+1,z,1,rise,1)
+   if(t<.86)works.assemble(facilityKey(model,shown),b,h,t,parts=>geometry(model,tier,shown,parts))
+   else place(model===0?coreKeys[tier]:facilityKey(model,shown),geometry(model,tier,shown),mat,x,h+1,z)
    if(b.assembly!=null&&level>1){
     // Clip planes are local to a site: adjacent decks may have different heights.
     const key=moduleKey(b)
@@ -206,14 +238,14 @@ export function structures(scene){
     module.draw(place,b,h+1)
    }
    const w=gun(b)
-   if(w){
+   if(w&&t>=.58){
     const k=10+(kind||tier),yaw=b.yaw??0
     const kick=k===10?0:6*Math.max(0,1-(w.period-b.cd)/.1)
     const pitch=kind||k===10?0:b.pitch||0
     const pivot=pitch?mounts[tier][0]-160:0
     const shift=pivot*Math.sin(pitch)-kick*Math.cos(pitch)
-    const height=h+(kind?76:160)*rise+pivot*(1-Math.cos(pitch))-kick*Math.sin(pitch)
-    place(k,geometry(k),mat,x+shift*Math.cos(yaw),height,z+shift*Math.sin(yaw),1,rise,1,-yaw,pitch)
+    const height=h+(kind?76:160)+40*(1-ramp(t,.58,.84))+pivot*(1-Math.cos(pitch))-kick*Math.sin(pitch)
+    place(k,geometry(k),mat,x+shift*Math.cos(yaw),height,z+shift*Math.sin(yaw),1,1,1,-yaw,pitch)
     if(k===10){
      const pitch=b.pitch||0,travel=b.recoil||0,back=travel*Math.cos(pitch)
      place('coreBarrel',geometry('coreBarrel'),mat,x-back*Math.cos(yaw),
@@ -240,8 +272,15 @@ export function structures(scene){
   module.mat.dispose()
  }
  const bounds=new T.Box3()
- return (base,frustum)=>{
+ const lastEye=new T.Vector3(),lastSun=new T.Vector3()
+ let hadEye=false,hadSun=false
+ return (base,frustum,view,focal,eye,sun)=>{
   if(!base)return
+  const changed=hadEye!==!!eye||hadSun!==!!sun||
+   (eye&&!lastEye.equals(eye))||(sun&&!lastSun.equals(sun))
+  hadEye=!!eye;hadSun=!!sun
+  if(eye)lastEye.copy(eye)
+  if(sun)lastSun.copy(sun)
   offscreen.clear()
   const r=base.radius
   for(const s of base.sites)if(s.owned&&!(s.unit?.hp>0))place('plot',hex,paving,s.x,1,s.y,r,5,r)
@@ -253,13 +292,13 @@ export function structures(scene){
    const prev=b.deck??b.lift
    const deck=b.deck=b.animatedHeight??(Math.abs(prev-b.lift)<.05?b.lift:prev+(b.lift-prev)*.12)
    const progress=b.construction??1
-   const h=5+(deck-5)*Math.min(1,progress*2.5)
-   const rise=Math.max(.001,(progress-.1)/.9)
+   const h=5+(deck-5)*ramp(progress,0,.19)
    if(frustum){
     bounds.min.set(x-r-50,0,z-r-50)
     bounds.max.set(x+r+50,h+260,z+r+50)
     if(!frustum.intersectsBox(bounds)){
-     if(kind>=1&&kind<=4){
+     if(b.defense)drawDefense(b,h,1,offscreen)
+     else if(kind>=1&&kind<=4){
       const level=b.level||1
       offscreen.add(facilityKey(b.model??kind,b.assembly!=null?level-1:level))
       if(b.assembly!=null){
@@ -270,16 +309,25 @@ export function structures(scene){
      continue
     }
    }
+   if(progress<1)works.scaffold(b,h,progress)
+   farTower=false
    place('wall',hex,wall,x,(h+1.5)/2,z,r,h+1.5,r)
    if(b.exposed!=null){
     facade??=foundation(place,material)
     facade(b,h,r)
    }
-   if(kind===0&&b.upgradeFrom!=null){
+   if(b.defense){
+    const depth=view?-(view[2]*x+view[6]*(h+125)+view[10]*z+view[14]):0
+    const pixels=depth>180?202*focal/(depth-180):Infinity
+    farTower=b.farTower=pixels<(b.farTower?68:58)
+    drawDefense(b,h,1,null,offscreen)
+   }
+   else if(kind===0&&b.upgradeFrom!=null){
     transform??=coreMotion(material,{steel,blue,cyan,roof,gold,white,ink},place,geometry,deckKey)
     transform(b,h)
-   }else drawModel(b,b.tier??0,material,h,rise)
+   }else drawModel(b,b.tier??0,material,h,progress)
   }
+  works.finish(releaseShape)
   for(const [key,module] of modules){
    if(module.active)module.active=false
    else{releaseModule(module);modules.delete(key)}
@@ -307,6 +355,11 @@ export function structures(scene){
     continue
    }
    batch.mesh.count=batch.size;batch.mesh.visible=batch.size>0
+   if(batch.size&&batch.mesh.geometry.userData.ranges&&
+      (changed||batch.dirty||batch.count!==batch.size||batch.lastFar!==batch.far)){
+    structureRanges(batch.mesh,eye,sun,batch.far)
+    batch.lastFar=batch.far
+   }
    if(batch.dirty||batch.count!==batch.size){
     if(batch.size<batch.count)batch.mesh.userData.owners.length=batch.size
     batch.mesh.boundingSphere=null;batch.count=batch.size
@@ -327,10 +380,12 @@ export function buildingIcons(renderer,models){
  const icons=[]
  renderer.setSize(240,176,false)
  for(let i=0;i<(models?.length??11);i++){
-  const kind=models?2:i>6?0:i
+  const defense=models?.[i]?.mode?models[i]:null
+  const kind=defense?5:models?2:i>6?0:i
   const b={model:models?.[i],x:0,y:0,lift:8,hp:1,cd:0,kind,tier:i>6?i-6:0}
+  if(defense)Object.assign(b,{defense,level:3,yaw:2.92})
   show({core:b,sites:[],buildings:[],radius:kind?112:129})
-  const h=kind?119:163,mid=kind?60:97
+  const h=defense?140:kind?119:163,mid=defense?86:kind?60:97
   const camera=new T.OrthographicCamera(-h*240/176,h*240/176,h,-h,1,2400)
   camera.position.set(-235,mid+320,490);camera.lookAt(0,mid,0)
   renderer.render(scene,camera)

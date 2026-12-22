@@ -1,0 +1,28 @@
+{
+  "id": "hunter",
+  "name": "反装甲塔",
+  "cost": 290,
+  "hp": 1040,
+  "damage": 145,
+  "period": 1.45,
+  "range": 178,
+  "target": "地面",
+  "mode": "pierce",
+  "radius": 0,
+  "level": 0,
+  "length": 122,
+  "info": "优先锁定装甲并增加穿甲伤害",
+  "upgradeCosts": [
+    188,
+    261,
+    362,
+    478
+  ],
+  "upgradeHp": [
+    1269,
+    1560,
+    1924,
+    2392
+  ],
+  "sound": "sniper"
+}

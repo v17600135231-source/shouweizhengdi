@@ -3,7 +3,6 @@
   "name": "科技实验室",
   "cost": 240,
   "hp": 1100,
-  "power": -2,
   "limit": 1,
   "unlock": {
     "clearZone": 1

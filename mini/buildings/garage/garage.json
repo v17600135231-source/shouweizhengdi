@@ -3,7 +3,6 @@
   "name": "前线车库",
   "cost": 190,
   "hp": 1350,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 1
@@ -14,7 +13,7 @@
     "vehicleDiscount": 10
   },
   "requires": "factory",
-  "slot": 16,
+  "slot": 14,
   "sounds": {
     "select": "select",
     "build": "engine",

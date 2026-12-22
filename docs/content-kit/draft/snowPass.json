@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "type": "map",
+  "id": "snowPass",
+  "name": "冰原环线",
+  "revision": 1,
+  "template": "map.snow",
+  "params": {
+    "style": 2,
+    "screens": 4,
+    "seed": 2301,
+    "theme": 2
+  }
+}

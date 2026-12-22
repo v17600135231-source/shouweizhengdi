@@ -6,6 +6,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "enemies:bench": "node scripts/benchmark-enemies.mjs",
+    "campaign:check": "node scripts/check-campaign.mjs",
     "buildings:check": "node scripts/check-buildings.mjs",
     "build": "npm run build:mini && npm run build:web",
     "build:mini": "node scripts/mini.mjs",
@@ -18,6 +20,9 @@
     "prebuildings:check": "node scripts/register-buildings.mjs",
     "pretest": "node scripts/register-buildings.mjs",
     "buildings:register": "node scripts/register-buildings.mjs",
+    "ground:texture": "python3 scripts/building-icons.py --ground",
+    "game:icons": "python3 scripts/game-icons.py",
+    "fleet:icons": "python3 scripts/building-icons.py --fleet",
     "buildings:icons": "npm run buildings:register && python3 scripts/building-icons.py"
   },
   "type": "module",

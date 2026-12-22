@@ -3,13 +3,13 @@ import {armorHit,drawArmorButton} from './armorButton.js'
 const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
 const W=880,H=466,white='#eeeae1',light='#acb2b4',amber='#eabe73'
 const examples=[
- ['attack','开始战斗','铁锈钢','出征 · 进攻'],
- ['build','建造矿场','军绿钢','建造 · 维修'],
- ['retreat','撤退','暗红钢','撤退 · 解散'],
- ['steel','战场信息','钢板灰','信息 · 设置'],
+ ['attack','开始战斗','琥珀金','出征 · 进攻'],
+ ['build','建造矿场','青绿','建造 · 维修'],
+ ['retreat','撤退','暗红','撤退 · 解散'],
+ ['steel','战场信息','蓝灰','信息 · 设置'],
  ['confirm','确认部署','深海蓝','确认 · 部署']
 ]
-let controls=[],hold=null,inside=false,field=false,background,loading=false,wear=true,cut=true
+let controls=[],hold=null,inside=false,field=false,background,loading=false,border=true,cut=true
 let deadline=0,raf=0,ratio,status='按住常态按钮，松开复位'
 function text(s,x,y,size,color=white,align='left',bold=false){
  c.font=(bold?'800 ':'500 ')+size+'px system-ui,sans-serif'
@@ -17,7 +17,7 @@ function text(s,x,y,size,color=white,align='left',bold=false){
 }
 function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function sample(id,x,y,w,h,label,tone,fn,extra={}){
- const b={id,x,y,w,h,label,tone,wear,cut,pressed:hold?.id===id&&inside,...extra}
+ const b={id,x,y,w,h,label,tone,border,cut,pressed:hold?.id===id&&inside,...extra}
  drawArmorButton(c,b)
  if(fn)controls.push({...b,fn})
 }
@@ -41,13 +41,13 @@ function frame(){
   c.fillStyle=amber;c.beginPath();const x=32+9*i
   c.moveTo(x,23);c.lineTo(x+6,23);c.lineTo(x+1,51);c.lineTo(x-5,51);c.fill()
  }
- text('装甲按钮',73,36,23,white,'left',true)
+ text('战术按钮',73,36,23,white,'left',true)
  text('暮谷前线    /    '+(field?'战场试用':'样式预览'),196,38,14,light)
  toggle(501,'斜切',cut,()=>cut=!cut)
- toggle(590,'磨损',wear,()=>wear=!wear)
+ toggle(590,'描边',border,()=>border=!border)
  sample('switch',693,12,158,46,loading?'载入中':field?'返回样板':'战场试用','steel',switchView,{icon:false,disabled:loading,fontSize:16})
  if(!field){
-  text('材质  /  用途',32,101,13,light)
+  text('配色  /  用途',32,101,13,light)
   const columns=[226,440,654]
   ;['常态 · 可按住','按下','禁用'].forEach((s,i)=>text(s,columns[i]+92,101,14,i===0?amber:light,'center',true))
   examples.forEach(([tone,label,name,desc],i)=>{

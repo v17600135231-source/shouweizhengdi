@@ -1,0 +1,28 @@
+{
+ "counter": "防空炮 · 激光防空塔",
+ "id": "saucer",
+ "k": 27,
+ "faction": "alien",
+ "name": "圆盘飞行器",
+ "zone": 8,
+ "hp": 262,
+ "damage": 46,
+ "reach": 438,
+ "period": 1.42,
+ "speed": 148,
+ "windup": 0.52,
+ "weapon": "plasma",
+ "sound": "plasma",
+ "kind": 3,
+ "air": true,
+ "drop": "core",
+ "affixes": [
+  "shield",
+  "haste",
+  "regen"
+ ],
+ "threat": "空中蓄能后投射电浆",
+ "tip": "在电浆发射前集中对空火力",
+ "analysis": "空中目标，注意交叉覆盖",
+ "span": 91
+}

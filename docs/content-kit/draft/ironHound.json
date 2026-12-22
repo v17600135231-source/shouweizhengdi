@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "type": "enemy",
+  "id": "ironHound",
+  "name": "铁脊猎犬",
+  "revision": 1,
+  "template": "enemy.hound",
+  "params": {
+    "faction": "machine",
+    "air": false,
+    "hp": 180,
+    "damage": 38,
+    "period": 1.2,
+    "reach": 30,
+    "speed": 167,
+    "windup": 0.32,
+    "sound": "electric",
+    "threat": "贴近建筑后扑击",
+    "tip": "提前减速",
+    "counter": "哨戒炮",
+    "analysis": "近战集群"
+  }
+}

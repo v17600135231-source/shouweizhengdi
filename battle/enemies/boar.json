@@ -1,0 +1,5 @@
+{
+ "id":"boar","k":18,"faction":"beast","name":"装甲野猪","zone":4,
+ "hp":510,"damage":96,"reach":30,"period":2.4,"speed":60,"windup":0.75,"sound":"blast",
+ "threat":"半血后狂暴，移动和攻击加快","tip":"肩甲亮起后即将撞击","counter":"重炮塔 · 迫击炮塔","analysis":"先用重炮压低血量，再集中击杀"
+}

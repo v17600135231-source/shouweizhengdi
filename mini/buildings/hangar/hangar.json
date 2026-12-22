@@ -3,7 +3,6 @@
   "name": "航空维修库",
   "cost": 230,
   "hp": 1250,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 2
@@ -14,7 +13,7 @@
     "airDiscount": 15
   },
   "neighbor": "airport",
-  "slot": 18,
+  "slot": 16,
   "sounds": {
     "select": "select",
     "build": "takeoff",

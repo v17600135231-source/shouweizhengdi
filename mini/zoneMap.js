@@ -1,4 +1,5 @@
-import {zones} from './library.js'
+import {region,scenes} from '../battle/region.js'
+import {zones,perRegion} from '../battle/season.js'
 
 const sea='#102531',mint='#72e0cd',gold='#ffcd78',white='#e5eff2',muted='#8ca5b3'
 function hex(c,x,y,r,fill,edge,width=1){
@@ -42,19 +43,21 @@ function terrain(c,w){
 // show the selected zone's stages without changing the saved campaign.
 export function zoneMap(c,w,p,focus,text,hit,choose,launch){
  terrain(c,w)
- const points=zones.map((_,i)=>{
-  const row=Math.floor(i/4),col=row===1?3-i%4:i%4
-  return {x:w*(.14+.24*col),y:95+row*92+[0,7,-5,1][col]}
+ const start=Math.floor(focus/perRegion)*perRegion
+ const points=zones.slice(start,start+perRegion).map((_,i)=>{
+  const row=Math.floor(i/5),col=row===1?4-i%5:i%5
+  return {x:w*(.105+.1975*col),y:128+row*129+[0,10,-8,9,0][col]}
  })
  const available=i=>p.sandbox||i<=p.cleared
  c.save()
- for(let i=1;i<points.length;i++){
-  const a=points[i-1],b=points[i],turn=a.x===b.x
+ for(let j=1;j<points.length;j++){
+  const i=start+j
+  const a=points[j-1],b=points[j],turn=a.x===b.x
   const done=i<=p.cleared,tint=done?mint:available(i)?'#709eac':'#456070'
   const side=a.x>w/2?1:-1
   c.beginPath();c.moveTo(a.x,a.y)
   if(turn){
-   const outer=a.x+side*w*.133
+   const outer=a.x+side*w*.106
    c.bezierCurveTo(outer,a.y,outer,b.y,b.x,b.y)
   }else{
    const mid=(a.x+b.x)/2
@@ -65,12 +68,13 @@ export function zoneMap(c,w,p,focus,text,hit,choose,launch){
   if(!available(i))c.setLineDash([5,5])
   c.stroke();c.setLineDash([])
   c.save()
-  c.translate(turn?a.x+side*w*.133*.75:(a.x+b.x)/2,(a.y+b.y)/2)
+  c.translate(turn?a.x+side*w*.106*.75:(a.x+b.x)/2,(a.y+b.y)/2)
   c.rotate(turn?Math.PI/2:b.x>a.x?0:Math.PI)
   c.beginPath();c.moveTo(-4,-5);c.lineTo(2,0);c.lineTo(-4,5)
   c.lineWidth=2.6;c.strokeStyle=available(i)?'#aed1d5':tint;c.stroke();c.restore()
  }
- points.forEach(({x,y},i)=>{
+ points.forEach(({x,y},local)=>{
+  const i=start+local
   const selected=focus===i,active=p.run?.zone===i,open=available(i)
   const tint=selected?gold:active||i<p.cleared?mint:open?'#add2dc':'#577280'
   if(selected){
@@ -90,7 +94,7 @@ export function zoneMap(c,w,p,focus,text,hit,choose,launch){
  const total=Array.from({length:5},(_,i)=>p.stars[focus+'-'+i]||0).reduce((a,b)=>a+b,0)
  text(zones[focus],24,368,17,white,'left',true)
  text('★ '+total+' / 15',130,368,13,gold,'left')
- text(changing?'切换战区会重置当前布防':p.sandbox?'点选小关进入测试':'选择当前小关进入战区',24,395,13,changing?gold:muted,'left')
+ text(!available(focus)?'请先通关上一战区':changing?'切换战区会重置当前布防':scenes[region(focus).style]+'   ·   '+region(focus).screens+' 屏',24,395,13,changing?gold:muted,'left')
  const step=(w-260)/5
  // Show the selected zone as a parent of five stage nodes.
  c.save()
@@ -105,7 +109,7 @@ export function zoneMap(c,w,p,focus,text,hit,choose,launch){
  c.beginPath();c.arc(211,380,3,0,Math.PI*2);c.fillStyle=gold;c.fill()
  c.restore()
  for(let j=0;j<5;j++){
-  const x=240+step*(j+.5),enabled=p.sandbox||j===stage
+  const x=240+step*(j+.5),enabled=available(focus)&&(p.sandbox||j===stage)
   const tint=j===stage?gold:enabled?mint:muted
   hex(c,x,381,22,j===stage?'#493b27':enabled?sea:'#152633',tint,1.5)
   text(String(j+1),x,382,16,tint,'center',true)

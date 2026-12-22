@@ -51,11 +51,12 @@ import {chapter} from '../battle/campaign.js'
 import {canAttack} from '../mini/command.js'
 import {byName} from '../mini/library.js'
 
-test('each campaign finishes on eight axes with modern units only',()=>{
+import {unitStats as waveStats} from '../battle/catalog.js'
+test('each campaign finishes on eight axes with registered units only',()=>{
  for(let i=0;i<12;i++){
   const {attack}=chapter(i)
   assert.equal(new Set(attack.at(-1)[0]).size,8)
-  for(const [,army] of attack)assert.ok(army.every(k=>Number.isInteger(k)&&k>=6&&k<=16))
+  for(const [,army] of attack)assert.ok(army.every(k=>Number.isInteger(k)&&waveStats(k)))
  }
 })
 test('live defense weapons distinguish ground and airborne targets',()=>{
@@ -68,9 +69,10 @@ test('live defense weapons distinguish ground and airborne targets',()=>{
 test('the central deck stays highest through expansion and destruction',()=>{
  const base=outpost(map)
  function check(n){
-  const levels=[0,1,2,3].map(r=>deckHeight(r,n))
-  assert.equal(levels[3],132)
-  assert.ok(levels[0]>levels[1]&&levels[1]>levels[2]&&levels[2]>levels[3])
+  const outer=Math.max(0,...base.buildings.filter(b=>b.hp>0).map(b=>b.ring))
+  const levels=[0,1,2,3].map(r=>deckHeight(r,n,outer))
+  assert.equal(levels[outer],10)
+  for(let i=1;i<=outer;i++)assert.ok(levels[i-1]>levels[i])
   assert.equal(base.core.lift,levels[0])
   for(const b of base.buildings)if(b.hp>0)assert.equal(b.lift,levels[b.ring])
  }
@@ -130,4 +132,26 @@ test('neighboring plots share vertices and draw a selected seam once',()=>{
  eachBorder(f,{plot:a,cash:960},(p,q,style)=>lines.push({p,q,style}))
  assert.equal(lines.length,30)
  assert.deepEqual(lines.filter(l=>shared.includes(l.p)&&shared.includes(l.q)).map(l=>l.style),[3])
+})
+
+test('indexed ground heights agree with the full hex scan at shared edges and animated decks',()=>{
+ const f=outpost(map),r=f.radius,root=Math.sqrt(3)
+ f.sites.forEach((s,i)=>{
+  s.owned=i%4!==0
+  if(s.owned&&i%3)f.place(1,s,Infinity).deck=100+i
+ })
+ function check(x,y){
+  function inside(s){
+   const dx=Math.abs(x-s.x)
+   return dx<=r*root/2&&Math.abs(y-s.y)+dx/root<=r
+  }
+  const site=f.sites.find(s=>s.owned&&inside(s))
+  const expected=inside(f.core)?f.core.lift+1.5:!site?0:site.unit?site.unit.deck+1.5:3.5
+  assert.equal(f.groundHeight(x,y),expected)
+ }
+ for(const s of f.sites){
+  check(s.x,s.y)
+  for(const n of s.neighbors)check((s.x+n.x)/2,(s.y+n.y)/2)
+ }
+ for(let x=0;x<map.width;x+=23)for(let y=-1200;y<=1200;y+=19)check(x,y)
 })

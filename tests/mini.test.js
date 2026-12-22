@@ -37,7 +37,7 @@ test('build, fight, carry across stages, no double settlement',()=>{
  }
  assert.ok(improve(r,0));assert.equal(income(r),11)
  const before=JSON.stringify(r),b=battle(r)
- for(let i=0;i<6000&&!b.won&&!b.lost;i++)b.step(.03)
+ for(let i=0;i<b.count*1800&&!b.won&&!b.lost;i++)b.step(.03)
  assert.equal(JSON.stringify(r),before)
  assert.ok(b.won)
  settle(p,b);settle(p,b)
@@ -77,6 +77,10 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
  },requestAnimationFrame:f=>frames.push(f)})
  flush()
  function tap(x,y){down({touches:[{clientX:x,clientY:y}]});flush()}
+ tap(90,128);assert.ok(labels.includes('情报中心'))
+ tap(352,30);assert.ok(labels.includes('现代人类军团'))
+ tap(454,30);assert.ok(labels.includes('研究点 +1'))
+ tap(40,30)
  for(const [i,name] of ['矿场','哨戒炮','步枪兵','武装吉普'].entries()){
   tap(540,242);tap(70,96+i*75)
   assert.ok(labels.includes(name))
@@ -102,7 +106,7 @@ test('defeat discards battle income, damage and kills',()=>{
  p.run.hp=1
  const before=JSON.stringify(p)
  const b=battle(p.run)
- for(let i=0;i<2000&&!b.lost;i++)b.step(.04)
+ for(let i=0;i<b.count*1800&&!b.lost;i++)b.step(.04)
  assert.equal(b.lost,true)
  settle(p,b)
  assert.equal(JSON.stringify(p),before)

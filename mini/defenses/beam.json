@@ -1,0 +1,29 @@
+{
+  "id": "beam",
+  "name": "光束拦截塔",
+  "cost": 330,
+  "hp": 1040,
+  "damage": 139,
+  "period": 1.18,
+  "range": 175,
+  "target": "全域",
+  "mode": "beam",
+  "radius": 0,
+  "level": 3,
+  "length": 112,
+  "info": "对空对地精确光束",
+  "upgradeCosts": [
+    214,
+    297,
+    412,
+    544
+  ],
+  "upgradeHp": [
+    1269,
+    1560,
+    1924,
+    2392
+  ],
+  "tipExtension": 6,
+  "sound": "laser"
+}

@@ -20,6 +20,19 @@ const drum=template(new T.CylinderGeometry(.5,.5,1,12))
 const bolt=template(new T.CylinderGeometry(.5,.5,1,8))
 drum.inner=Math.cos(Math.PI/12)**2
 bolt.inner=Math.cos(Math.PI/8)**2
+// Reuse the rim rather than a separate centre for each cap. Preserve
+// the original winding and every point of the exterior profile.
+function rimCaps(shape,n){
+ const ids=shape.indices.slice(0,n*6)
+ for(let start=n*6;start<shape.indices.length;start+=n*3){
+  const ring=[]
+  for(let i=start;i<start+n*3;i+=3)ring.push(shape.indices[i])
+  if(start>n*6)ring.reverse()
+  for(let i=1;i<n-1;i++)ids.push(ring[0],ring[i],ring[i+1])
+ }
+ return {...shape,indices:ids}
+}
+const barrel=rimCaps(drum,12),pin=rimCaps(bolt,8)
 const round=Math.fround
 
 // Only discard a triangle if all three corners are strictly inside the
@@ -50,13 +63,14 @@ function interior(part,parts,positions){
  return hidden
 }
 
-export function structureBuilder(){
+export function structureBuilder(filter){
  const parts=[],positions=[],colors=[],indices=[]
  const color=new T.Color()
  function add(shape,tint,x,y,z,w,h,d,angle=0){
-  if(shape===drum&&Math.max(w,d)<=16)shape=bolt
+  if(shape===drum)shape=Math.max(w,d)<=16?(filter?pin:bolt):(filter?barrel:drum)
   const start=positions.length,c=Math.cos(angle),s=Math.sin(angle)
-  const rx=w/2-.001,rz=d/2-.001,ry=h/2-.001
+  const inset=filter?0:.001
+  const rx=w/2-inset,rz=d/2-inset,ry=h/2-inset
   const dx=angle?Math.abs(c*w/2)+Math.abs(s*h/2):rx
   const dy=angle?Math.abs(s*w/2)+Math.abs(c*h/2):ry
   color.setHex(tint)
@@ -66,14 +80,21 @@ export function structureBuilder(){
    positions.push(round(x+round(c*u-s*v)),round(y+round(s*u+c*v)),round(z+round(point[2]*d)))
    colors.push(red,green,blue)
   }
-  parts.push({shape,start,end:positions.length,x,z,rx,rz,angle,
+  parts.push({shape,start,end:positions.length,x,y,z,rx,rz,angle,c,s,hx:w/2,hy:h/2,hz:d/2,
    left:x-dx,right:x+dx,bottom:y-dy,top:y+dy,front:z-rz,back:z+rz})
  }
  function finish(){
+  const trim=filter?[]:null
   for(const part of parts){
-   const hidden=interior(part,parts,positions),ids=part.shape.indices,offset=part.start/3
+   const hidden=(filter||interior)(part,parts,positions),ids=part.shape.indices,offset=part.start/3
+   const thin=filter&&part.shape===cube&&Math.min(part.hx,part.hy,part.hz)<=1.5
    for(let i=0;i<ids.length;i+=3){
     if(hidden&&hidden[i/3])continue
+    if(trim){
+     // BoxGeometry orders the six faces by local X, Y and Z.
+     const extent=i<12?part.hx:i<24?part.hy:part.hz
+     trim.push(thin&&extent>1.5)
+    }
     indices.push(offset+ids[i],offset+ids[i+1],offset+ids[i+2])
    }
   }
@@ -96,6 +117,7 @@ export function structureBuilder(){
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Uint16BufferAttribute(colors,3,true))
   geometry.setIndex(indices)
+  if(trim)geometry.userData.trim=trim
   return geometry
  }
  // Flush markings have no volume and cannot occlude neighboring parts.

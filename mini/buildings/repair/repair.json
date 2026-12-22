@@ -3,7 +3,6 @@
   "name": "维修站",
   "cost": 180,
   "hp": 1050,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 1

@@ -1,0 +1,29 @@
+{
+  "id": "plasma",
+  "name": "等离子炮",
+  "cost": 460,
+  "hp": 1220,
+  "damage": 185,
+  "period": 2.03,
+  "range": 188,
+  "target": "全域",
+  "mode": "plasma",
+  "radius": 37,
+  "level": 4,
+  "length": 94,
+  "info": "等离子爆破附带灼烧",
+  "upgradeCosts": [
+    299,
+    414,
+    575,
+    759
+  ],
+  "upgradeHp": [
+    1488,
+    1830,
+    2257,
+    2806
+  ],
+  "tipExtension": 2,
+  "sound": "plasma"
+}

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "release": 1,
+  "minClientBuild": 1,
+  "entries": [
+    {
+      "type": "building",
+      "id": "fireControl",
+      "revision": 1,
+      "file": "fireControl.json"
+    },
+    {
+      "type": "defense",
+      "id": "skyBeam",
+      "revision": 1,
+      "file": "skyBeam.json"
+    },
+    {
+      "type": "infantry",
+      "id": "pathfinder",
+      "revision": 1,
+      "file": "pathfinder.json"
+    },
+    {
+      "type": "vehicle",
+      "id": "hunterMk2",
+      "revision": 1,
+      "file": "hunterMk2.json"
+    },
+    {
+      "type": "aircraft",
+      "id": "kestrel",
+      "revision": 1,
+      "file": "kestrel.json"
+    },
+    {
+      "type": "enemy",
+      "id": "ironHound",
+      "revision": 1,
+      "file": "ironHound.json"
+    },
+    {
+      "type": "boss",
+      "id": "duskCarrier",
+      "revision": 1,
+      "file": "duskCarrier.json"
+    },
+    {
+      "type": "map",
+      "id": "snowPass",
+      "revision": 1,
+      "file": "snowPass.json"
+    },
+    {
+      "type": "zone",
+      "id": "northGate",
+      "revision": 1,
+      "file": "northGate.json"
+    }
+  ]
+}

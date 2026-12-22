@@ -1,0 +1,28 @@
+{
+ "counter": "哨戒炮 · 狙击塔",
+ "id": "vanguard",
+ "k": 23,
+ "faction": "future",
+ "name": "外骨骼突击兵",
+ "zone": 3,
+ "hp": 195,
+ "damage": 22,
+ "reach": 315,
+ "period": 0.78,
+ "speed": 93,
+ "windup": 0.22,
+ "weapon": "pulse",
+ "sound": "electric",
+ "kind": 1,
+ "air": false,
+ "drop": "core",
+ "affixes": [
+  "shield",
+  "haste",
+  "regen"
+ ],
+ "threat": "佩戴动力甲，连续发射脉冲",
+ "tip": "提前用高射速火力削弱动力甲",
+ "analysis": "优先清理护盾，再用狙击塔补伤",
+ "span": 68
+}

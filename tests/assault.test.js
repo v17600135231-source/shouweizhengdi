@@ -27,8 +27,8 @@ test('front building blocks fire, takes weapon damage, stops production and rele
 })
 test('infantry and vehicles stay outside every building on dense rings',()=>{
  for(const n of [1,6,18,36]){
-  const b=setup(n)
-  for(const k of [6,7,9,11,12,13,16]){
+  for(const k of [6,7,9,11,12,13,16,17,18,19,20,21,22]){
+   const b=setup(n)
    const e={k,x:201,y:0,hp:100,phase:1}
    b.enemies=[e]
    for(let i=0;i<320;i++){

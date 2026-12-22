@@ -3,7 +3,6 @@
   "name": "纳米修复厂",
   "cost": 290,
   "hp": 1100,
-  "power": -2,
   "limit": 1,
   "unlock": {
     "blueprint": "training",
@@ -14,7 +13,7 @@
   "effects": {
     "nano": 25
   },
-  "slot": 31,
+  "slot": 26,
   "sounds": {
     "select": "repair",
     "build": "repair",

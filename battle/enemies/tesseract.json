@@ -1,0 +1,28 @@
+{
+ "counter": "激光防空塔 · 远程防空导弹",
+ "id": "tesseract",
+ "k": 29,
+ "faction": "dimension",
+ "name": "折叠方碑",
+ "zone": 12,
+ "hp": 412,
+ "damage": 82,
+ "reach": 528,
+ "period": 2.32,
+ "speed": 80,
+ "windup": 0.83,
+ "weapon": "ion",
+ "sound": "laser",
+ "kind": 3,
+ "air": true,
+ "drop": "prism",
+ "affixes": [
+  "shield",
+  "haste",
+  "regen"
+ ],
+ "threat": "展开双层框架，发射远程光束",
+ "tip": "光束不能反导，优先攻击本体",
+ "analysis": "展开前用远射程对空武器压制",
+ "span": 103
+}

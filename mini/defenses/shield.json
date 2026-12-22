@@ -1,0 +1,28 @@
+{
+  "id": "shield",
+  "name": "能量护盾塔",
+  "cost": 490,
+  "hp": 1280,
+  "damage": 0,
+  "period": 1.0,
+  "range": 116,
+  "target": "全域",
+  "mode": "shield",
+  "radius": 0,
+  "level": 5,
+  "length": 49,
+  "info": "降低范围内建筑所受伤害",
+  "upgradeCosts": [
+    318,
+    441,
+    612,
+    808
+  ],
+  "upgradeHp": [
+    1562,
+    1920,
+    2368,
+    2944
+  ],
+  "sound": "power"
+}

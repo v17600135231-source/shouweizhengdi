@@ -3,7 +3,6 @@
   "name": "战地医院",
   "cost": 180,
   "hp": 1100,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 1
@@ -13,7 +12,7 @@
   "effects": {
     "heal": 4
   },
-  "slot": 13,
+  "slot": 11,
   "sounds": {
     "select": "repair",
     "build": "repair",

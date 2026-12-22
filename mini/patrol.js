@@ -1,3 +1,5 @@
+import {air,vehicle} from '../battle/catalog.js'
+import {canAttack} from './command.js'
 import {ease} from './transitions.js'
 
 const clamp=(v,limit)=>Math.max(-limit,Math.min(limit,v))
@@ -21,20 +23,23 @@ function waypoint(f){
  f.until=f.age+6+1.4*Math.sin(seed)
 }
 
-export function intercept(f,enemies){
+export function intercept(f,enemies,item){
+ if(item&&!item.damage)return null
  let best=Infinity,target=null
  for(const e of enemies){
-  if(e.hp<=0)continue
+  if(e.hp<=0||item&&!canAttack(item,e))continue
   const dx=e.x-f.x,dz=(e.y-f.y)*17/15
-  const score=dx*dx+dz*dz+e.assigned*42000+e.d*75
+  const priority=item?.role==='intercept'&&e.bomber||item?.role==='fighter'&&air(e.k)||item?.armor&&vehicle(e.k)
+  const score=dx*dx+dz*dz+(e.assigned||0)*42000+(e.d||0)*75-(priority?1500000:0)
   if(score<best){best=score;target=e}
  }
- if(target)target.assigned++
+ if(target)target.assigned=(target.assigned||0)+1
  return target
 }
 
-export function patrol(f,k,dt,target=null,aircraft=null){
- const jet=k===16
+export function patrol(f,k,dt,target=null,aircraft=null,unit=null,bound=228){
+ const jet=k===16,role=unit?.item.role
+ const attach=role==='siege'||role==='dive'
  if(f.leg==null){ // Previous saves have an orbital phase but no route.
   f.phase??=f.slot*2.39996323
   f.leg=0;waypoint(f)
@@ -52,13 +57,13 @@ export function patrol(f,k,dt,target=null,aircraft=null){
   let gx=f.gx,gz=f.gz
   if(active){
    // Separate approach lanes and standoff distances, even against a lone target.
-   const a=f.phase+f.slot*.11,offset=jet?27+f.slot%3*5:46+f.slot%4*7
+   const a=f.phase+f.slot*.11,offset=attach?0:jet?27+f.slot%3*5:46+f.slot%4*7
    gx=target.x+offset*Math.cos(a)
    gz=target.y*17/15+offset*Math.sin(a)
   }
   const dx=gx-f.x,dz=gz-z,d2=dx*dx+dz*dz
   if(active&&jet&&d2<22**2&&!(f.passUntil>t))f.passUntil=t+.68+f.slot%4*.09
-  const passing=active&&jet&&f.passUntil>t
+  const passing=active&&jet&&!attach&&f.passUntil>t
   let heading=passing?f.yaw:Math.atan2(dz,dx)
   if(aircraft&&t>1.4){
    // Anticipate nearby wingmen on the same flight level before paths cross.
@@ -74,20 +79,58 @@ export function patrol(f,k,dt,target=null,aircraft=null){
    heading+=clamp(steer,1.2)
   }
   if(active&&!jet&&d2<9)heading=Math.atan2((target.y-f.y)*17/15,target.x-f.x)
-  if(f.x*f.x+z*z>228**2)heading=Math.atan2(-z,-f.x)
+  if(f.x*f.x+z*z>bound**2)heading=Math.atan2(-z,-f.x)
+  if(unit?.passEnd>unit?.clock)heading=unit.pass
   const delta=heading-f.yaw
-  const turn=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*2.6,jet?1.55:1.9)
+  const turn=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*2.6,attach?4.5:jet?1.55*(f.turn||1):1.9)
   const climb=ease(t/1.15)
-  const cruise=(jet?67:37)*(1+.08*Math.sin(t*.74+f.phase)+f.slot%5*.024)
-  const approach=active&&!jet?Math.min(1,Math.sqrt(d2)/34):1
-  const speed=cruise*approach*ease((t-(jet?0:.55))/1.2)*(1-.2*Math.abs(turn))
+  const cruise=(jet?67:37)*(f.pace||1)*(1+.08*Math.sin(t*.74+f.phase)+f.slot%5*.024)
+  const approach=active&&(!jet||attach)?Math.min(1,Math.sqrt(d2)/34):1
+  const tilt=role==='tilt'&&(!active||d2>60**2)
+  const speed=cruise*(tilt?1.68:1)*approach*ease((t-(jet?0:.55))/1.2)*(1-.2*Math.abs(turn))
   f.yaw+=turn*step
   f.x+=Math.cos(f.yaw)*speed*step
   f.y=(z+Math.sin(f.yaw)*speed*step)*15/17
-  const altitude=Math.max(jet?425:290,(f.clearance||0)+(jet?100:0))+20*(f.slot%5)+23*Math.sin(t*.92+f.phase)
-  f.alt=f.height+(altitude-f.height)*climb
+  const close=active&&attach&&d2<42**2
+  const altitude=close?58:role==='strafe'&&active?Math.max(210,f.clearance||0):Math.max(jet?425:290,(f.clearance||0)+(jet?100:0))+20*(f.slot%5)+23*Math.sin(t*.92+f.phase)
+  const goalAlt=f.height+(altitude-f.height)*climb
+  // A target change can move the strafe setpoint hundreds of units instantly.
+  // Bound vertical travel in world time, including a target lost during takeoff.
+  if(role==='strafe'){
+   const rate=climb<1?360:215
+   f.alt+=clamp((goalAlt-f.alt)*(1-Math.exp(-7*step)),rate*step)
+  }else f.alt=attach&&climb===1?f.alt+(goalAlt-f.alt)*Math.min(1,step*6):goalAlt
+  if(unit)unit.tilt=tilt
   f.bank+=((jet?.45:.13)*turn*climb-f.bank)*(1-Math.exp(-4*step))
   f.pitch=(jet?.27:-.09)*Math.sin(Math.PI*climb)+.045*Math.cos(t*.92+f.phase)*climb
  }
  return f
+}
+
+// Reserve retained assignments before picking new ones, so the first aircraft
+// to rescan can see targets already covered by later slots.
+export function reserveIntercepts(aircraft,enemies,time){
+ for(const e of enemies){e.assigned=0;e.lastSeen=time}
+ for(const u of aircraft){
+  const f=u.flight,e=u.target
+  u.scan=false
+  if(u.offline||u.returning||f.age<0||f.age<u.manualUntil||!u.item.damage){
+   u.target=null;u.scanAt=0
+  }else if(u.focus?.hp>0&&u.focus.lastSeen===time){
+   u.target=u.focus
+   u.target.assigned++
+  }else if(e?.hp>0&&e.lastSeen===time&&time<u.scanAt){
+   e.assigned++
+  }else{
+   u.target=null
+   u.scan=enemies.length>0&&(!!e||u.scannedCount!==enemies.length||!(time<u.scanAt))
+   if(!enemies.length)u.scannedCount=0
+  }
+ }
+}
+export function scanIntercept(u,enemies,time){
+ if(!u.scan)return
+ u.target=intercept(u.flight,enemies,u.item)
+ u.scannedCount=enemies.length
+ u.scanAt=time+.12+((u.flight.slot??0)%7)*.013
 }

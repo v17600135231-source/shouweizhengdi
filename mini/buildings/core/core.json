@@ -5,7 +5,6 @@
   "formByTier": [0, 0, 1, 1, 2],
   "hp": 3200,
   "income": 2,
-  "power": 4,
   "recovery": 500,
   "damage": 20,
   "period": 0.26666666666666666,

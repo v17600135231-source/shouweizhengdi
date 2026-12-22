@@ -1,0 +1,5 @@
+{
+ "id":"hound","k":17,"faction":"machine","name":"四足机械犬","zone":2,
+ "hp":155,"damage":34,"reach":30,"period":1.15,"speed":171,"windup":0.28,"sound":"electric",
+ "threat":"接近外墙后蓄力扑击","tip":"眼灯亮起时优先集火","counter":"哨戒炮 · 重力发生器","analysis":"减速延长接敌时间，避免近身"
+}

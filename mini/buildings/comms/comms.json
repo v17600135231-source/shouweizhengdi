@@ -3,7 +3,6 @@
   "name": "通信中心",
   "cost": 220,
   "hp": 1150,
-  "power": 0,
   "limit": 1,
   "unlock": {
     "clearZone": 3
@@ -13,7 +12,7 @@
   "effects": {
     "groundRange": 10
   },
-  "slot": 22,
+  "slot": 20,
   "sounds": {
     "select": "radio",
     "build": "radio",

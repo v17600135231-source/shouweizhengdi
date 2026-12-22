@@ -7,8 +7,13 @@ export const tiles=board.sites.map(s=>({
  near:s.neighbors.map(n=>board.sites.indexOf(n))
 }))
 
+export function outerRing(r){
+ for(let i=r.land.length-1;i>=0;i--)if(r.land[i]?.name)return board.sites[i].ring
+ return 0
+}
+
 export function launchHeight(r,index,k){
- const height=deckHeight(board.sites[index]?.ring??0,r.land.filter(t=>t?.name).length)
+ const height=deckHeight(board.sites[index]?.ring??0,r.land.filter(t=>t?.name).length,outerRing(r))
  const roof=index<0?245:r.land[index]?.name==='机场'?0:175
  return (height+roof)/.85+(k===13?60:32)
 }

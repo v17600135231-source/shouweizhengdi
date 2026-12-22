@@ -3,7 +3,6 @@
   "name": "信号中继站",
   "cost": 150,
   "hp": 850,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 3
@@ -14,7 +13,7 @@
     "towerRange": 15
   },
   "neighbor": "radar",
-  "slot": 23,
+  "slot": 21,
   "sounds": {
     "select": "radar",
     "build": "radar",

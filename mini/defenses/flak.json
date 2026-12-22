@@ -1,0 +1,38 @@
+{
+  "id": "flak",
+  "name": "防空炮",
+  "cost": 230,
+  "hp": 980,
+  "damage": 70,
+  "period": 0.62,
+  "range": 230,
+  "target": "空中",
+  "mode": "flak",
+  "radius": 21,
+  "level": 0,
+  "length": 88,
+  "info": "双联高爆弹对空破片杀伤",
+  "upgradeCosts": [
+    150,
+    207,
+    288,
+    380
+  ],
+  "upgradeHp": [
+    1196,
+    1470,
+    1813,
+    2254
+  ],
+  "ports": [
+    [
+      0,
+      -10.0
+    ],
+    [
+      0,
+      10.0
+    ]
+  ],
+  "sound": "cannon"
+}

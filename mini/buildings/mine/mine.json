@@ -3,7 +3,6 @@
   "name": "矿场",
   "cost": 120,
   "hp": 1200,
-  "power": 0,
   "limit": 3,
   "unlock": {
     "clearZone": 0

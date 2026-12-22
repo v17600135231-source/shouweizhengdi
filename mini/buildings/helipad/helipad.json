@@ -3,7 +3,6 @@
   "name": "直升机坪",
   "cost": 210,
   "hp": 1050,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 2
@@ -14,7 +13,7 @@
     "rotor": 20
   },
   "requires": "airport",
-  "slot": 17,
+  "slot": 15,
   "sounds": {
     "select": "select",
     "build": "takeoff",

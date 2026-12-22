@@ -1,0 +1,38 @@
+{
+  "id": "howitzer",
+  "name": "榴弹炮塔",
+  "cost": 345,
+  "hp": 1170,
+  "damage": 138,
+  "period": 2.12,
+  "range": 225,
+  "target": "地面",
+  "mode": "howitzer",
+  "radius": 43,
+  "level": 0,
+  "length": 103,
+  "info": "大范围曲射附带震荡减速",
+  "upgradeCosts": [
+    224,
+    310,
+    431,
+    569
+  ],
+  "upgradeHp": [
+    1427,
+    1755,
+    2164,
+    2691
+  ],
+  "ports": [
+    [
+      0,
+      -11.5
+    ],
+    [
+      0,
+      11.5
+    ]
+  ],
+  "sound": "cannon"
+}

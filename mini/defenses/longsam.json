@@ -1,0 +1,38 @@
+{
+  "id": "longsam",
+  "name": "远程防空导弹",
+  "cost": 435,
+  "hp": 1120,
+  "damage": 285,
+  "period": 2.68,
+  "range": 326,
+  "target": "空中",
+  "mode": "longsam",
+  "radius": 24,
+  "level": 0,
+  "length": 112,
+  "info": "优先追踪远处轰炸机",
+  "upgradeCosts": [
+    283,
+    392,
+    544,
+    718
+  ],
+  "upgradeHp": [
+    1366,
+    1680,
+    2072,
+    2576
+  ],
+  "ports": [
+    [
+      0.0,
+      -11.5
+    ],
+    [
+      0.0,
+      11.5
+    ]
+  ],
+  "sound": "rocket"
+}

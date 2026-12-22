@@ -3,7 +3,6 @@
   "name": "航空浮台",
   "cost": 350,
   "hp": 1300,
-  "power": -2,
   "limit": 1,
   "unlock": {
     "blueprint": "airport",
@@ -15,7 +14,7 @@
     "flight": 18
   },
   "requires": "airport",
-  "slot": 34,
+  "slot": 29,
   "sounds": {
     "select": "select",
     "build": "takeoff",

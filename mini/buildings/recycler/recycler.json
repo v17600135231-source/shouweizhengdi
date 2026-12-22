@@ -3,7 +3,6 @@
   "name": "回收站",
   "cost": 160,
   "hp": 1000,
-  "power": 0,
   "limit": 1,
   "unlock": {
     "clearZone": 2
@@ -13,7 +12,7 @@
   "effects": {
     "salvage": 15
   },
-  "slot": 12,
+  "slot": 10,
   "sounds": {
     "select": "coin",
     "build": "coin",

@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "revision": 8,
+  "seed": 2134,
+  "waveCounts": [10, 11, 12, 13, 14],
+  "overrides": {
+    "150": {
+      "theme": 2,
+      "seed": 30150,
+      "cash": 1450,
+      "health": 1.65,
+      "waveCounts": [28, 28, 29, 29, 30],
+      "specialty": 14,
+      "elite": "vanguard",
+      "boss": "sovereign"
+    }
+  }
+}

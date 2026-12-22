@@ -1,0 +1,36 @@
+{
+  "id": "radar",
+  "name": "雷达站",
+  "cost": 150,
+  "hp": 920,
+  "limit": 2,
+  "unlock": {
+    "clearZone": 3
+  },
+  "model": "radar",
+  "info": "全军与防御射程提升 20%",
+  "effects": {
+    "range": 20
+  },
+  "slot": 6,
+  "sounds": {
+    "select": "radar",
+    "build": "radar",
+    "move": "move",
+    "repair": "repair",
+    "destroy": "collapse",
+    "upgrade": "transform"
+  },
+  "upgradeCosts": [
+    90,
+    135,
+    180,
+    240
+  ],
+  "upgradeHp": [
+    1058,
+    1196,
+    1334,
+    1472
+  ]
+}

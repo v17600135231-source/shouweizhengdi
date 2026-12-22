@@ -1,35 +1,22 @@
+import {follow} from './groundMotion.js'
 import {tiles,padRadius} from './board.js'
 import {routeGrid} from './command.js'
-import {ease} from './transitions.js'
 
 const origin={x:0,y:0}
-const point=i=>i<0?origin:tiles[i]
 const directions=Array.from({length:6},(_,i)=>({x:Math.cos(i*Math.PI/3),z:Math.sin(i*Math.PI/3)}))
 const centers=[origin,...tiles]
 const step=padRadius*Math.sqrt(3)
 const neighbors=centers.map(p=>directions.map(d=>centers.findIndex(q=>
  Math.hypot(q.x-p.x-step*d.x,(q.y-p.y)*17/15-step*d.z)<.01)))
 
-// Flood the empty cells from the boundary. Enclosed courtyards are not exits.
+// The facades no longer determine spawn positions.
 export function perimeter(r){
  const solid=[true,...r.land.map(t=>!!t?.name)]
- const outside=new Set()
- for(let i=1;i<solid.length;i++)if(!solid[i]&&neighbors[i].includes(-1))outside.add(i)
- for(const i of outside)for(const j of neighbors[i])if(j>0&&!solid[j])outside.add(j)
  const faces=[]
- for(let i=0;i<solid.length;i++){
-  if(!solid[i])continue
-  let gate=-1,exposed=0,best=-Infinity
-  const p=centers[i]
-  neighbors[i].forEach((j,k)=>{
-   if(j>=0&&solid[j])return
-   exposed|=1<<k
-   if(j>=0&&!outside.has(j))return
-   const d=directions[k],score=p.x*d.x+p.y*d.z*17/15
-   if(score>best){best=score;gate=k}
-  })
-  if(i===0)gate=solid.includes(true,1)?-1:1
-  faces.push({index:i-1,gate,exposed})
+ for(let i=0;i<solid.length;i++)if(solid[i]){
+  let exposed=0
+  neighbors[i].forEach((j,k)=>{if(!solid[j])exposed|=1<<k})
+  faces.push({index:i-1,exposed})
  }
  return faces
 }
@@ -37,13 +24,14 @@ export function perimeter(r){
 // Transient travel is deliberately separate from saved formation destinations.
 const queues=new WeakMap()
 export const departures=r=>queues.get(r)
+export const clearDepartures=r=>queues.delete(r)
 export function handoff(from,to){
  const active=queues.get(from)
  if(!active?.presented)return
  queues.set(to,active)
  queues.delete(from)
 }
-const footprint=r=>r.land.map(t=>t?.name?'1':'0').join('')
+const footprint=r=>r.land.map(t=>t?.name?'2':t?'1':'0').join('')
 export function replan(r){
  const active=queues.get(r)
  if(!active?.size)return
@@ -57,61 +45,90 @@ export function replan(r){
   pending.push(i)
   if(q.age>=0)moving.set(i,q)
  }
+ if(changed)active.portals.length=0
  if(pending.length)dispatch(r,0,0,pending,moving)
 }
-export function dispatch(r,first,delay=0,slots=null,moving=null){
- const sites=perimeter(r),targets=sites.map(s=>({...point(s.index),hp:1}))
- const lanes=sites.filter(s=>s.gate>=0),paths={}
- const active=queues.get(r)??new Map()
+// Try twelve directions beyond all occupied plots. Keep the first stride
+// clear and prefer the side away from hostiles when several lanes are free.
+function openPortal(portals,targets,goal,enemies){
+ const bearing=Math.atan2(goal.y*17/15,goal.x)
+ let best=Infinity,pick
+ for(let i=0;i<12;i++){
+  const yaw=bearing+i*Math.PI/6,dx=Math.cos(yaw),dz=Math.sin(yaw)
+  let r=62
+  for(const t of targets)r=Math.max(r,t.x*dx+t.y*17/15*dz+padRadius+20)
+  const x=dx*r,y=dz*r*15/17
+  if(portals.some(p=>Math.hypot(x-p.x,(y-p.y)*17/15)<54))continue
+  let cost=Math.hypot(x-goal.x,(y-goal.y)*17/15)
+  for(const e of enemies)if(e.hp>0)cost+=Math.max(0,53-Math.hypot(x-e.x,(y-e.y)*17/15))*5
+  if(cost<best){pick={x,y,yaw,dx,dz,age:0,until:0,size:0};best=cost}
+ }
+ if(pick)portals.push(pick)
+ return pick
+}
+
+export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[]){
+ const targets=[{...origin,hp:1}]
+ r.land.forEach((t,i)=>{if(t)targets.push({...tiles[i],hp:1})})
+ const paths={},active=queues.get(r)??new Map()
  active.footprint=footprint(r)
+ const portals=active.portals??=[]
+ const total=(slots?.length??r.army.length)-first
+ const limit=Math.min(3-portals.length,Math.ceil(total/4))
+ // Pick sectors from the whole batch before assigning the nearest exit.
+ if(!moving)for(let k=0;k<limit;k++){
+  const goal=r.formation[first+Math.floor(k*total/limit)]
+  if(goal)openPortal(portals,targets,goal,enemies)
+ }
  for(let n=first;n<(slots?.length??r.army.length);n++){
-  const i=slots?slots[n]:n
-  const goal=r.formation[i]
+  const i=slots?slots[n]:n,goal=r.formation[i]
   if(!goal)continue
-  const {size}=goal
-  const path=paths[size]??=routeGrid(targets,size)
-  // Re-route units already clear of the door from their current location.
+  const {size}=goal,path=paths[size]??=routeGrid(targets,size)
   const previous=moving?.get(i)
   if(previous){
-   const reroute=path(previous,goal,[])
-   if(reroute){
-    reroute.unshift(goal)
-    previous.route=reroute
+   const route=path(previous,goal,[])
+   if(route){
+    route.unshift(goal)
+    previous.route=route
     active.set(i,previous)
     continue
    }
   }
-  let best=Infinity,pick
-  for(const {index,gate} of lanes){
-   const p=point(index),d=directions[gate],radius=padRadius+size+2
-   const x=p.x+radius*d.x,y=p.y+radius*d.z*15/17
-   const score=Math.hypot(x-goal.x,(y-goal.y)*17/15)
-   if(score>=best||targets.some(t=>Math.hypot(t.x-x,(t.y-y)*17/15)<radius-1))continue
-   pick={index,gate,x,y};best=score
+  let portal
+  if(!portals.length||moving&&portals.length<3)portal=openPortal(portals,targets,goal,enemies)
+  if(!portal){
+   let best=Infinity
+   for(const p of portals){
+    const cost=Math.hypot(p.x-goal.x,(p.y-goal.y)*17/15)+Math.max(0,p.until-p.age)*65
+    if(cost<best){portal=p;best=cost}
+   }
   }
-  if(!pick)continue
-  const {index,gate}=pick,d=directions[gate],p=point(index)
-  const route=path(pick,goal,[])??[]
-  route.unshift(goal)
-  route.push(pick)
-  const start=step/2+1
-  let wait=delay+.24
-  for(const q of active.values())if(q.index===index)wait=Math.max(wait,(q.size+size+2)/51-q.age)
-  active.set(i,{index,gate,age:-wait,size,route,x:p.x+d.x*start,y:p.y+d.z*start*15/17,yaw:gate*Math.PI/3})
+  const {x,y,yaw,dx,dz}=portal
+  const exit={x:x+dx*12,y:y+dz*12*15/17}
+  const route=path(exit,goal,[])
+  if(!route)continue
+  route.unshift(goal);route.push(exit)
+  let wait=delay+.48
+  for(const q of active.values())if(q.portal===portal)wait=Math.max(wait,(q.size+size+2)/(q.size>8?39:26)-q.age)
+  if(!portal.size)portal.age=-delay
+  portal.size=Math.max(size,portal.size)
+  portal.until=Math.max(portal.until,portal.age+wait+.82)
+  active.set(i,{portal,age:-wait,size,route,x,y,yaw})
  }
+ for(let i=portals.length-1;i>=0;i--)if(!portals[i].size)portals.splice(i,1)
  if(active.size)queues.set(r,active)
 }
-export function gateOpening(r,index){
- let lift=0
- const active=queues.get(r)
- if(active)for(const q of active.values())if(q.index===index)
-  lift=Math.max(lift,ease((q.age+.24)/.24)*(1-ease((q.age-.5)/.3)))
- return lift
-}
+
 export function travel(r,dt,units){
  const active=queues.get(r)
  if(!active)return false
  if(!units)active.presented=true
+ const portals=active.portals
+ for(let i=portals.length-1;i>=0;i--){
+  const p=portals[i]
+  p.age+=dt
+  if(p.age>=p.until)portals.splice(i,1)
+ }
  for(const [i,q] of active){
   const u=units?.[i]
   if(u?.route||u?.focus){
@@ -121,24 +138,13 @@ export function travel(r,dt,units){
   }
   q.age+=dt
   if(q.age<0)continue
-  let distance=51*Math.min(dt,q.age)
-  while(q.route.length&&distance>0){
-   const target=q.route.at(-1),dx=target.x-q.x,dz=(target.y-q.y)*17/15
-   const length=Math.hypot(dx,dz)
-   if(length>.001)q.yaw=Math.atan2(dz,dx)
-   if(distance>=length){
-    q.x=target.x;q.y=target.y;distance-=length;q.route.pop()
-   }else{
-    q.x+=dx*distance/length;q.y+=dz*distance/length*15/17
-    break
-   }
-  }
-  if(u){u.x=q.x;u.y=q.y;u.yaw=q.yaw}
+  follow(q,Math.min(dt,q.age),q.size>8?39:26,q.size>8,i)
+  if(u){u.x=q.x;u.y=q.y;u.yaw=q.yaw;u.motionPhase=q.motionPhase}
   if(!q.route.length){
    active.delete(i)
    if(u)u.deploying=false
   }
  }
- if(!active.size)queues.delete(r)
- return active.size>0
+ if(!active.size&&!portals.length)queues.delete(r)
+ return queues.has(r)
 }

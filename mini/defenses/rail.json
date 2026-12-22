@@ -1,0 +1,28 @@
+{
+  "id": "rail",
+  "name": "磁轨炮",
+  "cost": 420,
+  "hp": 1170,
+  "damage": 178,
+  "period": 1.86,
+  "range": 231,
+  "target": "地面",
+  "mode": "rail",
+  "radius": 0,
+  "level": 4,
+  "length": 135,
+  "info": "贯穿直线上的地面敌军",
+  "upgradeCosts": [
+    273,
+    378,
+    525,
+    693
+  ],
+  "upgradeHp": [
+    1427,
+    1755,
+    2164,
+    2691
+  ],
+  "sound": "sniper"
+}

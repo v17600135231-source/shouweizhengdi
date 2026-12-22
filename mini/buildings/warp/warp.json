@@ -3,7 +3,6 @@
   "name": "折跃中继站",
   "cost": 380,
   "hp": 1150,
-  "power": -3,
   "limit": 1,
   "unlock": {
     "blueprint": "factory",
@@ -14,7 +13,7 @@
   "effects": {
     "march": 40
   },
-  "slot": 33,
+  "slot": 28,
   "sounds": {
     "select": "tech",
     "build": "tech",

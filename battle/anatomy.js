@@ -39,10 +39,10 @@ function boot(segments){
  geo.setIndex(indices);geo.computeVertexNormals()
  return geo
 }
-export function anatomy(){
+export function anatomy(sides=8,shoeSides=10){
  const limb=new T.LatheGeometry([
-  [0,-.59],[.37,-.53],[.47,-.44],[.5,-.24],[.45,.035],
-  [.36,.27],[.32,.47],[.26,.54],[0,.58]
- ].map(([x,y])=>new T.Vector2(x,y)),9)
- return {limb,boot:boot(10)}
+  [0,-.59],[.37,-.53],[.47,-.44],[.5,-.24],[.36,.27],
+  ...(sides>6?[[.32,.47]]:[]),[.26,.54],[0,.58]
+ ].map(([x,y])=>new T.Vector2(x,y)),sides)
+ return {limb,boot:boot(shoeSides)}
 }

@@ -1,0 +1,34 @@
+{
+  "id": "mortar",
+  "name": "迫击炮塔",
+  "cost": 260,
+  "hp": 990,
+  "damage": 97,
+  "period": 1.35,
+  "range": 199,
+  "target": "地面",
+  "mode": "mortar",
+  "radius": 31,
+  "level": 0,
+  "length": 72,
+  "info": "高抛越障覆盖密集步兵",
+  "upgradeCosts": [
+    169,
+    234,
+    325,
+    429
+  ],
+  "upgradeHp": [
+    1208,
+    1485,
+    1832,
+    2277
+  ],
+  "ports": [
+    [
+      0,
+      0.0
+    ]
+  ],
+  "sound": "cannon"
+}

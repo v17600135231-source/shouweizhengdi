@@ -1,0 +1,34 @@
+{
+  "id": "sentry",
+  "name": "哨戒炮",
+  "cost": 190,
+  "hp": 1060,
+  "damage": 28,
+  "period": 0.31,
+  "range": 143,
+  "target": "地面",
+  "mode": "bullet",
+  "radius": 0,
+  "level": 0,
+  "length": 80,
+  "info": "快速点射地面目标",
+  "upgradeCosts": [
+    124,
+    171,
+    238,
+    314
+  ],
+  "upgradeHp": [
+    1293,
+    1590,
+    1961,
+    2438
+  ],
+  "ports": [
+    [
+      0,
+      0.0
+    ]
+  ],
+  "sound": "rifle"
+}

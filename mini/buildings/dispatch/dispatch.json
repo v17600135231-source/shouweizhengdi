@@ -3,7 +3,6 @@
   "name": "物资调度站",
   "cost": 170,
   "hp": 980,
-  "power": 0,
   "limit": 1,
   "unlock": {
     "clearZone": 2
@@ -13,7 +12,7 @@
   "effects": {
     "march": 20
   },
-  "slot": 19,
+  "slot": 17,
   "sounds": {
     "select": "select",
     "build": "engine",

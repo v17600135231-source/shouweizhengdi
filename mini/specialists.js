@@ -2,7 +2,7 @@
 // per class, never per recruited instance. zone counts completed campaigns.
 export const specialists=[
  ['侦察兵',6,75,9,.4,126,'全军射程提高 6%',{sight:6}],
- ['医疗兵',6,90,0,0,0,'每秒恢复一名步兵的防护值',{medic:14}],
+ ['医疗兵',6,90,0,0,0,'每秒恢复一名步兵的生命和防护',{medic:14}],
  ['工兵',6,95,0,0,0,'每秒抢修受损最重的外围设施',{repair:12}],
  ['迫击炮兵',9,150,84,2.8,182,'远程范围轰击，近身 48 内无法开火',{blast:true,minRange:48}],
  ['突击兵',8,85,17,.18,77,'短程连射，行军更快',{pace:1.25}],
@@ -15,7 +15,7 @@ export const specialists=[
  ['反无人机兵',15,130,30,.72,166,'干扰敌军航空单位，降低飞行速度',{target:'空中',jamAir:15}],
  ['无人机操控员',6,125,11,.55,120,'远程观察，全军射程提高 10%',{sight:10}],
  ['救护兵',6,115,0,0,0,'每秒优先恢复防护耗尽的步兵',{medic:23}],
- ['维修兵',6,110,0,0,0,'每秒恢复一辆地面载具的防护值',{mechanic:26}],
+ ['维修兵',6,110,0,0,0,'每秒恢复一辆地面载具的生命和防护',{mechanic:26}],
  ['烟幕兵',9,125,12,1.4,110,'掩护基地，建筑减伤 12%，射程降低 4%',{cover:12,fog:4}],
  ['空降兵',6,120,20,.34,98,'出门后快速前进，机动增援',{pace:1.45}],
  ['电子战兵',6,140,8,.58,120,'干扰敌军火控，延长攻击间隔 12%',{delay:12}],
@@ -32,25 +32,35 @@ export const specialists=[
  zone:i>=18?1:1+Math.floor(i/6),population:i>=18?2:1,target:'地面',...traits
 }))
 
-export const supportKeys=['sight','towerSpeed','reload','jamAir','cover','fog','delay','observer','convoy']
+export const supportKeys=['sight','towerSpeed','reload','jamAir','cover','fog','delay','observer','convoy','mobility','salvage','barrier']
 export function supportState(){
  return Object.fromEntries(supportKeys.map(key=>[key,0]))
 }
+const auras=new WeakMap()
 export function supportTick(b,tick){
  const fx=b.support
  for(const key of supportKeys)fx[key]=0
  for(const u of b.units){
   const w=u.item
-  if(u.deploying||!w.specialist||w.stationary&&u.moving)continue
-  for(const key of supportKeys)if(w[key])fx[key]=Math.max(fx[key],w[key]*(key==='fog'?1:u.strength))
+  if(u.offline||u.deploying||u.flight?.age<1||(!w.specialist&&!w.hull)||w.stationary&&u.moving)continue
+  let keys=auras.get(w)
+  if(!keys){
+   keys=supportKeys.filter(key=>w[key])
+   auras.set(w,keys)
+  }
+  for(const key of keys)fx[key]=Math.max(fx[key],w[key]*(key==='fog'?1:u.strength))
   if(!tick)continue
   if(w.medic||w.mechanic){
    let pick
    for(const v of b.units){
-    if(!v.guardMax||v.deploying||v.guard>=v.guardMax||(v.item.group===2)!==!!w.medic)continue
-    if(!pick||v.guard/v.guardMax<pick.guard/pick.guardMax)pick=v
+    if(!v.guardMax||v.deploying||v.hp<=0||v.guard>=v.guardMax&&v.hp>=v.max||(v.item.group===2)!==!!w.medic)continue
+    if(!pick||Math.min(v.hp/v.max,v.guard/v.guardMax)<Math.min(pick.hp/pick.max,pick.guard/pick.guardMax))pick=v
    }
-   if(pick)pick.guard=Math.min(pick.guardMax,pick.guard+Math.round((w.medic||w.mechanic)*u.strength))
+   if(pick){
+    const amount=Math.round((w.medic||w.mechanic)*u.strength)
+    pick.hp=Math.min(pick.max,pick.hp+amount)
+    pick.guard=Math.min(pick.guardMax,pick.guard+amount)
+   }
   }
   if(w.repair||w.emergency){
    let pick
@@ -66,7 +76,7 @@ export function supportTick(b,tick){
 export function guardHit(b,target,damage){
  let pick,best=Infinity
  for(const u of b.units||[]){
-  if(!u.guard||u.deploying)continue
+  if(!u.guard||u.deploying||u.hp<=0)continue
   const d=(u.x-target.x)**2+((u.y-target.y)*17/15)**2
   if(d>85**2)continue
   const score=d-(u.item.guard?85**2:0)
@@ -74,6 +84,10 @@ export function guardHit(b,target,damage){
  }
  if(!pick)return damage
  const share=Math.min(pick.guard,Math.round(damage*(pick.item.guard ? .38 : .16)))
+ if(share&&pick.item.group===3&&pick.guard>=pick.guardMax*.32&&pick.guard-share<pick.guardMax*.32){
+  pick.smokeUntil=b.visualTime+3
+  b.defense?.flash(pick.x,pick.y,42,45,'cannon')
+ }
  pick.guard-=share
  return damage-share
 }

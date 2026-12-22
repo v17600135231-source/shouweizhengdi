@@ -1,6 +1,13 @@
+import {portalBatch} from './portals.js'
+import {approachLights} from './approachLights.js'
+import {ellipseShadows} from './ellipseShadows.js'
+import {burningBatch} from './burning.js'
+import {energyBatch} from './energy.js'
+import {fireTrails} from './fireTrails.js'
+import {tracerBatch} from './tracers.js'
 import {wingTrails} from './wingTrails.js'
 import {renderScale} from './performance.js'
-import {uploadVisible,distantModel} from './visibility.js'
+import {distantModel,mediumInfantry} from './visibility.js'
 import {plotLayer} from './plots.js'
 import {structures} from './structures.js'
 import {air} from './catalog.js'
@@ -22,14 +29,29 @@ export function battlefield(field,options){
  stage.fog=new T.Fog(0xf5d6ae,7550,12300)
  const sun=new T.DirectionalLight(0xffe4bc,2.22)
  sun.position.set(900,2200,1340);sun.target.position.set(mid,0,0)
- stage.add(sun,sun.target,new T.HemisphereLight(0xfff9ef,0xb7abb0,1.55))
- sun.castShadow=true
- Object.assign(sun.shadow.camera,{left:-3080,right:3080,top:2760,bottom:-2760,near:5,far:6600})
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(options.mobile?1024:2048)
- sun.shadow.normalBias=1.2;sun.shadow.bias=-.00024
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
- const updateTerrain=terrain(stage,options),particles=effects(stage),facilities=structures(stage),plots=plotLayer(stage,options.createCanvas)
- const {cam,base,project,ground,view,resize:fit}=tacticalCamera()
+ const sunlight=sun.position.clone().sub(sun.target.position).normalize()
+ const sky=new T.HemisphereLight(0xfff9ef,0xb7abb0,1.55)
+ stage.add(sun,sun.target,sky)
+ // Sky, direct light, reflected light and terrain multiplier. No extra passes.
+ const palettes=[
+  [0xf3cf9f,0xffe4bc,0xb7abb0,0xffffff],
+  [0xffd7a3,0xffd295,0xc78758,0xffc496],
+  [0xdceeff,0xe9f9ff,0xb9daf6,0xb7e6ff],
+  [0xaedfc8,0xc9ffe8,0x589487,0xaadbca],
+  [0xf49770,0xffbe93,0xa85243,0xffa898],
+  [0x879bcc,0xcadaff,0x7183ab,0xa5b4ff],
+  [0xffde96,0xffe299,0xcb9870,0xffe997],
+  [0xdbc0ff,0xefcdff,0xa58aba,0xd4b2ff]
+ ]
+ let lastPalette
+ renderer.shadowMap.enabled=false
+ const roads=approachLights(stage),portals=portalBatch(stage)
+ const shadows=ellipseShadows(stage,sunlight,(x,z)=>updateTerrain.height(x,z))
+ const fx=new T.Group()
+ stage.add(fx)
+ const fires=burningBatch(fx)
+ const updateTerrain=terrain(stage,{...options,ellipses:shadows.terrain}),particles=effects(fx),facilities=structures(stage),plots=plotLayer(stage,options.createCanvas,options.font)
+ const {cam,base,pose,project,ground,view,resize:fit}=tacticalCamera()
  let w,h
  function resize(W,H,quality=1){
   w=W;h=H;fit(W,H);cssHeight=field.clientHeight
@@ -40,11 +62,7 @@ export function battlefield(field,options){
  }
  const projection=new T.Matrix4(),bounds=new T.Frustum(),sphere=new T.Sphere()
  const frame=new T.Matrix4(),s=new T.Vector3(scale,scale,scale)
- const tracers=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,7),new T.MeshBasicMaterial(),300)
- tracers.frustumCulled=false;stage.add(tracers)
- const up=new T.Vector3(0,1,0)
- const src=new T.Vector3(),end=new T.Vector3(),dir=new T.Vector3(),extent=new T.Vector3(),rotation=new T.Quaternion()
- const heavyTint=new T.Color(0xff8120),lightTint=new T.Color(0xffef97)
+ const tracers=tracerBatch(fx,scale),energy=energyBatch(fx)
  const falling=new T.Matrix4()
  let cssHeight
  const lines=new T.BufferGeometry()
@@ -52,10 +70,14 @@ export function battlefield(field,options){
  const tint=new T.BufferAttribute(new Float32Array(buffer.array.length),3)
  lines.setAttribute('position',buffer);lines.setAttribute('color',tint)
  const wakes=new T.LineSegments(lines,new T.LineBasicMaterial({transparent:true,opacity:.68,vertexColors:true,depthWrite:false,blending:T.AdditiveBlending}))
- wakes.frustumCulled=false;stage.add(wakes)
+ wakes.frustumCulled=false;fx.add(wakes)
+ buffer.setUsage(T.DynamicDrawUsage);tint.setUsage(T.DynamicDrawUsage)
+ let warmed=false
+ web.addEventListener?.('webglcontextrestored',()=>{warmed=false})
  const sampleTrails=wingTrails(buffer,tint)
- function trails(list,time){
-  const n=sampleTrails(list,time,scale,options.enemyDetail)
+ function trails(list,time,combat,detail){
+  const wings=sampleTrails(list,time,scale,options.enemyDetail)
+  const n=fireTrails(buffer,tint,wings,combat,detail)
   wakes.visible=n>0
   lines.setDrawRange(0,n)
   if(n)for(const a of [buffer,tint]){
@@ -64,38 +86,56 @@ export function battlefield(field,options){
  }
  function render(list,fallen,time,combat,fort,edit){
   const {shots}=combat
-  const distance=base.position.distanceTo(sun.target.position)
+  const distance=pose.distance
   stage.fog.near=distance+400;stage.fog.far=distance+5150
   cam.copy(base)
   bounds.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-  updateTerrain(fort?.zone,bounds,projection)
-  facilities(fort,options.mobile?bounds:null)
-  plots(fort,edit,cam,cssHeight)
-  const focal=web.height*cam.projectionMatrix.elements[5]*.5
+  const palette=palettes[fort?.lighting]
+  if(lastPalette!==palette){
+   lastPalette=palette
+   const [bg,light,bounce]=palette??palettes[0]
+   stage.background.set(bg);stage.fog.color.set(palette?bg:0xf5d6ae)
+   sun.color.set(light);sky.groundColor.set(bounce)
+  }
+  updateTerrain(fort?.zone,bounds,projection,palette?.[3])
+  const focal=(options.displayHeight??web.height)*cam.projectionMatrix.elements[5]*.5
   const view=cam.matrixWorldInverse.elements
-  // Preserve native pixels, animation, hit points and near models on every tier.
+  facilities(fort,options.mobile?bounds:null,view,focal,cam.position,sunlight)
+  plots(fort,edit,cam,cssHeight)
+  portals(combat.portals)
+  roads(combat.lanes,time,combat.early,fort,edit)
+  // Base LOD on display size. A smaller framebuffer must not apply the tier twice.
   const detail=options.detail??1
   const enemyBias=options.enemyDetail?1.12:1
+  fires.buildings(combat.targets,fort,combat.time,bounds,detail)
+  shadows.begin(fort)
   actors.begin()
   for(const group of [list,fallen])for(const u of group){
    if(u.crashed||u.queued)continue
    u.world=true
-   const flying=air(u.k),ground=fort&&!flying?fort.groundHeight(u.x,u.y):0
-   const magnify=u.t&&options.enemyDetail?(flying?1.12:u.k>=11&&u.k!==15?1.22:1.58):1
-   const size=flying?192:u.k>=11&&u.k!==15?144:96
-   sphere.center.set(u.x,ground+(u.alt||44)*scale,u.y)
-   sphere.radius=size*scale
-   if(group!==fallen&&!bounds.intersectsSphere(sphere)){u.tip=null;continue}
+   const flying=air(u.k),ground=flying?0:(fort?.groundHeight(u.x,u.y)||updateTerrain.height(u.x,u.y))
+   const magnify=u.bossScale|| (u.mini?.56:u.t&&options.enemyDetail?(flying?1.12:u.k>=11&&u.k!==15?1.22:1.58):1)
+   const size=u.bossScale||u.k===21||u.k===22?236:flying?192:u.k>=11&&u.k!==15?144:96
+   // A plane can be off camera while its projection is still crossing the field.
+   // Submit the single-triangle projection before culling the full model.
+   const f=group===fallen?Math.min(1,u.age/u.fall):0
+   if(f<1)shadows.actor(u,ground,flying,magnify,1-f)
+   const altitude=(u.alt||44)*scale*(flying&&!u.mini?magnify:1)
+   const centerY=flying&&f?u.alt*scale*(1-f*f)+f*16:altitude
+   sphere.center.set(u.x,ground+centerY-(f?u.sink||0:0),u.y)
+   sphere.radius=size*scale*magnify+(f?64:0)
+   if(!bounds.intersectsSphere(sphere)){u.tip=null;continue}
    const depth=-(view[2]*u.x+view[6]*sphere.center.y+view[10]*u.y+view[14])
    const pixels=size*magnify*scale*focal/Math.max(1,depth)
-   const apparent=pixels*detail*(u.t?enemyBias:1)
+   const apparent=pixels*(options.close?1:detail)*(u.t?enemyBias:1)
    u.distant=options.mobile&&distantModel(apparent,u.distant)
+   u.medium=options.mobile&&!u.distant&&(size===96||u.t&&!u.spec?.hull)&&
+    mediumInfantry(size===96?pixels:apparent,u.medium)
    u.small=u.distant&&apparent<(u.small?29:25)
 
-   const f=group===fallen?Math.min(1,u.age/u.fall):0
    frame.identity()
-   if(air(u.k)&&f){
-    frame.makeRotationZ(u.k===13?f*1.3*u.facing:0).setPosition(u.x,u.alt*scale*(1-f*f)+f*16,u.y)
+   if(flying&&f){
+    frame.makeRotationZ(u.k===13?f*1.3*u.facing:0).setPosition(u.x,centerY,u.y)
     frame.scale(s).multiply(falling.makeTranslation(0,u.k===13?-65:-49,0))
    }else{
     const r=f*Math.PI*.49
@@ -104,33 +144,33 @@ export function battlefield(field,options){
    }
    frame.elements[13]+=ground
    if(f)frame.elements[13]-=u.sink??(Math.max(0,u.age-1.75)**2*100)
-   if(magnify!==1)frame.scale(s.setScalar(magnify))
+   if(magnify!==1){
+    if(u.mini)frame.elements[13]+=u.alt*scale*(1-magnify)
+    frame.scale(s.setScalar(magnify))
+   }
+   if(group===list&&(u.burning||u.smoking)){
+    const r=u.bossScale||u.k===21||u.k===22?69:flying?45:size===96?26:37
+    fires.add(u.x,ground+(flying?u.alt*scale*magnify:r*.95),u.y,r,bounds,u.smoking)
+   }
    actors.model(u,time,frame,!!f)
    if(magnify!==1)s.setScalar(scale)
   }
   actors.finish()
-  tracers.count=0
-  for(const shot of shots){
-   if(!shot.launched&&shot.u.tip){shot.origin=shot.u.tip;shot.launched=true}
-   if(!shot.origin||tracers.count>=300)continue
-   src.fromArray(shot.origin);end.set(shot.x,shot.end*scale/.48,shot.y)
-   dir.subVectors(end,src)
-   const len=Math.min(dir.length(),shot.heavy?23:32)
-   src.lerp(end,shot.age/shot.duration)
-   const r=shot.heavy?3:1.15
-   frame.compose(src,rotation.setFromUnitVectors(up,dir.normalize()),extent.set(r,len,r))
-   tracers.setMatrixAt(tracers.count,frame);tracers.setColorAt(tracers.count++,shot.heavy?heavyTint:lightTint)
-  }
-  uploadVisible(tracers)
-  trails(list,time)
-  particles(combat,fallen)
-  if(options.mobile){
-   renderer.shadowMap.autoUpdate=false
-   const shadowTime=edit?.shadowTime??time
-   renderer.shadowMap.needsUpdate=!fort||fort.shadowAt==null||Math.abs(shadowTime-fort.shadowAt)>.075/detail
-   if(fort&&renderer.shadowMap.needsUpdate)fort.shadowAt=shadowTime
-  }
+  shadows.finish()
+  fires.finish(time)
+  tracers(shots)
+  energy(combat,web.height,detail,fort?.buildings,bounds)
+  trails(list,time,combat,detail)
+  particles(combat,fallen,bounds,detail)
   renderer.render(stage,cam)
+  // Link dormant combat materials during preparation, never block a live wave.
+  if(!warmed&&edit){
+   warmed=true
+   if(renderer.extensions?.has('KHR_parallel_shader_compile')){
+    renderer.compile(fx,cam,stage)
+    renderer.compile(actors.marchMesh(),cam,stage)
+   }
+  }
  }
  // Pick against the same depth ordering used by the renderer, only on taps.
  const pickRay=new T.Raycaster()
@@ -143,33 +183,55 @@ export function battlefield(field,options){
    if(hit.uv.y>.1&&hit.uv.y<.9&&Math.abs(hit.uv.x-.5)<.43)return badges[hit.instanceId]
   }
  }
- return {resize,project,ground,render,view,plotHit}
+ function landPoint(x,y){
+  pickRay.setFromCamera({x:x/w*2-1,y:1-y/h*2},base)
+  const hit=updateTerrain.pick(pickRay)
+  return hit?[hit.x,hit.z]:ground(x,y)
+ }
+ return {entryPlanes:bounds.planes,resize,project,ground,landPoint,roads:updateTerrain.roads,height:updateTerrain.height,render,view,plotHit}
 }
 
 export function tacticalCamera(){
  const cam=new T.PerspectiveCamera(38,1,20,22000),base=cam.clone(),v=new T.Vector3()
  const plane=new T.Plane(new T.Vector3(0,1,0),0),ray=new T.Raycaster()
+ const pose={x:mid,z:0,distance:7150}
  let w,h,pitch,angle=0,tilt=.52,distance=7150
- function resize(W,H,quality=1){
+ function resize(W,H,pin){
   w=W;h=H
   pitch=Math.min(1.22,tilt+Math.max(0,H/W-.54)*.41)
   base.aspect=W/H
   const focal=Math.min(W*.000166,H/(3100*Math.sin(pitch)+300))
   base.fov=T.MathUtils.radToDeg(2*Math.atan(H/(2*7150*focal)))
-  base.position.set(mid+Math.sin(angle)*distance*Math.cos(pitch),distance*Math.sin(pitch),distance*Math.cos(angle)*Math.cos(pitch))
-  base.lookAt(mid,0,0);base.updateMatrixWorld();base.updateProjectionMatrix()
+  const sin=Math.sin(angle),cos=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch)
+  pose.distance=distance
+  if(pin){
+   // Inverse perspective on y=0 with the same principal point shift as below.
+   const dy=(pin.v-H*.5275)/(7150*focal)
+   const forward=distance*dy/(sp+dy*cp)
+   const side=(pin.u-W/2)*(distance-forward*cp)/(7150*focal)
+   const dx=pin.x-mid-cos*side-sin*forward,dz=pin.z+sin*side-cos*forward
+   const len=Math.hypot(dx,dz)
+   const factor=len>pin.limit?(pin.limit+120*Math.tanh((len-pin.limit)/320))/len:1
+   pose.x=mid+dx*factor;pose.z=dz*factor
+  }
+  base.position.set(pose.x+sin*distance*cp,distance*sp,pose.z+cos*distance*cp)
+  base.lookAt(pose.x,0,pose.z);base.updateMatrixWorld();base.updateProjectionMatrix()
   base.projectionMatrix.elements[9]=.055
   base.projectionMatrixInverse.copy(base.projectionMatrix).invert()
  }
- function project(x,z,y=0){
+ function project(x,z,y=0,out){
   v.set(x,y,z).project(base)
-  return [(v.x+1)*w/2,(1-v.y)*h/2,h*base.projectionMatrix.elements[5]/(2*(distance-(x-mid)*Math.sin(angle)*Math.cos(pitch)-z*Math.cos(angle)*Math.cos(pitch)))*scale/.48]
+  if(out){out[0]=(v.x+1)*w/2;out[1]=(1-v.y)*h/2;return out}
+  return [(v.x+1)*w/2,(1-v.y)*h/2,h*base.projectionMatrix.elements[5]/(2*(distance-(x-pose.x)*Math.sin(angle)*Math.cos(pitch)-(z-pose.z)*Math.cos(angle)*Math.cos(pitch)))*scale/.48]
  }
  function ground(x,y){
   ray.setFromCamera({x:x/w*2-1,y:1-y/h*2},base)
   const point=ray.ray.intersectPlane(plane,v)
   return point?[point.x,point.z]:[mid,-half]
  }
- function view(a,t,d=7150){angle=a;tilt=t;distance=d;resize(w,h)}
- return {cam,base,resize,project,ground,view}
+ function view(a,t,d=7150,x=mid,z=0,pin=null){
+  angle=a;tilt=t;distance=d;pose.x=x;pose.z=z;resize(w,h,pin)
+  return pose
+ }
+ return {cam,base,pose,resize,project,ground,view}
 }

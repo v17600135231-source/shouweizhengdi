@@ -1,0 +1,29 @@
+{
+  "id": "laser",
+  "name": "激光防空塔",
+  "cost": 390,
+  "hp": 1020,
+  "damage": 60,
+  "period": 0.42,
+  "range": 221,
+  "target": "空中",
+  "mode": "laser",
+  "radius": 0,
+  "level": 0,
+  "length": 95,
+  "info": "激光瞬时命中高速飞行器",
+  "upgradeCosts": [
+    254,
+    351,
+    488,
+    644
+  ],
+  "upgradeHp": [
+    1244,
+    1530,
+    1887,
+    2346
+  ],
+  "tipExtension": 6,
+  "sound": "laser"
+}

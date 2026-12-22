@@ -1,7 +1,8 @@
+import {towerStats,restPitch} from '../defenses/catalog.js'
 import {infantryLevel,growth,protection} from '../infantry.js'
 import {air,vehicle} from '../../battle/catalog.js'
 import {grid} from './grid.js'
-import {tiles} from '../board.js'
+import {tiles,outerRing} from '../board.js'
 import {facility} from './catalog.js'
 
 const multiplier=n=>1+(n||0)/100
@@ -48,17 +49,12 @@ function repairNeighbor(b,source,tick){
  target.treatment=Math.max(target.treatment||0,amount)
 }
 
-// Compute adjacency only on layout changes, blackout transitions or a new deployment.
+// Recompute support bonuses on layout changes and deployments.
 export function refreshGrid(b){
- let state=grid(b.r.land)
- if(!b.backupUntil&&state.fx.backup&&state.shortage){
-  b.backupUntil=b.time+20
- }
- if(b.time<b.backupUntil&&state.fx.backup)state=grid(b.r.land,state.fx.backup)
- b.r.emergencyPower=b.time<b.backupUntil?state.fx.backup||0:0
+ const state=grid(b.r.land)
+ b.outerRing=outerRing(b.r)
  b.network=state
  b.gridRuins=b.ruins.length
- b.backupOn=b.time<b.backupUntil&&!!state.fx.backup
  const {fx,offline}=state
  b.healers=[]
  for(const g of b.targets){
@@ -66,6 +62,13 @@ export function refreshGrid(b){
   g.strength=1
   g.rate=multiplier(g.site==null?fx.coreRate:fx.towerRate)
   g.reach=multiplier(g.site==null?0:fx.towerRange)
+  if(g.item.defense){
+   const stats=towerStats(g.item.defense,g.level)
+   g.rate*=stats.rate;g.strength=stats.strength;g.reach*=stats.reach
+   g.pivot=stats.pivot;g.turn=stats.turn
+   g.pitch??=restPitch(g.item.defense)
+   g.yaw??=Math.atan2(g.y/.15,g.x/.17)
+  }
   const effects=g.item.facility?.effects
   if(!g.sleeping&&g.hp>0&&(effects?.repair||effects?.rescue||effects?.nano))b.healers.push(g)
  }
@@ -73,8 +76,12 @@ export function refreshGrid(b){
   equip(u,fx)
   u.level=infantryLevel(b.r,u.item)
   const stats=growth[u.level]
+  const max=protection(u.item,u.level)
+  if(u.max!==max){
+   u.hp=u.max?Math.max(u.hp>0?1:0,Math.round(u.hp*max/u.max)):max
+   u.max=max
+  }
   if(!u.flight){
-   const max=protection(u.item,u.level)
    u.guard=u.guardMax?Math.min(max,Math.round(u.guard*max/u.guardMax)):max
    u.guardMax=max
   }
@@ -86,7 +93,7 @@ export function refreshGrid(b){
  return state
 }
 export function tickFacilities(b,tick){
- if(b.gridRuins!==b.ruins.length||b.backupOn&&b.time>=b.backupUntil)refreshGrid(b)
+ if(b.gridRuins!==b.ruins.length)refreshGrid(b)
  if(!b.healers.length)return
  for(const source of b.healers)repairNeighbor(b,source,tick)
  for(const t of b.targets)if(t.treatment){

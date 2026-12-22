@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "type": "vehicle",
+  "id": "hunterMk2",
+  "name": "猎装歼击车",
+  "revision": 1,
+  "template": "vehicle.tankDestroyer",
+  "params": {
+    "factory": "factory",
+    "unlock": {
+      "clearZone": 2
+    },
+    "cost": 290,
+    "population": 3,
+    "hull": "track",
+    "payload": "long",
+    "health": 540,
+    "damage": 188,
+    "period": 2.6,
+    "range": 170,
+    "pace": 0.77,
+    "target": "地面",
+    "armor": true,
+    "stationary": true,
+    "info": "驻停后优先攻击地面装甲"
+  }
+}

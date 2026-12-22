@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "type": "boss",
+  "id": "duskCarrier",
+  "name": "暮光巨舰",
+  "revision": 1,
+  "template": "boss.orbital",
+  "params": {
+    "faction": "stellar",
+    "air": false,
+    "hp": 2800,
+    "damage": 78,
+    "period": 3.2,
+    "reach": 412,
+    "speed": 58,
+    "windup": 1.2,
+    "weapon": "prism",
+    "sound": "cannon",
+    "phases": [
+      "装甲完整",
+      "侧甲脱落",
+      "核心暴露"
+    ],
+    "threat": "扇形扫射",
+    "tip": "分散部署",
+    "counter": "重炮塔",
+    "analysis": "核心暴露后承伤提高"
+  }
+}

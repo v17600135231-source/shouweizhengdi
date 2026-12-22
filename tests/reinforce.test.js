@@ -76,7 +76,7 @@ test('building stays locked between waves, opens after the stage, then locks at 
  assert.equal(b.wave,2)
  assert.equal(b.enemies.length,0)
  locked(b.r)
- for(let i=0;i<4000&&!b.won&&!b.lost;i++)b.step(.03)
+ for(let i=0;i<b.count*1800&&!b.won&&!b.lost;i++)b.step(.03)
  assert.ok(b.won)
  settle(p,b)
  assert.equal(p.run.stage,1)
@@ -130,7 +130,7 @@ test('last casualty sinks and disappears without extending score time or paying 
  const p=fresh();enter(p,0)
  acquire(p.run,0);deploy(p.run,byName['兵工厂'],0)
  const b=battle(p.run)
- for(let i=0;i<5000&&!b.finishing;i++)b.step(.03)
+ for(let i=0;i<b.count*1800&&!b.finishing;i++)b.step(.03)
  assert.ok(b.finishing&&b.fallen.length)
  const {time}=b,cash=b.r.cash
  assert.equal(sinkDepth(1),0)
@@ -143,25 +143,57 @@ test('last casualty sinks and disappears without extending score time or paying 
  assert.equal(b.time,time)
 })
 
-test('production and defensive structures rise to full height without resizing their footprint',()=>{
- for(const kind of [2,5,6]){
+test('construction installs rigid modules in stages and removes temporary equipment',()=>{
+ for(const kind of [1,2,3,4,5,6]){
   const scene=new Scene(),show=structures(scene),base=outpost(map)
   const site=base.sites[0];site.owned=true
   const building=base.place(kind,site,Infinity)
-  const scaleAt=progress=>{
+  if(kind>=5)building.defense=byName[kind===5?'哨戒炮':'防空炮'].defense
+  function stage(progress){
    building.construction=progress;show(base)
-   const scales=[]
+   let parts=0
    for(const m of scene.children){
-    const i=m.userData.owners?.indexOf(site)??-1
+    if(!m.visible||!m.geometry.userData.ranges)continue
+    const i=m.userData.owners.indexOf(site)
     if(i<0)continue
     const matrix=new Matrix4();m.getMatrixAt(i,matrix)
-    const scale=new Vector3().setFromMatrixScale(matrix)
-    if(Math.abs(scale.x-1)<.01)scales.push(scale.y)
+    const scale=new Vector3().setFromMatrixScale(matrix).divideScalar(m.geometry.userData.ranges.scale)
+    assert.ok(scale.distanceTo(new Vector3(1,1,1))<.0001)
+    parts++
    }
-   return scales
+   return parts
   }
-  const start=scaleAt(0),midpoint=scaleAt(.55),end=scaleAt(1)
-  assert.ok(start.length>0)
-  start.forEach((y,i)=>assert.ok(y<midpoint[i]&&midpoint[i]<end[i]&&end[i]===1))
+  assert.equal(stage(0),0)
+  assert.equal(stage(.22),1)
+  assert.equal(stage(.48),2)
+  assert.equal(stage(.76),3)
+  assert.equal(stage(1),kind<5?1:3)
+  assert.ok(scene.children.every(m=>!m.visible||m.geometry.userData.ranges||m.material.map))
  }
+})
+
+test('concurrent builds share a gantry batch but retain independent welding heights',()=>{
+ const scene=new Scene(),draw=structures(scene),base=outpost(map)
+ const sites=base.sites.slice(0,10).map((site,i)=>{
+  site.owned=true
+  const b=base.place(2,site,Infinity)
+  b.construction=.36+i*.013
+  return b
+ })
+ draw(base)
+ const active=()=>scene.children.filter(m=>m.visible)
+ const gear=active().filter(m=>m.geometry.attributes.motion)
+ assert.equal(gear.length,1)
+ assert.equal(gear[0].count,sites.length)
+ const matrix=new Matrix4()
+ sites.forEach((b,i)=>{
+  gear[0].getMatrixAt(i,matrix)
+  assert.ok(Math.abs(matrix.elements[5]-b.construction)<1e-6)
+ })
+ const layers=active().filter(m=>m.geometry.userData.weld)
+ assert.equal(layers.length,2)
+ assert.ok(layers.some(({instanceColor:c})=>sites.every((_,i)=>!i||c.getX(i)>c.getX(i-1))))
+ for(const b of sites)b.construction=1
+ draw(base)
+ assert.ok(active().every(m=>!m.geometry.userData.weld&&!m.geometry.attributes.motion))
 })

@@ -8,7 +8,6 @@
       "role": "经济",
       "cost": 120,
       "hp": 1200,
-      "power": 0,
       "limit": 3,
       "unlock": {
         "clearZone": 0
@@ -28,7 +27,6 @@
       "role": "生产",
       "cost": 160,
       "hp": 1450,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 0
@@ -48,7 +46,6 @@
       "role": "生产",
       "cost": 220,
       "hp": 1800,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 0
@@ -68,7 +65,6 @@
       "role": "生产",
       "cost": 260,
       "hp": 1400,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 0
@@ -88,7 +84,6 @@
       "role": "科技",
       "cost": 240,
       "hp": 1100,
-      "power": -2,
       "limit": 1,
       "unlock": {
         "clearZone": 1
@@ -97,49 +92,9 @@
       "upgrade": "branch",
       "placement": "任意",
       "effect": "开放四系战区研究、未来设施建造及未来单位生产。永久图纸不在此升级。",
-      "offline": "失效暂停研究与高级订单，保留成果、在场部队及已供电的未来建筑。",
+      "offline": "失效暂停研究与高级订单，保留成果、在场部队及已建成的未来建筑。",
       "visual": "青色环形反应舱、分段灯带",
       "acceptance": "重建后不重复收研究费"
-    },
-    {
-      "id": "generator",
-      "name": "发电站",
-      "era": "modern",
-      "role": "能源",
-      "cost": 140,
-      "hp": 1050,
-      "power": 6,
-      "limit": 3,
-      "unlock": {
-        "clearZone": 1
-      },
-      "always": true,
-      "upgrade": "fixed",
-      "placement": "任意",
-      "effect": "持续供 6 电，独立并网，建造无需用电。预览被毁时会停运的设备。",
-      "offline": "被毁立即重算供需，不产生连锁爆炸。",
-      "visual": "双转子、黄铜母线",
-      "acceptance": "单座加主基地供电为 10"
-    },
-    {
-      "id": "battery",
-      "name": "蓄能站",
-      "era": "modern",
-      "role": "能源",
-      "cost": 170,
-      "hp": 950,
-      "power": 0,
-      "limit": 2,
-      "unlock": {
-        "clearZone": 2
-      },
-      "always": false,
-      "upgrade": "fixed",
-      "placement": "任意",
-      "effect": "电网有至少 1 点余量时每 45 战斗秒存 1 格，上限 1。消耗一格立即刷新一个已解锁支援技能，或指定相邻近防炮清热。",
-      "offline": "两用途共享库存；缺余电停止充能，保留进度。",
-      "visual": "三块电容、逐段琥珀灯",
-      "acceptance": "充满后再等 90 秒仍为 1 格"
     },
     {
       "id": "radar",
@@ -148,7 +103,6 @@
       "role": "侦察",
       "cost": 150,
       "hp": 920,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 3
@@ -168,7 +122,6 @@
       "role": "后勤",
       "cost": 180,
       "hp": 1050,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 1
@@ -188,7 +141,6 @@
       "role": "后勤",
       "cost": 130,
       "hp": 1150,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 1
@@ -208,7 +160,6 @@
       "role": "生产",
       "cost": 260,
       "hp": 1100,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 4
@@ -228,7 +179,6 @@
       "role": "经济",
       "cost": 160,
       "hp": 1000,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 2
@@ -248,7 +198,6 @@
       "role": "救援",
       "cost": 180,
       "hp": 1100,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 1
@@ -268,7 +217,6 @@
       "role": "生产",
       "cost": 210,
       "hp": 1200,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 2
@@ -288,7 +236,6 @@
       "role": "生产",
       "cost": 160,
       "hp": 1100,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 1
@@ -308,7 +255,6 @@
       "role": "生产",
       "cost": 250,
       "hp": 1450,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 2
@@ -328,7 +274,6 @@
       "role": "机动",
       "cost": 190,
       "hp": 1350,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 1
@@ -348,7 +293,6 @@
       "role": "航空",
       "cost": 210,
       "hp": 1050,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 2
@@ -368,7 +312,6 @@
       "role": "航空",
       "cost": 230,
       "hp": 1250,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 2
@@ -388,7 +331,6 @@
       "role": "机动",
       "cost": 170,
       "hp": 980,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 2
@@ -408,7 +350,6 @@
       "role": "救援",
       "cost": 150,
       "hp": 1100,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 1
@@ -428,7 +369,6 @@
       "role": "侦察",
       "cost": 140,
       "hp": 850,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 2
@@ -448,7 +388,6 @@
       "role": "指挥",
       "cost": 220,
       "hp": 1150,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 3
@@ -468,7 +407,6 @@
       "role": "侦察",
       "cost": 150,
       "hp": 850,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 3
@@ -488,7 +426,6 @@
       "role": "侦察",
       "cost": 240,
       "hp": 960,
-      "power": -2,
       "limit": 1,
       "unlock": {
         "clearZone": 3
@@ -502,53 +439,12 @@
       "acceptance": "空方向不可选择，不消耗次数"
     },
     {
-      "id": "backup",
-      "name": "备用机房",
-      "era": "modern",
-      "role": "能源",
-      "cost": 180,
-      "hp": 1050,
-      "power": 0,
-      "limit": 1,
-      "unlock": {
-        "clearZone": 3
-      },
-      "always": false,
-      "upgrade": "fixed",
-      "placement": "任意",
-      "effect": "每关首次战斗缺电时自动供 4 电，持续 20 战斗秒。仅实际供需出现缺口时触发。",
-      "offline": "被毁停止供电；不得与紧急供电军令同时消耗。",
-      "visual": "柴油机排气管、黄黑警示条",
-      "acceptance": "缺 3 电持续 21 秒时最后 1 秒恢复缺电"
-    },
-    {
-      "id": "substation",
-      "name": "变电站",
-      "era": "modern",
-      "role": "能源",
-      "cost": 190,
-      "hp": 1150,
-      "power": 0,
-      "limit": 2,
-      "unlock": {
-        "clearZone": 3
-      },
-      "always": false,
-      "upgrade": "fixed",
-      "placement": "至少两座相邻耗电设施",
-      "effect": "指定两个均与本站共边的用电设施，同开时合计需求减 1。每座负载只可加入一对。",
-      "offline": "任一停机则减免取消，另一座按原价算电。",
-      "visual": "双绝缘柱、两束连线",
-      "acceptance": "两台各耗 2 电，剩余 3 电可同时启动"
-    },
-    {
       "id": "bridge",
       "name": "桥梁控制室",
       "era": "modern",
       "role": "地形",
       "cost": 200,
       "hp": 1250,
-      "power": 0,
       "limit": 1,
       "unlock": {
         "clearZone": 4
@@ -568,7 +464,6 @@
       "role": "地形",
       "cost": 160,
       "hp": 1200,
-      "power": -1,
       "limit": 2,
       "unlock": {
         "clearZone": 4
@@ -577,7 +472,7 @@
       "upgrade": "fixed",
       "placement": "地图有可排水低路",
       "effect": "绑定一段低路，涨潮期维持双向通行。每段最多绑定一座。",
-      "offline": "失电关闭新入口，在途单位驶向最近合法端点；恢复后再开。",
+      "offline": "停运关闭新入口，在途单位驶向最近合法端点；恢复后再开。",
       "visual": "粗弯管、蓝色水位尺",
       "acceptance": "涨潮时敌车与护送车均可通过"
     },
@@ -588,7 +483,6 @@
       "role": "地形",
       "cost": 210,
       "hp": 1300,
-      "power": 0,
       "limit": 2,
       "unlock": {
         "clearZone": 4
@@ -602,34 +496,12 @@
       "acceptance": "非两栖重车不可选水上出生点"
     },
     {
-      "id": "fusion",
-      "name": "聚变电站",
-      "era": "future",
-      "role": "能源",
-      "cost": 360,
-      "hp": 1650,
-      "power": 10,
-      "limit": 2,
-      "unlock": {
-        "blueprint": "lab",
-        "level": 3
-      },
-      "always": false,
-      "upgrade": "fixed",
-      "placement": "任意",
-      "effect": "持续供 10 电，建成即独立并网，无启动电耗。",
-      "offline": "建成后实验室失效仍供电，摧毁时立即失去 10 电。",
-      "visual": "竖直环芯、三角散热片",
-      "acceptance": "主基地与本设施合计供 14 电"
-    },
-    {
       "id": "nano",
       "name": "纳米修复厂",
       "era": "future",
       "role": "后勤",
       "cost": 290,
       "hp": 1100,
-      "power": -2,
       "limit": 1,
       "unlock": {
         "blueprint": "training",
@@ -639,7 +511,7 @@
       "upgrade": "fixed",
       "placement": "任意",
       "effect": "每波首次有相邻存活建筑耐久不高于 50% 时，立即修复其上限的 25%。同次维修站治疗只取较大值。",
-      "offline": "停机不触发，恢复供电后重查，不复活废墟。",
+      "offline": "停机不触发，恢复运行后重查，不复活废墟。",
       "visual": "双机械手、绿色修复栅格",
       "acceptance": "1200 上限、剩 500 的矿场修至 800"
     },
@@ -650,7 +522,6 @@
       "role": "指挥",
       "cost": 280,
       "hp": 1050,
-      "power": -2,
       "limit": 1,
       "unlock": {
         "blueprint": "hive",
@@ -660,7 +531,7 @@
       "upgrade": "fixed",
       "placement": "有无人机巢",
       "effect": "同时指挥上限从 1 群升至 2 群，实际受存活机巢数约束。",
-      "offline": "失电保留第一群，第二群返巢待命；复电后可重新派出。",
+      "offline": "停运保留第一群，第二群返巢待命；复电后可重新派出。",
       "visual": "悬空阵列、双轨呼吸灯",
       "acceptance": "只有一巢时仍不能部署第二群"
     },
@@ -671,7 +542,6 @@
       "role": "机动",
       "cost": 380,
       "hp": 1150,
-      "power": -3,
       "limit": 1,
       "unlock": {
         "blueprint": "factory",
@@ -692,7 +562,6 @@
       "role": "航空",
       "cost": 350,
       "hp": 1300,
-      "power": -2,
       "limit": 1,
       "unlock": {
         "blueprint": "airport",
@@ -702,7 +571,7 @@
       "upgrade": "fixed",
       "placement": "有机场",
       "effect": "绑定机场，增加 2 个轻型机位，共用原通道。每位只停一架轻机。",
-      "offline": "断电或机场停运后仅接受已派出飞机降落，恢复后才能起飞。",
+      "offline": "机场停运后仅接受已派出飞机降落，恢复后才能起飞。",
       "visual": "四角悬浮涵道、双小停机标",
       "acceptance": "两个轻位不可合成重位或母舰位"
     },
@@ -713,7 +582,6 @@
       "role": "侦察",
       "cost": 460,
       "hp": 1000,
-      "power": -4,
       "limit": 1,
       "unlock": {
         "blueprint": "lab",

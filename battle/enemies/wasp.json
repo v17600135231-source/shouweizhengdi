@@ -1,0 +1,5 @@
+{
+ "id":"wasp","k":19,"faction":"swarm","name":"侦察蜂","zone":6,"air":true,
+ "hp":121,"damage":10,"reach":342,"period":1.6,"speed":203,"windup":0.36,"sound":"laser",
+ "threat":"标记建筑，后续受击增伤 15%","tip":"优先拦截亮起黄光的侦察蜂","counter":"防空炮 · 近防炮","analysis":"标记持续 3 秒，多次命中刷新时长"
+}

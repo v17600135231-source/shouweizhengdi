@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Mark armour, insignia and paint once, then switch palette per instance.
 // Untextured assemblies use their UVs for the lamp mask and palette index.
@@ -13,35 +12,47 @@ export function rigidMaterial(base){
  const mat=base.clone()
  mat.vertexColors=true
  mat.onBeforeCompile=shader=>{
-  shader.vertexShader='varying float lamp;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+  shader.vertexShader='varying float lamp; varying float cloak;\n'+shader.vertexShader.replace('#include <color_vertex>',`
    #include <color_vertex>
    lamp=uv.x;
-   float sideFlag=0.;
+   float sideFlag=0.; float hit=0.; cloak=0.;
    #ifdef USE_BATCHING_COLOR
-    sideFlag=batchingColor.r;
+    sideFlag=batchingColor.r; hit=sideFlag-batchingColor.b; cloak=batchingColor.g-sideFlag;
    #elif defined(USE_INSTANCING_COLOR)
-    sideFlag=instanceColor.r;
+    sideFlag=instanceColor.r; hit=sideFlag-instanceColor.b; cloak=instanceColor.g-sideFlag;
    #endif
    vColor.rgb=color.rgb;
    ${paletteSwaps}
+   vColor.rgb+=hit*vec3(.42,.19,.08);
   `)
-  shader.fragmentShader='varying float lamp;\n'+shader.fragmentShader.replace(
-   '#include <opaque_fragment>','outgoingLight=mix(outgoingLight,diffuseColor.rgb,lamp);\n#include <opaque_fragment>')
+  shader.fragmentShader='varying float lamp; varying float cloak;\n'+shader.fragmentShader.replace(
+   '#include <opaque_fragment>','if(cloak>.5 && mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)<1.) discard; outgoingLight=mix(outgoingLight,diffuseColor.rgb,lamp);\n#include <opaque_fragment>')
  }
  return mat
+}
+
+// Only transformed positions and mutable indices are needed for occlusion.
+// Share the template normals and paint until the final visible vertex pass.
+export function assemblyPart(shape,matrix,color,lit,hex){
+ const position=shape.attributes.position.clone().applyMatrix4(matrix)
+ return {position,normal:shape.attributes.normal,normalMatrix:new T.Matrix3().getNormalMatrix(matrix),
+  indices:shape.index.array.slice(),boundingBox:new T.Box3().setFromBufferAttribute(position),
+  r:Math.round(color.r*65535),g:Math.round(color.g*65535),b:Math.round(color.b*65535),
+  lamp:Number(lit),slot:Math.max(blue.indexOf(hex),red.indexOf(hex))+1}
 }
 
 export function coloredPart(shape,matrix,color,lit,hex){
  const piece=shape.clone().applyMatrix4(matrix)
  const n=piece.attributes.position.count
  if(!piece.index)piece.setIndex(Array.from({length:n},(_,i)=>i))
- const tint=new Float32Array(n*3),mask=new Float32Array(n*2)
+ const tint=new Uint16Array(n*3),mask=new Uint8Array(n*2)
+ const r=Math.round(color.r*65535),g=Math.round(color.g*65535),b=Math.round(color.b*65535)
  const slot=Math.max(blue.indexOf(hex),red.indexOf(hex))+1
  for(let i=0;i<n;i++){
-  color.toArray(tint,i*3)
+  tint[i*3]=r;tint[i*3+1]=g;tint[i*3+2]=b
   mask[i*2]=Number(lit);mask[i*2+1]=slot
  }
- piece.setAttribute('color',new T.BufferAttribute(tint,3))
+ piece.setAttribute('color',new T.BufferAttribute(tint,3,true))
  piece.setAttribute('uv',new T.BufferAttribute(mask,2))
  return piece
 }
@@ -51,8 +62,7 @@ export function coloredPart(shape,matrix,color,lit,hex){
 export function rigidBatch(scene,material){
  const flags=[]
  let mesh,used=0,previous=0,vertices=8192,indices=24576
- function register(pieces){
-  const shape=mergeGeometries(pieces)
+ function register(shape){
   if(!mesh){
    mesh=new T.BatchedMesh(128,vertices,indices,material)
    mesh.castShadow=mesh.receiveShadow=true

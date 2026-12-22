@@ -3,7 +3,6 @@
   "name": "消防站",
   "cost": 150,
   "hp": 1100,
-  "power": 0,
   "limit": 2,
   "unlock": {
     "clearZone": 1
@@ -13,7 +12,7 @@
   "effects": {
     "rescue": 150
   },
-  "slot": 20,
+  "slot": 18,
   "sounds": {
     "select": "repair",
     "build": "repair",

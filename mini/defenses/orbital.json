@@ -1,0 +1,28 @@
+{
+  "id": "orbital",
+  "name": "轨道标定塔",
+  "cost": 520,
+  "hp": 1040,
+  "damage": 218,
+  "period": 2.6,
+  "range": 275,
+  "target": "全域",
+  "mode": "orbital",
+  "radius": 48,
+  "level": 5,
+  "length": 64,
+  "info": "标定区域后从天顶轰击",
+  "upgradeCosts": [
+    338,
+    468,
+    650,
+    858
+  ],
+  "upgradeHp": [
+    1269,
+    1560,
+    1924,
+    2392
+  ],
+  "sound": "plasma"
+}

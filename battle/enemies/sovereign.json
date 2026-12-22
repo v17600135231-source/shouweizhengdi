@@ -1,0 +1,6 @@
+{
+ "id":"sovereign","k":22,"faction":"beast","boss":true,"enabled":true,"name":"荒原兽王","zones":[5,8,12],
+ "hp":3200,"damage":145,"reach":45,"period":3.2,"speed":66,"windup":1.15,"sound":"blast",
+ "phases":["背甲完整","獠牙震击","破甲狂暴"],
+ "threat":"震击邻近建筑，残血狂暴","tip":"分散关键建筑，减速延迟冲锋","counter":"重力发生器 · 加特林炮塔","analysis":"70% 解锁震击，35% 加速并易伤"
+}

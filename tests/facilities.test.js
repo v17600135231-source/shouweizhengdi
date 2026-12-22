@@ -22,21 +22,20 @@ function setup(){
  return r
 }
 const build=(r,i,name)=>assert.ok(deploy(r,byName[name],i),name+' '+need(r,byName[name],i))
-const example={id:'mobileCell',name:'移动电源',model:'battery',info:'供电并提升主塔射速',cost:178,hp:816,power:3,limit:1,unlock:{clearZone:0},effects:{coreRate:10}}
+const example={id:'fireControl',name:'火控终端',model:'radar',info:'提升主塔射速',cost:178,hp:816,limit:1,unlock:{clearZone:0},effects:{coreRate:10}}
 const pack={version:1,revision:42,buildings:[example]}
 
-test('all 36 planned entries match costs, health and power and can be built in regular mode',()=>{
+test('all 31 planned entries match costs and health and can be built in regular mode',()=>{
  const data=JSON.parse(readFileSync('docs/game-design/buildings.json','utf8'))
- assert.equal(data.buildings.length,36)
+ assert.equal(data.buildings.length,31)
  for(const d of data.buildings){
   const item=byName[d.name]
   assert.ok(item.facility)
-  for(const key of ['id','cost','hp','limit','power','unlock'])assert.deepEqual(item.facility[key],d[key])
+  for(const key of ['id','cost','hp','limit','unlock'])assert.deepEqual(item.facility[key],d[key])
   const r=setup()
-  if(d.era==='future'){build(r,4,'科技实验室');build(r,5,'发电站')}
+  if(d.era==='future'){build(r,4,'科技实验室')}
   const req=item.facility.neighbor||item.facility.requires
   if(req)build(r,1,catalog.ids.get(req).name)
-  if(d.id==='substation'){build(r,1,'科技实验室');build(r,2,'情报分析室')}
   const cash=r.cash
   build(r,0,d.name)
   assert.equal(cash-r.cash,d.cost)
@@ -78,23 +77,15 @@ test('placement and migration enforce adjacency, zone restrictions and caps with
  assert.ok(layout(r).offline.has(1))
  assert.equal(layout(r).fx.infantry,undefined)
 })
-test('power loss disables equipment, emergency generation lasts once for 20 seconds',()=>{
+test('lab and advanced support run independently of other utility buildings',()=>{
  const r=setup()
- build(r,0,'科技实验室')
- assert.match(need(r,byName['超算中心'],1),/缺电/)
- build(r,2,'发电站');build(r,1,'超算中心');build(r,3,'备用机房')
+ build(r,0,'科技实验室');build(r,1,'超算中心');build(r,2,'矿场')
  const b=battle(r)
- assert.equal(b.network.supply,10)
+ assert.equal(b.network.fx.towerRate,25)
  b.r.land[2]={name:'',level:1};b.targets[3].hp=0;b.ruins.push({})
  refreshGrid(b)
- assert.equal(b.network.supply,8)
- assert.equal(b.backupUntil,20)
- b.time=20;tickFacilities(b,false)
- assert.equal(b.network.supply,4)
- assert.equal(b.targets[2].sleeping,true)
- assert.equal(b.network.fx.towerRate,undefined)
- refreshGrid(b)
- assert.equal(b.network.supply,4)
+ assert.equal(b.targets[2].sleeping,false)
+ assert.equal(b.network.fx.towerRate,25)
 })
 test('adjacent repair does not heal distant structures and nano repairs once per wave',()=>{
  const r=setup()
@@ -103,7 +94,7 @@ test('adjacent repair does not heal distant structures and nano repairs once per
  far.hp=100;mine.hp=500
  tickFacilities(b,true)
  assert.equal(mine.hp,506);assert.equal(far.hp,100)
- build(r,3,'科技实验室');build(r,6,'发电站')
+ build(r,3,'科技实验室')
  const j=tiles[1].near.find(k=>!r.land[k].name)
  build(r,j,'纳米修复厂')
  const n=battle(r)
@@ -137,9 +128,9 @@ test('operator content survives a JSON round trip, is pinned per run and activat
  useBuildingPack({},saved)
  const b=battle(saved)
  assert.equal(b.guns[0].rate,1.1)
- assert.equal(b.network.supply,7)
+ assert.equal(b.network.offline.size,0)
  assert.equal(b.targets[1].max,816)
- assert.equal(b.targets[1].item.icon,byName['蓄能站'].icon)
+ assert.equal(b.targets[1].item.icon,byName['雷达站'].icon)
  b.won=true
  const p={...fresh(),run:saved}
  settle(p,b)
@@ -158,7 +149,7 @@ test('bad operator entries are rejected atomically, legacy name-only saves gain 
  const r={land:[{name:'矿场',hp:100,level:3},null]}
  normalizeSites(r)
  assert.deepEqual(r.land[0],{name:'矿场',id:'mine',hp:100,level:3})
- assert.equal(grid(r.land).supply,4)
+ assert.equal(grid(r.land).offline.size,0)
 })
 
 test('repairs never inflate resale, mine rebates use actual spend and a stale removal cannot pay twice',async()=>{
@@ -180,4 +171,21 @@ test('repairs never inflate resale, mine rebates use actual spend and a stale re
  assert.equal(dismantle(r,0,mine),false)
  assert.equal(r.cash,cash+132)
  assert.equal(r.land[0].name,'')
+})
+
+test('retired structures refund recorded spend once without closing an owned tile',async()=>{
+ const {migrateBuildings}=await import('../mini/records.js')
+ const mine={id:'mine',name:'矿场',level:2,hp:611}
+ const run={land:[{name:'发电站',paid:230},{id:'fusion',paid:360},mine,null],cash:42,levels:{发电站:2},history:[[0,1]]}
+ run.buildingPack={version:1,buildings:[{...example,power:2},{...example,id:'legacyCell',name:'旧设备',model:'battery'}]}
+ const p={levels:{变电站:1},run}
+ assert.ok(migrateBuildings(p))
+ assert.equal(run.cash,632)
+ assert.deepEqual(run.buildingPack.buildings,[example])
+ assert.deepEqual(run.land,[{name:'',level:1},{name:'',level:1},mine,null])
+ assert.deepEqual(run.history,[])
+ assert.deepEqual(p.levels,{})
+ assert.deepEqual(run.levels,{})
+ assert.equal(migrateBuildings(p),false)
+ assert.equal(run.cash,632)
 })

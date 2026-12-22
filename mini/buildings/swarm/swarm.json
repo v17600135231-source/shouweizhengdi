@@ -3,7 +3,6 @@
   "name": "蜂群控制站",
   "cost": 280,
   "hp": 1050,
-  "power": -2,
   "limit": 1,
   "unlock": {
     "blueprint": "hive",
@@ -15,7 +14,7 @@
     "swarm": 30
   },
   "requires": "hive",
-  "slot": 32,
+  "slot": 27,
   "sounds": {
     "select": "tech",
     "build": "tech",

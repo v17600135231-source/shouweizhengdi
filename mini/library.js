@@ -1,17 +1,20 @@
+import {defenses} from './defenses/catalog.js'
+import {fleet} from './fleet.js'
 import {specialists} from './specialists.js'
 import baseConfig from './buildings/core/core.json' with {type:'json'}
 import {catalog,compileFacilities} from './facilities/catalog.js'
 import {modern,vehicle,air} from '../battle/catalog.js'
 import {plans,required} from '../battle/defense.js'
 export const tabs=['建筑库','防御库','兵种库','载具库']
-export const zones='暮谷隘口 赤沙干河 冰湖哨站 雨港群岛 钢铁城区 黑岩隧道 风暴高原 滨海湿地 炼钢厂 盐湖荒原 集装箱港 联合基地'.split(' ')
+import {zones} from '../battle/season.js'
+export {zones}
 export const lines={
  兵工厂:'脉冲步兵 磁轨射手 相位突击兵 重装外骨骼兵',
  战车工厂:'悬浮侦察车 磁轨坦克 棱镜战车 堡垒机甲',
- 机场:'离子截击机 隐形轰炸机 折跃运输机 空中母舰',
+ 机场:'离子截击机 隐形轰炸机 航空浮台 空中母舰',
  训练中心:'护盾卫士 纳米医疗兵 重力控制兵 蜂群指挥官',
  无人机巢:'维修蜂群 诱饵机群 拦截蜂群 攻城蜂群',
- 雷达站:'相控阵塔 光束拦截塔 电弧塔 轨道标定塔'
+ 雷达站:defenses.filter(d=>d.level).map(d=>d.name).join(' ')
 }
 const lab='科技实验室'
 export const items=[]
@@ -25,36 +28,42 @@ function buildingItem(d){
   zone:u.clearZone,source:catalog.ids.get(u.blueprint)?.name,level:u.level}
 }
 for(const d of catalog.ids.values())items.push(buildingItem(d))
-add(1,'哨戒炮',5,190,plans[5].info,{damage:28,target:'地面'})
-add(1,'防空炮',6,230,plans[6].info,{damage:70,target:'空中',blast:true})
-add(1,'重炮塔',8,310,'范围轰击地面部队',{damage:112,blast:true,target:'地面'})
-add(1,'反装甲塔',9,290,'优先攻击装甲目标',{damage:145,armor:true,target:'地面'})
-add(1,'高射导弹塔',10,380,'远程防空爆破',{damage:176,target:'空中',blast:true})
+defenses.forEach((d,i)=>add(1,d.name,d.target==='空中'?6:5,d.cost,d.info,{
+ defense:d,defenseIndex:i,damage:d.damage,period:d.period,target:d.target,range:d.range,
+ blast:!!d.radius,boost:d.mode==='boost',armor:d.mode==='pierce',
+ ...(d.level?{source:'雷达站',facilitySource:'radar',level:d.level}:{})
+}))
 modern.forEach(([name,cost,hp,d,r,t],i)=>{
  const k=i+6
  add(vehicle(k)?3:2,name,k+5,cost,'由'+plans[required(k)].name+'部署',{
+  ...(k===13?{role:'hover',info:'近距悬停压制，命中地面敌人减速 35%'}:
+     k===16?{role:'fighter',info:'优先缠斗敌机，对空伤害提高 30%'}:{}),
   health:hp,guard:k===10?hp:0,factory:plans[required(k)].name,target:k===15?'空中':air(k)?'全域':'地面',
+  ...(k===15?{info:'对空直击增伤 15%，爆炸波及附近敌机'}:{}),
+  ...(k===9?{armor:true,info:'优先打击地面装甲，命中装甲增伤 30%'}:{}),
   damage:d,period:t,range:Math.round(65+r*.13),blast:[9,12,15].includes(k)
  })
 })
 items.push(...specialists)
 const squadCost={兵工厂:[2,2,3,5],训练中心:[2,2,3,4]}
-const specs=[
- [[11,12,13,15],[110,160,210,330]],[[16,17,19,17],[170,340,390,590]],
- [[21,21,18,18],[290,420,370,650]],[[15,11,14,13],[135,170,230,310]],
- [[18,21,21,18],[120,155,220,350]],[[6,6,9,10],[210,330,380,520]]
-]
-Object.entries(lines).forEach(([source,names],i)=>names.split(' ').forEach((name,j)=>{
- const heal=['维修蜂群','纳米医疗兵'].includes(name)
- const boost=['相控阵塔','蜂群指挥官'].includes(name)
- const slow=['重力控制兵','诱饵机群'].includes(name)
- const group=[2,3,3,2,3,1][i]
- add(group,name,specs[i][0][j],specs[i][1][j],
-  heal?'每秒修复基地 14 点':boost?'全军伤害增加 20% · 不叠加':slow?'来敌减速 25% · 不叠加':j>=2?'范围打击敌军':'自动拦截来敌',
-  {source,population:squadCost[source]?.[j],facilitySource:catalog.names.get(source).id,level:j+2,factory:group===1?null:source,heal,boost,slow,
-   damage:heal||boost||slow?0:Math.round(specs[i][1][j]*.42),blast:j>=2})
-}))
-export const population=r=>r.army.reduce((n,name)=>n+(byName[name]?.population||1),0)
+for(const t of fleet){
+ if(t.source)t.facilitySource=catalog.names.get(t.source).id
+ items.push(t)
+}
+for(const [source,group,icons,costs] of [
+ ['兵工厂',2,[11,12,13,15],[110,160,210,330]],
+ ['训练中心',2,[15,11,14,13],[135,170,230,310]],
+]){
+ lines[source].split(' ').forEach((name,j)=>{
+  const heal=name==='纳米医疗兵',boost=name==='蜂群指挥官',slow=name==='重力控制兵'
+  add(group,name,icons[j],costs[j],
+   heal?'每秒修复基地 14 点':boost?'全军伤害增加 20% · 不叠加':slow?'来敌减速 25% · 不叠加':j>=2?'范围打击敌军':'自动拦截来敌',
+   {source,population:squadCost[source]?.[j],facilitySource:catalog.names.get(source).id,level:j+2,factory:source,heal,boost,slow,
+    damage:heal||boost||slow?0:Math.round(costs[j]*.42),blast:j>=2})
+ })
+}
+export const slotsFor=(r,t)=>r.sandbox&&t.group===3?1:t.population||1
+export const population=r=>r.army.reduce((n,name)=>n+slotsFor(r,byName[name]),0)
 export const byName=Object.fromEntries(items.map(x=>[x.name,x]))
 if(Object.keys(byName).length!==items.length)throw Error('建筑名称与现有图鉴冲突')
 // Installation runs at launch or zone boundaries, never during simulation.
