@@ -1,7 +1,13 @@
+import {freeSlots,canIssueJeep,rewardKill} from './population.js'
+import {endlessWaves} from './endless.js'
+import {inSector,traverseGun,armRound,landRound,splash} from './vehicleFire.js'
+import {checkSniper} from './sniper.js'
+import {clearSpawn} from './terrainRoute.js'
 import {startIngress} from './ingress.js'
 import {releaseTarget} from './engagement.js'
 import {initAugments,offer,coreExtras} from './augments.js'
 import {spawnGap,tallyKill,spawnAxis,waveDirections} from './battleTempo.js'
+import {obstacles} from '../battle/obstacles.js'
 import {region,bend} from '../battle/region.js'
 import {assign,fireCost,reload,waitForOpening} from './fireControl.js'
 import {equipElite,affixFor,collect,payMaterials,traits} from './intel/research.js'
@@ -9,7 +15,8 @@ import {enemyTick,escort} from './hostiles.js'
 import {startBoss,bossTick} from './boss.js'
 import {invader} from '../battle/enemies/catalog.js'
 import {intelSession} from './intel/catalog.js'
-import {prepareShot,shotLife} from './attackVisuals.js'
+import {targetHeight} from './mount.js'
+import {prepareShot} from './attackVisuals.js'
 import {defenseCombat} from './defenses/combat.js'
 import {defenseByName} from './defenses/catalog.js'
 import {supportState,supportTick} from './specialists.js'
@@ -36,7 +43,7 @@ import {tiles,launchHeight,padRadius,outerRing} from './board.js'
 export {tiles} from './board.js'
 import {chapter} from '../battle/campaign.js'
 import {unitStats,air,vehicle} from '../battle/catalog.js'
-import {zones,rank,byName,population,slotsFor} from './library.js'
+import {zones,rank,byName,slotsFor} from './library.js'
 
 import {seasonFor} from '../battle/season.js'
 import {recordResult,migrateCampaign} from './records.js'
@@ -58,9 +65,9 @@ export function acquire(r,i){
  return true
 }
 const has=(r,name)=>r.land.some(s=>s?.name===name)
-export const quantities=[1,3,5,10]
+export const quantities=[1,3,5,10,20,30]
 export const price=(r,item,count=1)=>count*unitPrice(item,item.group<2?{}:layout(r).fx)
-export function need(r,item,i,count=1){
+export function need(r,item,i,count=1,available){
  if(!item||byName[item.name]!==item)return '图鉴已刷新'
  if(!quantities.includes(count)||item.group<2&&count!==1)return '数量无效'
  if(r.inBattle&&item.group<2)return '战斗中禁止建造'
@@ -69,15 +76,15 @@ export function need(r,item,i,count=1){
  if(!r.sandbox&&item.factory&&!has(r,item.factory))return '需建'+item.factory
  if(!r.sandbox&&item.factory==='训练中心'&&!r.land.some((s,j)=>s?.name==='训练中心'&&tiles[j].near.some(n=>r.land[n]?.name==='兵工厂')))return '训练中心需紧邻兵工厂'
  if(item.group<2&&(!r.land[i]||r.land[i].name))return '请选择空地'
- if(item.group>=2&&population(r)+count*slotsFor(r,item)+(r.directive==='jeep'&&!r.inBattle?1:0)>24)return '驻军空位不足'
- if(!r.sandbox&&item.group<2){
+ if(item.group>=2&&count*slotsFor(r,item)>(available??freeSlots(r)))return '驻军空位不足'
+ if(item.group<2){
   const why=placement(r,item,i)
   if(why)return why
  }
  if(balance(r)<price(r,item,count))return '金币不足'
  return ''
 }
-function addBatch(r,item,count,enemies){
+function addBatch(r,item,count,enemies,visibility){
  const first=r.army.length
  const base=first*2.39996323+.31
  for(let j=0;j<count;j++){
@@ -88,9 +95,9 @@ function addBatch(r,item,count,enemies){
   }
  }
  arrange(r)
- if(!air(item.icon-5))dispatch(r,first,0,null,null,enemies)
+ if(!air(item.icon-5))dispatch(r,first,0,null,null,enemies,visibility)
 }
-export function deploy(r,item,i,count=1){
+export function deploy(r,item,i,count=1,visibility){
  if(r.inBattle||!item.cost||need(r,item,i,count))return false
  spend(r,price(r,item,count))
  if(item.group<2){
@@ -102,7 +109,7 @@ export function deploy(r,item,i,count=1){
   if(item.name==='兵工厂')initialSquad(r)
   arrange(r)
   if(first<r.army.length)dispatch(r,first,.55)
- }else addBatch(r,item,count)
+ }else addBatch(r,item,count,undefined,visibility)
  refreshOrders(r)
  return true
 }
@@ -130,13 +137,14 @@ export function improve(r,i){
 }
 export const income=r=>r.land.reduce((v,s)=>v+production(s),baseConfig.income)
 export function settle(p,b){
- if(!b.won||b.lost||b.r.hp<=0||b.paid||!p.run||p.run.zone!==b.r.zone||p.run.stage!==b.r.stage)return
+ if(b.r.endless||!b.won||b.lost||b.r.hp<=0||b.paid||!p.run||p.run.zone!==b.r.zone||p.run.stage!==b.r.stage)return
  if(p.run.mission?.version!==b.r.mission?.version)return
  migrateCampaign(p)
  b.r.mission=p.run.mission
  b.paid=true
  payMaterials(p,b)
  delete b.r.inBattle
+ delete b.r.battleSlots
  const r=b.r,key=r.zone+'-'+r.stage,stars=1+Number(r.hp>=baseConfig.hp*.7)+Number(r.hp>=baseConfig.hp*.9375)
  if(!p.stars[key])p.points+=40
  recordResult(p,key,stars,b.time)
@@ -187,7 +195,7 @@ export function initialSquad(r){
  if(!r||r.inBattle||r.stage!==0||r.squadIssued||!has(r,'兵工厂'))return false
  r.squadIssued=true
  r.squadStart=r.army.length
- const available=(r.directive==='jeep'?23:24)-population(r)
+ const available=freeSlots(r)
  r.squadCount=Math.max(0,Math.min(squadSize,available))
  for(let i=0;i<r.squadCount;i++)r.army.push('步枪兵')
  return true
@@ -233,7 +241,7 @@ export function arrange(r){
   // Only move outward along this unit's sector when a pad or another unit occupies it.
   while(true){
    const x=radius*dx,z=radius*dz
-   if(!pads.some(t=>(x-t.x)**2+(z-t.y*17/15)**2<(padRadius+size)**2)&&
+   if(!obstacles(r.zone).blocked(x,z,size)&&!pads.some(t=>(x-t.x)**2+(z-t.y*17/15)**2<(padRadius+size)**2)&&
       !positions.some(t=>t&&(x-t.x)**2+(z-t.y*17/15)**2<(size+t.size)**2)){
     positions.push({x,y:z*15/17,size})
     break
@@ -263,15 +271,22 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  r.inBattle=true
  r.history=[]
  const {start,end}=data.stages[r.stage]
+ const endless=r.endless?endlessWaves(data):null
+ const attackAt=i=>endless?endless(i).attack:data.attack[i]
  // Apply at spawn so saved missions retain their authored zone difficulty.
  const durability=data.health*(1.15+.04*r.stage)
- const weapon=r.tier?coreWeapon(r.tier):{...byName['主基地'],period:baseConfig.period}
- if(r.directive==='salvo')weapon.period=(weapon.period||.25)/1.25
- const guns=[{tier:r.tier??0,item:weapon,x:0,y:0,cd:0}]
- const trial=r.directive==='jeep'&&population(r)<24?r.army.length:null
+ const guns=[],targets=[]
+ function mountBuildings(){
+  const weapon=r.tier?coreWeapon(r.tier):{...byName['主基地'],period:baseConfig.period}
+  if(r.directive==='salvo')weapon.period=(weapon.period||.25)/1.25
+  guns.length=targets.length=0
+  guns.push({tier:r.tier??0,item:weapon,x:0,y:0,cd:0})
+  r.land.forEach((s,i)=>{if(s?.name)guns.push({item:byName[s.name],...tiles[i],site:i,cd:0,level:s.level||1})})
+  targets.push(...prepareTargets(guns,r))
+ }
+ const trial=r.directive==='jeep'&&canIssueJeep(r)?r.army.length:null
  if(trial!=null)addBatch(r,byName['武装吉普'],1)
- r.land.forEach((s,i)=>{if(s?.name)guns.push({item:byName[s.name],...tiles[i],site:i,cd:0,level:s.level||1})})
- const targets=prepareTargets(guns,r)
+ mountBuildings()
  const units=[],aircraft=[]
  function arm(item,army){
   const {x,y,size}=post(r,army)
@@ -288,7 +303,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  const projectiles=new NodePool(),casualties=new NodePool()
  const enemies=[],shots=projectiles.active,fallen=casualties.active
  function fire(gun,target,blast,origin,mode){
-  play?.(mode==='missile'?'rocket':weaponCue(gun))
+  if(gun.item?.role==='stealth')gun.exposed=b.time+2
   const shot=projectiles.take()
   const hostile=gun.k!=null
   shot.enemy=hostile?gun:null
@@ -297,12 +312,14 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   shot.x=gun.x;shot.y=gun.y;shot.u=target.x;shot.v=target.y
   shot.blast=blast
   prepareShot(shot,gun,target,b,mode)
+  play?.(weaponCue(gun,shot.mode))
+  return shot
  }
- function reinforce(item,count=1){
-  if(b.reviewPerks||b.draft||b.finishing||b.won||b.lost||item.group<2||need(r,item,null,count))return false
+ function reinforce(item,count=1,visibility){
+  if(b.refit||b.reviewPerks||b.draft||b.finishing||b.won||b.lost||item.group<2||need(r,item,null,count))return false
   spend(r,price(r,item,count))
   const first=r.army.length
-  addBatch(r,item,count,enemies)
+  addBatch(r,item,count,enemies,visibility)
   for(let i=first;i<r.army.length;i++)arm(item,i)
   refreshGrid(b)
   return true
@@ -316,11 +333,11 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  const squads=new Array(8)
  // Cache a wave only once, including when radar is temporarily disabled.
  const directions=[]
- const warningFor=i=>directions[i]??=waveDirections(data.attack[i])
- const b={area,speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:end-start,wave:1,step}
+ const warningFor=i=>endless?endless(i).directions:(directions[i]??=waveDirections(data.attack[i]))
+ const b={area,terrain:obstacles(r.zone),speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:endless?Infinity:end-start,clearedWaves:0,kills:0,wave:1,step}
  initAugments(b)
  const ops=b.ops=airOps(b,aircraft)
- const defense=b.defense=defenseCombat(b)
+ let defense=b.defense=defenseCombat(b)
  b.impact=(t,damage,ignite)=>impact(b,t,damage,ignite)
  refreshGrid(b)
  // All roster-indexed state moves once per casualty batch. Buildings form
@@ -377,10 +394,47 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   }
   ops.spent=false
  }
+ let bossPending=false,bossWarned=false
+ function warnBoss(){
+  if(!bossPending||bossWarned)return
+  bossWarned=true
+  play?.('warning')
+ }
+ function beginRefit(){
+  b.refit=true
+  r.inBattle=false
+  r.moves=1;r.history=[]
+  b.selected=[];b.orderMark=null
+  for(const t of targets)if(t.site!=null&&t.hp>0)r.land[t.site].hp=t.hp
+  arrange(r)
+ }
+ function resumeRefit(){
+  b.refit=false;r.inBattle=true;r.history=[]
+  arrange(r)
+  mountBuildings()
+  b.ruins.length=0
+  projectiles.begin();casualties.begin()
+  for(const u of units){
+   u.focus=u.lock=u.route=u.walk=null
+   u.fallback=false;u.braced=0
+   u.deploying=departures(r)?.has(u.army)??false
+   if(!u.flight&&!u.deploying){
+    const pos=post(r,u.army)
+    u.x=pos.x;u.y=pos.y
+    takePosition(r,u)
+   }
+   guns.push(u)
+  }
+  for(let i=units.length;i<r.army.length;i++)arm(byName[r.army[i]],i)
+  defense=b.defense=defenseCombat(b)
+  refreshGrid(b)
+ }
  function ready(){
   if(b.reviewPerks||b.draft||!b.intermission||b.lost||b.won)return false
+  if(b.refit)resumeRefit()
   b.intermission=0
-  play?.('wave')
+  if(bossPending)warnBoss()
+  else play?.('wave')
   b.nextAxes=null
   return true
  }
@@ -396,20 +450,22 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   }
  }
  function step(dt){
-  if(b.reviewPerks||b.draft||b.won||b.lost)return
+  if(b.refit||b.reviewPerks||b.draft||b.won||b.lost)return
   for(let i=fallen.length-1;i>=0;i--)if((fallen[i].age+=dt)>=removalAge)casualties.release(i)
   b.visualTime+=dt
   b.chainQueries=0
   defense.advance(dt)
   for(let i=shots.length-1;i>=0;i--){
    const s=shots[i]
-   s.life-=dt
-   if(!s.arrived&&(s.beam||shotLife-s.life>=s.duration)){
+   s.age+=dt;s.life-=dt
+   if(s.guided&&s.victim.hp>0){s.u=s.victim.x;s.v=s.victim.y}
+   if(!s.arrived&&(s.beam||s.age>=s.duration)){
+    if(s.damage)landRound(b,s)
     s.arrived=true
     defense.flash(s.u,s.v,s.end,s.size,s.mode)
     if(s.blast)play?.('blast')
    }
-   if(s.life<=0)projectiles.release(i)
+   if(s.arrived&&s.life<=0)projectiles.release(i)
   }
   travel(r,dt,units)
   if(b.finishing||b.intermission){
@@ -423,7 +479,8 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    ops.coast()
    if(b.intermission){
     b.intermission=Math.max(0,b.intermission-dt)
-    if(b.intermission<1e-8){play?.('wave');b.intermission=0;b.nextAxes=null}
+    if(b.intermission<=3)warnBoss()
+    if(b.intermission<1e-8){if(!bossPending)play?.('wave');b.intermission=0;b.nextAxes=null}
     return
    }
    if(!fallen.length){
@@ -435,7 +492,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
    return
   }
-  const [axes,list]=data.attack[wave]
+  const [axes,list]=attackAt(wave)
   // Resolve missiles, burning and direct hits at the same end-of-step timestamp.
   const paidTime=Math.min(dt,Math.max(0,90-b.waveTime))
   b.waveTime+=dt
@@ -445,11 +502,12 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   tickFacilities(b,tick)
   ops.step(dt,tick)
   if(ops.spent)removeSpent()
-  if(ops.warning&&wave+1<end&&b.radioWave!==wave){
+  const preview=b.network.active.has('radar')&&(endless||wave+1<end)
+  if(preview&&b.radioWave!==wave){
    b.radioWave=wave
    play?.('radar')
   }
-  b.earlyAxes=ops.warning&&wave+1<end?warningFor(wave+1):null
+  b.earlyAxes=preview?warningFor(wave+1):null
   if(tick)for(const t of targets)if(t.burning>b.time&&t.hp>0)impact(b,t,6)
   if(!r.hp){b.lost=true;return}
   supportTick(b,tick)
@@ -480,7 +538,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   delay-=dt
   if(spawn<list.length&&delay<=0){
    const k=list[spawn],direction=spawnAxis(axes,k,spawn),a=(direction+(spawn%3-1)*.25)*Math.PI/4
-   const hp=unitStats(k)[2]*durability
+   const hp=unitStats(k)[2]*durability*(endless?1+.06*wave+.0015*wave*wave:1)
    const d=area.spawn
    const axis=direction%8
    const lane=d>201&&!air(k)
@@ -498,14 +556,16 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
    if(lane){enemy.lane=axis;enemy.offset=offset}
    if(invader[k]?.affixes)equipElite(enemy,invader[k],r,plans)
-   if(invader[k]?.boss)startBoss(b,enemy,wave===end-1)
+   if(invader[k]?.boss)startBoss(b,enemy,endless?b.wave%10===0:wave===end-1)
    startIngress(enemy,heading,entryPlanes)
+   clearSpawn(b,enemy)
    intel?.encounter(enemy)
    enemies.push(enemy)
    delay+=spawnGap(b.wave-1+r.stage,spawn++)
   }
   pursue(b,radar)
   for(const u of units)if(!u.flight){
+   if(u.item.sniper&&!u.deploying&&u.hp>0)checkSniper(b,u,dt)
    if(u.route?.length){
     u.walk=null
     advance(u,dt,b.support.mobility)
@@ -516,9 +576,16 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   for(const g of guns){
    const w=g.item
    if(w.defense||g.offline||!w.damage||w.stationary&&g.moving||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
+   // Retain only the fractional step of a running unit cooldown.
+   // Never bank idle time for a burst when a new target comes into view.
+   const cooling=g.cd>0&&!g.opening
    g.cd-=dt
    const core=g===guns[0]
-   if(!core&&g.cd>0)continue
+   const turret=w.group===3&&!g.flight
+   if(!core&&g.cd>0){
+    if(turret&&g.lock?.hp>0)traverseGun(g,g.lock,dt)
+    continue
+   }
    let target,best=Infinity
    const reach=gunReach(g,radar,team.observer)
    for(const e of enemies){
@@ -526,7 +593,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     const dist=(g.x-e.x)**2+(g.y-e.y)**2
     if(w.minRange&&dist<w.minRange**2)continue
     if(w.role==='dive'&&(dist>19**2||g.flight.alt>140)||w.role==='siege'&&dist>42**2)continue
-    if(dist>=reach*reach)continue
+    if(dist>=reach*reach||g.flight&&!inSector(g,e))continue
     if(e===(g.focus||g.target)){target=e;break}
     const score=(e.d??0)-(e.k===40?100:0)+fireCost(g,e,dist)-(w.armor&&vehicle(e.k)||w.antiPersonnel&&!vehicle(e.k)?200:0)
     if(score<best){
@@ -535,6 +602,11 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
    assign(g,target)
    if(!target)continue
+   if(turret&&!traverseGun(g,target,dt))continue
+   if(w.sniper){
+    g.aim=g.yaw=Math.atan2((target.y-g.y)/.15,(target.x-g.x)/.17)
+    if(g.route?.length||g.braced<1)continue
+   }
    const origin=core?trackCore(g,target,deckHeight(0,targets.length-1-b.ruins.length,b.outerRing),dt,g.cd<=0):null
    if(g.cd>0||core&&!origin)continue
    const speed=w.group===2?team.reload:w.group<2||core?team.towerSpeed:g.flight?0:team.convoy
@@ -543,18 +615,25 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    if(!g.volley)g.volley=w.role==='strafe'?1:w.burst||1
    const hover=w.role==='tilt'&&!g.tilt?1.35:1
    const interval=period/(g.rate*hover*(1+speed/100))
-   g.cd=--g.volley>0 ? .11 : core?interval/(b.mods?.reload??1):reload(g,interval)
-   if(!core&&!g.flight){
+   const gap=--g.volley>0?.11:core?interval/(b.mods?.reload??1):reload(g,interval)
+   g.cd=gap+(w.group>=2&&cooling?Math.max(-gap*.5,g.cd):0)
+   if(!core&&!g.flight&&!turret){
     g.aim=Math.atan2((target.y-g.y)/.15,(target.x-g.x)/.17)
+    if(w.group===2){
+     const height=targetHeight(target.k,target.bossScale)-50
+     const span=Math.hypot((target.x-g.x)/.17,(target.y-g.y)/.15)
+     g.pitch=Math.max(-.18,Math.min(1.12,Math.atan2(height,span)))
+    }
     if(!g.moving&&!w.hull)g.yaw=g.aim
    }
    g.fired=b.visualTime
    const damage=w.damage*boost*g.strength
-   if(w.role!=='strafe'&&w.role!=='carpet'&&w.role!=='dive')fire(g,target,w.blast,origin)
+   const shot=w.role!=='strafe'&&w.role!=='carpet'&&w.role!=='dive'?fire(g,target,w.blast,origin):null
    if(g.army!=null){target.attacker=g;target.attackedAt=b.visualTime}
+   if(shot&&w.group===3&&armRound(shot,g,target,damage))continue
    if(ops.attack(g,target,damage))continue
    if(core&&b.mods?.hasExtras)coreExtras(b,g,target,damage,origin)
-   if(w.blast)for(const e of enemies)if(e!==target&&canAttack(w,e)&&Math.hypot(e.x-target.x,e.y-target.y)<(w.splash?w.splash*.17:35))ops.hit(e,damage*.6)
+   if(w.blast)splash(b,w,target,target.x,target.y,damage)
   }
   patrolIdle(b,dt)
   if(ops.spent)removeSpent()
@@ -564,7 +643,9 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     releaseTarget(e)
     if(e.k===53&&!e.summoned)escort(b,e,17,2)
     if(e===b.boss){b.boss=null;b.bossCleared=true}
+    if(!e.summoned)b.kills++
     tallyKill(b,e)
+    rewardKill(b,e)
     intel?.defeat(e)
     if(e.material)collect(b,e)
     if(!e.summoned&&(fx.salvage||team.salvage)){
@@ -591,10 +672,16 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
   }
   if(ops.spent)removeSpent()
-  if(b.gridRuins!==b.ruins.length){replan(r);refreshGrid(b)}
+  if(b.gridRuins!==b.ruins.length){
+   replan(r);refreshGrid(b)
+   if(!b.network.active.has('radar'))b.earlyAxes=null
+  }
   if(!r.hp)b.lost=true
   else if(!enemies.length&&!ops.missiles.active.length&&!ops.runs.active.length&&spawn===list.length){
-   if(wave===end-1)b.finishing=true
+   for(const s of shots)s.damage=0
+   b.clearedWaves=b.wave
+   if(endless)r.defended=b.wave
+   if(!endless&&wave===end-1)b.finishing=true
    else{
     // Apply field repairs once before the countdown, even if it is skipped.
     for(const u of units)if(u.hp>0&&u.hp<u.max&&has(r,u.item.factory))
@@ -603,7 +690,10 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     b.bossCleared=false
     if(!b.draft)play?.('alert')
     wave++;b.wave++;spawn=0;delay=0
+    bossPending=attackAt(wave)[1].some(k=>invader[k]?.boss)
+    bossWarned=false
     b.waveTime=0;b.intermission=12
+    if(endless&&b.clearedWaves%5===0)beginRefit()
     b.earlyAxes=null;b.nextAxes=warningFor(wave)
    }
   }

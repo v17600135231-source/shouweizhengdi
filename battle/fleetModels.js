@@ -291,7 +291,10 @@ export function fleetModel(u,time,body,kit,rigid,group,tip,yaw,aim,kick){
   })
  }
  const gun=guns[p],turn=p==='dish'?time*1.3:!u.spec.damage?0:yaw-aim
- const m=group(base,h==='truck'?-19:0,mech?78:39,0,turn,gun?(p==='mortar' ? .79 : p==='howitzer' ? .32 : .05):0)
+ // The launcher tubes already have a baked 0.36 rad incline.
+ const launcher=p==='salvo'||p==='missile'||p==='drone'
+ const lift=gun?(u.elevation??.05):launcher&&u.elevation?Math.max(-.27,u.elevation-.36):0
+ const m=group(base,h==='truck'?-19:0,mech?78:39,0,turn,lift)
  const weapon=gun&&kick?group(m,-kick*6,0,0):m
  if(fixed)bake('fixed:'+h+':'+p,base,b=>{
   chassis(b,h,false)

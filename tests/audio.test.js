@@ -91,3 +91,54 @@ test('campaign sends firing and impact cues without storing any audio state in a
  assert.equal(weaponCue({army:0,item:byName['狙击兵']}),'sniper')
  assert.ok(!('play' in b.r))
 })
+
+test('battle music streams on its own looping channel and ships in both games',async()=>{
+ const {battleMusic}=await import('../mini/audio/music.js')
+ const log=[],node={play(){log.push('play')},pause(){log.push('pause')},stop(){log.push('stop')}}
+ const music=battleMusic({createInnerAudioContext(){log.push('create');return node}})
+ music.pause();music.stop()
+ assert.deepEqual(log,[])
+ music.play('battle');music.pause();music.play('battle');music.stop()
+ assert.deepEqual(log,['create','play','pause','play','stop'])
+ assert.equal(node.loop,true)
+ assert.ok(node.volume>0&&node.volume<.5)
+ assert.equal(node.src,'sfx/battle.mp3')
+ const source=readFileSync('public/'+node.src)
+ for(const target of ['wechat','douyin'])assert.deepEqual(readFileSync('minigames/'+target+'/'+node.src),source)
+})
+
+test('home, battle and boss share one audible channel and resume the battle phrase',async()=>{
+ const {battleMusic}=await import('../mini/audio/music.js')
+ const log=[]
+ const music=battleMusic({createMusic(path){
+  const name=path.split('/')[1].split('.')[0]
+  const src=readFileSync('public/'+path)
+  for(const target of ['wechat','douyin'])assert.deepEqual(readFileSync('minigames/'+target+'/'+path),src)
+  return {pause:()=>log.push('-'+name),play:()=>log.push('+'+name),stop:()=>log.push('!'+name)}
+ }})
+ for(const key of ['home','home','battle','boss','boss','battle'])music.play(key)
+ assert.deepEqual(log,['+home','-home','+battle','-battle','+boss','!boss','+battle'])
+})
+
+test('shared infantry rigs retain distinct weapon sounds',()=>{
+ for(const [name,key] of Object.entries({机枪兵:'machine',步枪兵:'rifle',磁轨射手:'electric',迫击炮兵:'cannon',脉冲步兵:'laser',重装外骨骼兵:'plasma'})){
+  assert.equal(weaponCue({army:0,item:byName[name]}),key)
+ }
+})
+
+test('boss warning fires once before each boss, even when skipping the break',()=>{
+ for(const skip of [true,false]){
+  const p=fresh()
+  enter(p,0)
+  delete p.run.perkSeed
+  const warnings=[]
+  const b=battle(p.run,key=>{if(key==='warning')warnings.push([b.wave,!!b.boss])})
+  for(let i=0;i<14000&&!b.won;i++){
+   if(skip&&b.intermission)b.ready()
+   b.step(.04)
+   for(const e of b.enemies)b.ops.hit(e,1e5)
+  }
+  assert.ok(b.won)
+  assert.deepEqual(warnings,[[5,false],[10,false]])
+ }
+})

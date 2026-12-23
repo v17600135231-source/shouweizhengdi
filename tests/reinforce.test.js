@@ -82,7 +82,8 @@ test('building stays locked between waves, opens after the stage, then locks at 
  assert.equal(p.run.stage,1)
  assert.ok(improve(p.run,0))
  assert.ok(acquire(p.run,5))
- assert.ok(deploy(p.run,byName['兵工厂'],5))
+ assert.equal(deploy(p.run,byName['兵工厂'],5),false)
+ assert.ok(deploy(p.run,byName['矿场'],5))
  locked(battle(p.run).r)
 })
 

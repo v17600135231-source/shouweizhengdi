@@ -15,6 +15,19 @@ export function browserAudio(){
    if(context.state==='suspended')context.resume().catch(()=>{})
   },
   suspendAudio(){context?.suspend().catch(()=>{})},
+  createMusic(path,volume){
+   const song=new Audio(import.meta.env.BASE_URL+path)
+   song.loop=true
+   const gain=context.createGain()
+   gain.gain.value=volume
+   context.createMediaElementSource(song).connect(gain)
+   gain.connect(context.destination)
+   return {
+    play:()=>song.play(),
+    pause:()=>song.pause(),
+    stop(){song.pause();song.currentTime=0}
+   }
+  },
   createAudioVoice(){
    const gain=context.createGain()
    gain.connect(context.destination)

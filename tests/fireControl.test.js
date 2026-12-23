@@ -61,3 +61,35 @@ test('paired reloads vary per unit while preserving nominal time at a fixed rate
   }
  }
 })
+
+test('sustained infantry fire retains fractional reload time across frame rates',()=>{
+ const counts=[]
+ for(const dt of [.04,1/30,1/60,1/120]){
+  const p=fresh();enter(p,0)
+  p.run.army=['机枪兵']
+  const b=battle(p.run),u=b.units[0]
+  b.guns[0].cd=999
+  const enemy={k:6,x:75,y:0,d:75,hp:99999,max:99999,phase:1,cd:999}
+  b.enemies.push(enemy)
+  let n=0
+  for(let i=0;i<Math.round(4.2/dt);i++){
+   Object.assign(u,{x:50,y:0,focus:enemy})
+   b.step(dt)
+   if(u.fired===b.visualTime)n++
+  }
+  counts.push(n)
+  assert.ok(Math.abs(n-4.2/u.item.period)<=1,counts.join(','))
+ }
+ assert.ok(Math.max(...counts)-Math.min(...counts)<=1)
+})
+
+test('every infantry weapon declares its cadence, range and target class',async()=>{
+ const {items,byName}=await import('../mini/library.js')
+ const {canAttack}=await import('../mini/command.js')
+ for(const t of items.filter(t=>t.group===2&&t.damage)){
+  assert.ok(t.period>0&&t.range>0&&['全域','地面','空中'].includes(t.target),t.name)
+ }
+ assert.equal(canAttack(byName['脉冲步兵'],{k:16}),true)
+ assert.equal(canAttack(byName['磁轨射手'],{k:16}),false)
+ assert.ok(byName['护盾卫士'].guard>byName['防爆兵'].guard)
+})

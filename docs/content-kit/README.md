@@ -107,7 +107,7 @@ node scripts/check-campaign.mjs docs/content-kit/current/campaign.json
 | [map](draft/snowPass.json) | map.snow 对应雪岭回环。style 为地形 0～5，screens 为相对面积 1、2、4，seed 为地图种子，theme 为主题。道路、地形、出生点、寻路、小地图和镜头边界必须从同一地图数据生成 |
 | [zone](draft/northGate.json) | zone.generated 对应战役生成器。zone 为战区序号，mapId 关联地图，seed、cash、health、waveCounts 控制难度，specialtyId、bossId 引用敌军和首领 ID |
 
-友军 health 当前对应防护值，不能直接当作敌军 hp。友军 range 是战斗坐标射程，敌军 reach 是原始武器射程，现有 assaultRange 会换算并限制上下界。飞行器与地面载具在当前图鉴都属于 group=3，运营表单可以分开。战斗中保留 24 人口限制。BOSS 阶段名仅用于展示，不能通过改文字创造新技能。
+友军 health 当前对应防护值，不能直接当作敌军 hp。友军 range 是战斗坐标射程，敌军 reach 是原始武器射程，现有 assaultRange 会换算并限制上下界。飞行器与地面载具在当前图鉴都属于 group=3，运营表单可以分开。战斗中使用动态人口上限，最高 120。BOSS 阶段名仅用于展示，不能通过改文字创造新技能。
 
 ### 2.2 JS 和资源文件
 

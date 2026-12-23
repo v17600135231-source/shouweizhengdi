@@ -102,7 +102,7 @@ export function battlefield(field,options){
   const view=cam.matrixWorldInverse.elements
   facilities(fort,options.mobile?bounds:null,view,focal,cam.position,sunlight)
   plots(fort,edit,cam,cssHeight)
-  portals(combat.portals)
+  portals(combat.portals,updateTerrain.height,cam.position)
   roads(combat.lanes,time,combat.early,fort,edit)
   // Base LOD on display size. A smaller framebuffer must not apply the tier twice.
   const detail=options.detail??1

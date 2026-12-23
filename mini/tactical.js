@@ -1,3 +1,11 @@
+import {facility} from './facilities/catalog.js'
+
+const isRadar=site=>facility(site)?.id==='radar'&&site.hp!==0
+export function radarOnline(r,b){
+ // During refit the live network still represents the previous wave.
+ return b&&!b.refit?b.network.active.has('radar'):r.land.some(isRadar)
+}
+
 export function approachMask(axes){
  let mask=0
  if(axes)for(const axis of axes)mask|=1<<axis
@@ -47,11 +55,11 @@ export function interference(c,view,b,w,h){
  for(const u of b.units){
   if(!u.flight||u.flight.age<1||u.returning||u.spent)continue
   const disabled=u.disabled>time
-  if(!disabled&&u.item.role!=='jam'&&u.item.role!=='warning')continue
+  if(!disabled&&u.item.role!=='jam')continue
   const [x,y]=view.screen(u)
   if(x< -42||x>w+42||y< -42||y>h+42)continue
   if(disabled)disruption(c,x,y,t,true)
-  else if(!u.offline)fieldPulse(c,x,y,t,u.item.role==='jam'?'#df9aff':'#67ffff')
+  else if(!u.offline)fieldPulse(c,x,y,t,'#df9aff')
  }
  for(const g of b.targets){
   if(g.hp<=0||g.sleeping||!(g.jamPulse>time))continue

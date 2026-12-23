@@ -6,8 +6,8 @@ const packs=[
  {name:'battle',label:'正在加载三维战场',images:['ground.jpg']},
  {name:'army',label:'正在加载作战部队',images:['atlas.png','fleet.png']},
  {name:'structures',label:'正在加载建筑与防御塔',images:['facilities.png','defenses.png']},
- {name:'intel',label:'正在加载敌人图鉴',images:['enemies.png']},
- {name:'sfx',label:'正在加载战场音效',images:[]}
+ {name:'intel',label:'正在加载敌人图鉴',images:['enemies.png','game-icons.png']},
+ {name:'sfx',label:'正在加载音乐和音效',images:[]}
 ]
 function bytes(dir,skip=[]){
  return readdirSync(dir,{recursive:true}).reduce((sum,path)=>{
@@ -29,7 +29,7 @@ for(const [folder,api,env] of [['wechat','wx','WX_APPID'],['douyin','tt','TT_APP
  writeFileSync(dir+'/game.json',JSON.stringify(game,null,2))
  cpSync('public/fonts',dir+'/fonts',{recursive:true})
  cpSync('public/sfx',dir+'/sfx',{recursive:true})
- for(const asset of ['game-icons.png','front.png'])copyFileSync('mini/'+asset,dir+'/'+asset)
+ copyFileSync('mini/front.png',dir+'/front.png')
  const manifest=[]
  for(const pkg of packs){
   const out=wx?dir+'/'+pkg.name:dir

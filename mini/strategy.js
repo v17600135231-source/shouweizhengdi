@@ -1,5 +1,5 @@
 import {defenseByName} from './defenses/catalog.js'
-import {population} from './library.js'
+import {canIssueJeep} from './population.js'
 import baseConfig from './buildings/core/core.json' with {type:'json'}
 import {catalog} from './facilities/catalog.js'
 import {canSwap} from './facilities/grid.js'
@@ -72,9 +72,10 @@ export function refreshOrders(r){
  const movable=r.land.some(s=>s?.name)&&r.land.filter(Boolean).length>1
  if(!mine||r.discount)r.options[0]='funds'
  if(!movable&&r.options[1]==='mobility')r.options[1]='jeep'
- if(r.options[1]==='jeep'&&population(r)>=24)r.options[1]='salvo'
+ if(r.options[1]==='jeep'&&!canIssueJeep(r))r.options[1]='salvo'
 }
 export function chooseOrder(r,id){
+ if(id==='jeep'&&!canIssueJeep(r))return false
  if(r.inBattle||!r.options?.includes(id)||r.decisions?.[r.stage])return false
  r.decisions??={}
  r.decisions[r.stage]=id

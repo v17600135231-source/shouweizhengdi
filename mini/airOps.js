@@ -10,6 +10,7 @@ import {damageBonus} from './facilities/effects.js'
 const dist=(a,b)=>(a.x-b.x)**2+((a.y-b.y)*17/15)**2
 const ground=v=>!v.flight&&!v.deploying
 const ready=u=>!u.offline&&u.flight.age>=1&&!u.spent
+const clampLead=n=>Math.max(-14,Math.min(14,n))
 const endurance=42
 const shields=96
 const cell=(x,y)=>Math.floor(x/shields)+Math.floor(y/shields)*32
@@ -95,8 +96,12 @@ export function airOps(b,planes){
    if(u.item.target==='空中'&&air(e.k))amount*=1.15
   }
   if(role==='carpet'||role==='strafe'){
-   const run=runs.take(),a=Math.atan2((e.y-u.y)*17/15,e.x-u.x)
-   run.x=e.x;run.y=e.y;run.dx=Math.cos(a);run.dy=Math.sin(a)*15/17
+   // Lock a single led pass. Do not chase the target between releases.
+   const run=runs.take(),lead=role==='carpet'?.62:.26
+   run.x=e.x+clampLead((e.vx||0)*lead)
+   run.y=e.y+clampLead((e.vy||0)*lead)
+   const a=Math.atan2((run.y-u.y)*17/15,run.x-u.x)
+   run.dx=Math.cos(a);run.dy=Math.sin(a)*15/17
    run.u=u;run.n=0;run.next=b.time;run.damage=amount
    u.pass=a;u.passEnd=b.time+.9
    return true
@@ -117,10 +122,9 @@ export function airOps(b,planes){
    explosion(e,31,amount);u.spent=true;u.offline=true;ops.spent=true
    return true
   }
-  if(role==='stealth')u.exposed=b.time+2
   if(role==='hover'&&!air(e.k)&&dist(u,e)<90**2)e.pinned=b.time+1.1
   if(role==='siege'&&vehicle(e.k))e.breach=b.time+2.5
-  if(role==='fighter'&&air(e.k))amount*=1.3
+  if(role==='fighter')amount*=air(e.k)?1.3:.78
   if(role==='intercept'&&e.bomber)amount*=2
   hit(e,amount)
   return false
@@ -130,12 +134,13 @@ export function airOps(b,planes){
    const r=runs.active[i]
    if(r.u.spent){runs.release(i);continue}
    if(r.next>b.time)continue
-   const bomb=r.u.item.role==='carpet',offset=(r.n-2)*(bomb?32:16)
+   const bomb=r.u.item.role==='carpet',offset=(r.n-2)*(bomb?26:13)
    r.u.fired=b.visualTime
    const p=r.point??={}
    p.x=r.x+r.dx*offset;p.y=r.y+r.dy*offset;p.k=6
-   b.fire(r.u,p,bomb)
-   explosion(p,bomb?27:17,r.damage,false)
+   const shot=b.fire(r.u,p,bomb)
+   shot.damage=r.damage;shot.runRadius=bomb?30:19
+   if(bomb){shot.duration=.28;shot.arc=0}
    r.next+=bomb?.17:.11
    if(++r.n===5)runs.release(i)
   }
@@ -272,13 +277,68 @@ export function airOps(b,planes){
  function expireEffects(){
   for(let i=effects.active.length-1;i>=0;i--)if(effects.active[i].until<=b.visualTime)effects.release(i)
  }
+ // Share sixteen pooled helpers. Assign one escort per carrier before
+ // second wings. Reserve up to four slots for each kind when both are present.
+ const carriers=[],layers=[]
+ let layerStart=0,wingStart=0
+ function allocate(){
+  if(!carriers.length&&!layers.length)return
+  let mines=0
+  for(const u of carriers)u.wings=0
+  for(const h of helpers.active){
+   if(h.kind==='mine')mines++
+   else if(ready(h.owner))h.owner.wings++
+  }
+  const reserve=Math.min(4,carriers.length)
+  while(mines>16-reserve){
+   let oldest=-1
+   for(let i=0;i<helpers.active.length;i++){
+    const h=helpers.active[i]
+    if(h.kind==='mine'&&(oldest<0||h.start<helpers.active[oldest].start))oldest=i
+   }
+   helpers.release(oldest);mines--
+  }
+  const n=layers.length
+  const start=layerStart
+  for(let i=0;i<n&&mines<16-reserve;i++){
+   const u=layers[(start+i)%n]
+   if(u.readyAt>b.time)continue
+   if(helpers.active.length>=16){
+    if(mines>=4)break
+    let j=helpers.active.findIndex(h=>h.kind==='wing'&&h.index===1)
+    if(j<0)j=helpers.active.findIndex(h=>h.kind==='wing')
+    helpers.active[j].owner.wings--
+    helpers.release(j)
+   }
+   spawn('mine',u,u,13,0);u.readyAt=b.time+4;mines++
+   layerStart=(start+i+1)%n
+  }
+  const count=carriers.length
+  if(!count)return
+  const capacity=16-mines
+  for(let i=helpers.active.length-1;i>=0&&count>capacity;i--){
+   const h=helpers.active[i]
+   if(h.kind==='wing'&&b.time-h.start>=8){h.owner.wings--;helpers.release(i)}
+  }
+  for(let pass=0;pass<2;pass++)for(let i=0;i<count;i++){
+   const u=carriers[(wingStart+i)%count]
+   if(u.wings!==pass)continue
+   if(helpers.active.length>=16){
+    if(pass)return
+    const j=helpers.active.findIndex(h=>h.kind==='wing'&&h.index===1)
+    if(j<0){wingStart=(wingStart+i)%count;return}
+    helpers.active[j].owner.wings--;helpers.release(j)
+   }
+   spawn('wing',u,u,Infinity,u.wings++)
+  }
+ }
  function step(dt,tick){
   const scan=b.time>=(ops.scanAt||0)
   if(scan)ops.scanAt=b.time+.32
+  if(scan)carriers.length=layers.length=0
   expireEffects()
   for(const bucket of grid.values())bucket.length=0
   relays.length=decoys.length=jammers.length=0
-  ops.warning=false
   for(const u of planes){
    if(u.flight.age<1||u.spent)continue
    const role=u.item.role
@@ -289,7 +349,6 @@ export function airOps(b,planes){
    }
    u.offline=u.returning||u.disabled>b.time
    if(!ready(u))continue
-   if(role==='warning')ops.warning=true
    if(role==='relay')relays.push(u)
    if(role==='jam')jammers.push(u)
    if(role==='decoy')decoys.push(u)
@@ -299,17 +358,12 @@ export function airOps(b,planes){
     grid.get(key).push(u)
    }
    if(role==='watch'&&scan)for(const e of b.enemies)if(dist(e,u)<83**2)e.tracked=b.time+.65
-   if(role==='mine'&&!(u.readyAt>b.time)&&helpers.active.length<16){
-    spawn('mine',u,u,13,0);u.readyAt=b.time+4
-   }
-   if(role==='carrier'&&scan){
-    let count=0
-    for(const h of helpers.active)if(h.owner===u)count++
-    while(count<2&&helpers.active.length<16)spawn('wing',u,u,Infinity,count++)
-   }
+   if(scan&&role==='carrier')carriers.push(u)
+   if(scan&&role==='mine')layers.push(u)
    if(tick)support(u,role)
    if(scan&&role==='siege'&&u.target?.hp>0&&vehicle(u.target.k)&&dist(u,u.target)<42**2)u.target.breach=b.time+.65
   }
+  if(scan)allocate()
   if(scan)for(const e of b.enemies){
    if(e.hp<=0||e.k!==15&&e.k!==16||e.lock>b.time)continue
    if(jammers.some(v=>dist(v,e)<142**2)){
@@ -327,8 +381,6 @@ export function airOps(b,planes){
     if(!deflect(e,true)){pick.disabled=b.time+1.2;pick.offline=true;pulse(e,'lock',pick)}
    }
   }
-  // A lock acquired on this scan can disable the last warning plane.
-  if(scan&&ops.warning)ops.warning=planes.some(u=>u.item.role==='warning'&&ready(u))
   updateMissiles(dt)
   updateRuns()
   updateHelpers(scan)

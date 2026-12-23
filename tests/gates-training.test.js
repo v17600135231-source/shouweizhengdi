@@ -98,8 +98,9 @@ test('three portals open for initial infantry, preserve motion at battle start a
 test('squad population limits are atomic, including the last free slot',()=>{
  const p=setup(),r=p.run
  assert.ok(deploy(r,byName['山地步兵'],null,10))
+ assert.ok(deploy(r,byName['前沿观察组'],null,3))
  assert.equal(deploy(r,byName['前沿观察组'],null,3),false)
- assert.equal(r.army.length,10)
+ assert.equal(r.army.length,13)
  assert.ok(deploy(r,byName['蜂群指挥官']))
  assert.equal(deploy(r,byName['步枪兵']),false)
 })
@@ -169,4 +170,30 @@ test('portals share one reusable batch, split ten soldiers across sectors, and c
  render(departures(r).portals)
  assert.equal(mesh.geometry.attributes.exitData,stream)
  assert.ok(stream.getZ(0)>0)
+})
+
+test('later reinforcements prefer visible sectors and re-light occupied gates during combat',()=>{
+ const {run:r}=setup(),b=battle(r),troop=byName['步枪兵']
+ const cost=(x,y)=>y>0?240:0
+ assert.ok(b.reinforce(troop,1,cost))
+ assert.ok(departures(b.r).get(0).y<=0)
+ for(let i=0;i<100;i++)travel(b.r,.04,b.units)
+ assert.equal(departures(b.r)?.portals.length??0,0)
+ assert.ok(b.reinforce(troop,10,cost))
+ const exits=departures(b.r)
+ assert.equal(exits.portals.length,3)
+ for(let i=0;i<18;i++)travel(b.r,.04,b.units)
+ assert.ok(b.reinforce(troop,1,cost))
+ const q=exits.get(11)
+ assert.equal(exits.portals.length,3)
+ assert.ok(exits.portals.includes(q.portal))
+ const pulse=q.portal.pulse
+ assert.equal(pulse,q.portal.age)
+ assert.ok(q.portal.until>pulse-q.age)
+ for(let i=0;i<200&&q.age<0;i++)travel(b.r,.04,b.units)
+ assert.ok(q.age>=0)
+ assert.ok(q.portal.pulse>pulse)
+ assert.ok(exits.portals.includes(q.portal))
+ for(let i=0;i<550;i++)travel(b.r,.04,b.units)
+ assert.equal(departures(b.r),undefined)
 })

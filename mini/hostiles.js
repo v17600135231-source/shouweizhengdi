@@ -1,3 +1,4 @@
+import {clearSpawn} from './terrainRoute.js'
 import {air} from '../battle/catalog.js'
 // Mobile wave skills. Spawned escorts never grant cash, intel or more escorts.
 export function escort(b,e,k,count=1){
@@ -6,6 +7,7 @@ export function escort(b,e,k,count=1){
   const a=e.a+((i+(e.waves||0))%2?-.34:.34)
   const hp=e.max/(e.boss?.hp||e.max)*(k===40?95:78)
   b.enemies.push({k,summoned:true,hp,max:hp,a,phase:e.phase+i,d:radius,x:radius*Math.cos(a),y:radius*Math.sin(a)*15/17})
+  clearSpawn(b,b.enemies.at(-1))
  }
 }
 export function supportEnemy(b,e){

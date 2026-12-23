@@ -32,6 +32,7 @@ export function structureHeight(b,t){
 }
 export function prepareShot(s,g,target,b,override){
  const mode=s.mode=override??weaponMode(g)
+ s.age=0;s.damage=s.runRadius=0;s.victim=null;s.guided=false
  s.life=shotLife;s.arrived=false;s.fixed=false
  s.end=s.enemy?structureHeight(b,target):targetHeight(target.k,target.bossScale)
  s.beam=beams.has(mode)

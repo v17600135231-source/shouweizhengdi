@@ -7,8 +7,10 @@ import {gap} from '../mini/assault.js'
 import {patrol} from '../mini/patrol.js'
 
 function setup(){
- const p=fresh();enter(p,0)
+ // Zone 16, Lv.2 HQ and three production sites provide 54 slots.
+ const p=fresh();p.cleared=15;enter(p,15)
  const r=p.run
+ r.tier=1
  r.cash=20000
  for(const [i,name] of ['兵工厂','战车工厂','机场'].entries()){
   assert.ok(acquire(r,i))
@@ -107,9 +109,10 @@ test('test campaign unlocks all zones and units with zero cash while keeping sta
   }
   assert.ok(deploy(r,byName['矿场'],0))
   assert.ok(improve(r,0))
-  assert.ok(deploy(r,byName['空中母舰'],null,10))
+  assert.ok(deploy(r,byName['空中母舰'],null,5))
   const b=battle(r)
-  assert.ok(b.reinforce(byName['火箭兵'],10))
+  if(zone<5)assert.equal(b.reinforce(byName['火箭兵'],10),false)
+  assert.ok(b.reinforce(byName['火箭兵'],zone<5?5:10))
   assert.equal(acquire(b.r,1),false)
   assert.equal(b.r.cash,0)
   assert.equal(balance(b.r),Infinity)

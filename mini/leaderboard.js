@@ -1,9 +1,10 @@
 import {zones,stageTotal} from '../battle/season.js'
 
 // Snapshot once on entry or revision change, never sort on touch redraws.
-export function ranking(records,current,id=current){
+export function ranking(records,current,id=current,endless=false){
  const versions=[...new Set([current,...Object.keys(records)])]
  const source=records[id]
+ if(endless)return {current,id,next:versions[(versions.indexOf(id)+1)%versions.length],endless:true,rows:source??[]}
  const rows=Object.entries(source?.stars??{}).map(([key,stars])=>{
   const [zone,stage]=key.split('-').map(Number)
   return {zone,stage,stars,seconds:source.times?.[key]}
@@ -61,8 +62,8 @@ function emblem(c,x,y,grad,rect){
  c.restore()
 }
 
-export function drawRanking(c,W,{topWidth=W,viewport={x:0,y:0,width:W,height:420},board,index,text,rect,grad,hits,down,back,play,cycle,turn}){
- const {rows,total,perfect,id,next}=board
+export function drawRanking(c,W,{topWidth=W,viewport={x:0,y:0,width:W,height:420},board,index,text,rect,grad,hits,down,back,play,cycle,turn,mode}){
+ const {rows,total,perfect,id,next,endless=false}=board
  const x=Math.round(W*.31)+26,w=W-x-20,mid=x+w/2,left=(x+4)/2
  const pages=Math.ceil(rows.length/5)
  function control(key,cx,cy,width,action){
@@ -81,7 +82,13 @@ export function drawRanking(c,W,{topWidth=W,viewport={x:0,y:0,width:W,height:420
  arrow(29,31,-1,backColor);text('返回',61,31,15,backColor)
  rect(101,21,1,20,'#395666',0)
  text('排行榜',121,31,22,white,'left',true)
- text('本机通关',202,32,13,muted,'left')
+ for(const [i,label] of ['关卡榜','无尽榜'].entries()){
+  const cx=241+i*84,active=endless===!!i
+  const color=control('rank-mode'+i,cx,31,82,()=>mode(!!i))
+  if(active)rect(cx-37,15,74,32,'#214654',6)
+  text(label,cx,31,15,active?mint:color,'center',true)
+ }
+ text('本机',418,31,13,muted)
  const change=id!==next
  const extra=Math.max(0,id.length-5)*10
  const ink=control('rank-version',topWidth-92-extra/2,31,148+extra,change?cycle:null)
@@ -96,25 +103,32 @@ export function drawRanking(c,W,{topWidth=W,viewport={x:0,y:0,width:W,height:420
  rect(21,77,width-2,320,grad(77,320,'#223747','#102431'),9)
  polygon(c,'#ffffff05',21,86,x-17,230,x-17,284,21,140)
  emblem(c,left,169,grad,rect)
- text('通关进度',left,267,15,muted)
- text(rows.length,left-6,300,34,white,'right',true)
- text('/  '+total,left+4,303,18,muted,'left')
- rect(43,328,width-46,4,'#324a59',2)
- if(rows.length)rect(43,328,Math.max(4,(width-46)*rows.length/total),4,mint,2)
- star(c,52,365,10,gold)
- text('三星通关',70,365,14,white,'left')
- text(perfect,x-42,365,19,gold,'right',true)
-
+ if(endless){
+  text('最高守住',left,267,15,muted)
+  text((rows[0]?.waves??0)+' 波',left,301,32,gold,'center',true)
+  rect(43,328,width-46,1,'#324a59',0)
+  text('本机最佳击杀',42,365,14,white,'left')
+  text(rows.reduce((n,row)=>Math.max(n,row.kills),0),x-42,365,19,mint,'right',true)
+ }else{
+  text('通关进度',left,267,15,muted)
+  text(rows.length,left-6,300,34,white,'right',true)
+  text('/  '+total,left+4,303,18,muted,'left')
+  rect(43,328,width-46,4,'#324a59',2)
+  if(rows.length)rect(43,328,Math.max(4,(width-46)*rows.length/total),4,mint,2)
+  star(c,52,365,10,gold)
+  text('三星通关',70,365,14,white,'left')
+  text(perfect,x-42,365,19,gold,'right',true)
+ }
  const cols=[x+36,x+80,x+w*.64,x+w-60]
  rect(x,76,w,36,'#213d4e',6)
- ;['名次','关卡','星级','最佳用时'].forEach((label,i)=>text(label,cols[i],94,13,muted,i===1?'left':'center'))
+ ;(endless?['名次','守住波数','击杀','战斗用时']:['名次','关卡','星级','最佳用时']).forEach((label,i)=>text(label,cols[i],94,13,muted,i===1?'left':'center'))
  if(!rows.length){
   for(let i=-1;i<=1;i++)star(c,mid+i*36,185+Math.abs(i)*7,i?14:21,i?'#58798a':gold)
-  text('暂无通关记录',mid,235,20,white,'center',true)
-  text('通关后，最佳成绩会自动上榜',mid,265,14,muted)
+  text(endless?'暂无无尽成绩':'暂无通关记录',mid,235,20,white,'center',true)
+  text(endless?'挑战结束后，保留本赛季前 50 名':'通关后，最佳成绩会自动上榜',mid,265,14,muted)
   const color=control('rank-play',mid,321,158,play)
   rect(mid-79,300,158,42,color===mint?'#49c5ad':mint,7)
-  text('前往战区',mid-8,321,16,'#082d35','center',true)
+  text(endless?'挑战无尽':'前往战区',mid-8,321,16,'#082d35','center',true)
   arrow(mid+48,321,1,'#082d35')
  }else{
   rows.slice(index*5,index*5+5).forEach((row,i)=>{
@@ -127,14 +141,19 @@ export function drawRanking(c,W,{topWidth=W,viewport={x:0,y:0,width:W,height:420
     polygon(c,'#00000022',a,y-12,a+13,y-12,a+12,y+6,a,y+15)
    }
    text(n,cols[0],y,16,accent?'#162635':muted,'center',true)
-   text(zones[row.zone],cols[1],y,16,white,'left',true)
-   text((row.zone+1)+'.'+(row.stage+1),cols[1]+91,y,14,muted,'left')
-   for(let j=0;j<3;j++)star(c,cols[2]+(j-1)*19,y,9,j<row.stars?gold:'#395362')
+   if(endless){
+    text(row.waves+' 波',cols[1],y,16,white,'left',true)
+    text(row.kills,cols[2],y,16,gold,'center',true)
+   }else{
+    text(zones[row.zone],cols[1],y,16,white,'left',true)
+    text((row.zone+1)+'.'+(row.stage+1),cols[1]+91,y,14,muted,'left')
+    for(let j=0;j<3;j++)star(c,cols[2]+(j-1)*19,y,9,j<row.stars?gold:'#395362')
+   }
    const t=row.seconds==null?null:Math.round(row.seconds*10)
    const time=t==null?'—':String(Math.floor(t/600)).padStart(2,'0')+':'+String(Math.floor(t/10)%60).padStart(2,'0')+'.'+t%10
    text(time,cols[3],y,17,n===1?gold:mint,'center',true)
   })
-  text('星级优先 · 同星按用时',x+5,381,13,muted,'left')
+  text(endless?'波数优先 · 再比击杀和用时':'星级优先 · 同星按用时',x+5,381,13,muted,'left')
   if(pages>1){
    const end=W-44
    arrow(end-126,381,-1,control('rank-prev',end-126,381,48,index?()=>turn(index-1):null))

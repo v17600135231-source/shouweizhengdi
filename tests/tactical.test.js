@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Scene,Matrix4,Vector3} from 'three'
 import {approachLights} from '../battle/approachLights.js'
 import {mid} from '../battle/map.js'
-import {approachMask,interference} from '../mini/tactical.js'
+import {impact} from '../mini/assault.js'
+import {approachMask,interference,radarOnline} from '../mini/tactical.js'
 import {fresh} from '../mini/library.js'
 import {enter,battle,forecast} from '../mini/campaign.js'
 
@@ -55,27 +56,33 @@ test('ground markers stop before buildable hexes and respond to axis changes',()
  assert.ok(m.elements[12]<mid)
 })
 
-test('warning arrows use actual wave axes, drop on radar lock and recover without replaying the alert',()=>{
+test('radar enables tactical map and forecast until the last station falls',()=>{
  const p=fresh();p.sandbox=true;enter(p,0)
- p.run.army=['预警机']
- const audio=[],b=battle(p.run,k=>audio.push(k)),plane=b.units[0]
- const {attack}=p.run.mission
- assert.deepEqual(forecast(p.run).axes,attack[0][0])
- plane.flight.age=2
+ const r=p.run
+ r.army=['雷达车']
+ assert.equal(radarOnline(r),false)
+ const off=battle(r)
+ off.step(.04)
+ assert.equal(off.earlyAxes,null)
+ for(const i of [0,1])r.land[i]={name:'雷达站',level:1}
+ assert.ok(radarOnline(r))
+ assert.ok(radarOnline(r,{refit:true}))
+ const audio=[],b=battle(r,k=>audio.push(k))
+ const {attack}=r.mission
+ assert.deepEqual(forecast(r).axes,attack[0][0])
  b.step(.04)
+ assert.ok(radarOnline(r,b))
  assert.deepEqual(b.earlyAxes,attack[1][0])
- b.enemies.push({k:16,x:plane.x,y:plane.y,hp:1000,max:1000,d:201,phase:0,assigned:0})
- b.ops.scanAt=0
+ impact(b,b.targets[1],99999)
  b.step(.04)
- assert.ok(plane.disabled>b.time)
- assert.equal(b.earlyAxes,null)
- plane.disabled=0
- b.step(.04)
+ assert.ok(radarOnline(r,b))
  assert.deepEqual(b.earlyAxes,attack[1][0])
  assert.equal(audio.filter(x=>x==='radar').length,1)
- plane.returning=true
+ impact(b,b.targets[2],99999)
  b.step(.04)
  assert.equal(b.earlyAxes,null)
+ assert.equal(radarOnline(r,b),false)
+ assert.equal(radarOnline(b.r,{refit:true}),false)
 })
 
 test('interference stops on expiry and caps concurrent enemy arcs',()=>{
@@ -88,4 +95,24 @@ test('interference stops on expiry and caps concurrent enemy arcs',()=>{
  points.length=0;state.time=state.visualTime=1
  interference(c,view,state,800,420)
  assert.equal(points.length,0)
+})
+
+test('shock preview keeps the combat radius and sweep limits through windup',async()=>{
+ const {dangerOverlay}=await import('../mini/dangerOverlay.js')
+ const {shockRadius,sweepAngle}=await import('../mini/boss.js')
+ const draw=dangerOverlay({project(x,z,y,out){out[0]=(x-mid)*.17;out[1]=z*.17}})
+ let path,outline
+ const c={save(){},restore(){},stroke(){},closePath(){},fill(){outline=path},
+  beginPath(){path=[]},moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])}}
+ for(const charge of [.01,.5,.99]){
+  const e={k:61,x:0,y:0,target:{x:100,y:0},charge}
+  draw(c,e)
+  for(const [x,y] of outline)assert.ok(Math.abs(Math.hypot(x-100,y)-shockRadius)<.001)
+  draw(c,{...e,k:62})
+  assert.deepEqual(outline[0],[0,0])
+  for(const [x,y] of outline.slice(1)){
+   assert.ok(Math.abs(Math.hypot(x,y)-100-shockRadius)<.001)
+   assert.ok(Math.abs(Math.atan2(y,x))<=sweepAngle+.001)
+  }
+ }
 })

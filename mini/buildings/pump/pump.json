@@ -3,7 +3,7 @@
   "name": "排水泵站",
   "cost": 160,
   "hp": 1200,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 4
   },

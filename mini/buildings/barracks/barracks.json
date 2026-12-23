@@ -3,7 +3,7 @@
   "name": "兵工厂",
   "cost": 160,
   "hp": 1450,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 0
   },

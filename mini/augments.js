@@ -1,3 +1,4 @@
+import {battleSlots,capacity,maxPopulation} from './population.js'
 import {ignite} from './burnDamage.js'
 import {chainTarget} from './chainTargets.js'
 import {air,vehicle} from '../battle/catalog.js'
@@ -14,6 +15,7 @@ export const upgrades=[
  ['flak','空域封锁','对空伤害','+18%','85caff'],
  ['pierce','穿甲弹芯','对地面载具伤害','+15%','ffb17a'],
  ['execute','弱点锁定','对半血以下敌人增伤','+12%','ff8484'],
+ ['expand','扩军令','本战区人口上限','+10 人口','77ecd1'],
  ['arc','电磁连锁','主炮电弧跳向附近一敌','+35% 主炮伤害','baabff',1],
  ['rocket','追击导弹','主炮每 5 发追加导弹','+100% 主炮伤害','ff9961',1],
  ['hunter','首领猎手','对首领伤害','+24%','ff8e92',1],
@@ -74,7 +76,8 @@ export function offer(b,wave,boss){
   delete perks.surge;delete perks.bunker;delete perks.freeze;compile(b)
  }
  if(!boss&&wave%3||wave===b.count&&r.stage===perZone-1)return
- const pool=upgrades.filter(a=>a.tier===Number(boss)&&(perks[a.id]||0)<3)
+ const pool=upgrades.filter(a=>a.tier===Number(boss)&&(perks[a.id]||0)<3&&
+  (a.id!=='expand'||battleSlots(r)<=20&&capacity(r)<=maxPopulation-10))
  const remaining=pool.length<3?pool.splice(0):[]
  if(!pool.length)pool.push(...upgrades.filter(a=>a.tier===2))
  // A restart replays the same drop for the same zone and choices.

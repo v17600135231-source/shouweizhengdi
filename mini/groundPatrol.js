@@ -1,3 +1,4 @@
+import {obstacles} from '../battle/obstacles.js'
 import {rollStep,stride} from './groundMotion.js'
 import {tiles,padRadius} from './board.js'
 
@@ -28,6 +29,7 @@ function clear(u,x,y,dx,dz,l2,radius){
 const core={x:0,y:0}
 function open(r,peers,u,dx,dz,l2){
  const radius=padRadius+u.size
+ if(obstacles(r.zone).crosses(u.x,u.y*aspect,u.x+dx,u.y*aspect+dz,u.size))return false
  if(!clear(core,u.x,u.y,dx,dz,l2,radius))return false
  for(let i=0;i<r.land.length;i++)
   if(r.land[i]&&!clear(tiles[i],u.x,u.y,dx,dz,l2,radius))return false

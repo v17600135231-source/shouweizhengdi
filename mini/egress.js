@@ -1,3 +1,4 @@
+import {obstacles} from '../battle/obstacles.js'
 import {follow} from './groundMotion.js'
 import {tiles,padRadius} from './board.js'
 import {routeGrid} from './command.js'
@@ -50,24 +51,25 @@ export function replan(r){
 }
 // Try twelve directions beyond all occupied plots. Keep the first stride
 // clear and prefer the side away from hostiles when several lanes are free.
-function openPortal(portals,targets,goal,enemies){
+function openPortal(portals,targets,goal,enemies,visibility){
  const bearing=Math.atan2(goal.y*17/15,goal.x)
  let best=Infinity,pick
  for(let i=0;i<12;i++){
   const yaw=bearing+i*Math.PI/6,dx=Math.cos(yaw),dz=Math.sin(yaw)
-  let r=62
+  let r=visibility?96:62
   for(const t of targets)r=Math.max(r,t.x*dx+t.y*17/15*dz+padRadius+20)
   const x=dx*r,y=dz*r*15/17
   if(portals.some(p=>Math.hypot(x-p.x,(y-p.y)*17/15)<54))continue
   let cost=Math.hypot(x-goal.x,(y-goal.y)*17/15)
   for(const e of enemies)if(e.hp>0)cost+=Math.max(0,53-Math.hypot(x-e.x,(y-e.y)*17/15))*5
+  if(visibility)cost+=visibility(x,y)
   if(cost<best){pick={x,y,yaw,dx,dz,age:0,until:0,size:0};best=cost}
  }
  if(pick)portals.push(pick)
  return pick
 }
 
-export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[]){
+export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[],visibility=null){
  const targets=[{...origin,hp:1}]
  r.land.forEach((t,i)=>{if(t)targets.push({...tiles[i],hp:1})})
  const paths={},active=queues.get(r)??new Map()
@@ -78,12 +80,12 @@ export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[]){
  // Pick sectors from the whole batch before assigning the nearest exit.
  if(!moving)for(let k=0;k<limit;k++){
   const goal=r.formation[first+Math.floor(k*total/limit)]
-  if(goal)openPortal(portals,targets,goal,enemies)
+  if(goal)openPortal(portals,targets,goal,enemies,visibility)
  }
  for(let n=first;n<(slots?.length??r.army.length);n++){
   const i=slots?slots[n]:n,goal=r.formation[i]
   if(!goal)continue
-  const {size}=goal,path=paths[size]??=routeGrid(targets,size)
+  const {size}=goal,path=paths[size]??=routeGrid(targets,size,250,false,obstacles(r.zone))
   const previous=moving?.get(i)
   if(previous){
    const route=path(previous,goal,[])
@@ -95,11 +97,11 @@ export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[]){
    }
   }
   let portal
-  if(!portals.length||moving&&portals.length<3)portal=openPortal(portals,targets,goal,enemies)
+  if(!portals.length||moving&&portals.length<3)portal=openPortal(portals,targets,goal,enemies,visibility)
   if(!portal){
    let best=Infinity
    for(const p of portals){
-    const cost=Math.hypot(p.x-goal.x,(p.y-goal.y)*17/15)+Math.max(0,p.until-p.age)*65
+    const cost=Math.hypot(p.x-goal.x,(p.y-goal.y)*17/15)+Math.max(0,p.until-p.age)*65+(visibility?visibility(p.x,p.y):0)
     if(cost<best){portal=p;best=cost}
    }
   }
@@ -111,8 +113,10 @@ export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[]){
   let wait=delay+.48
   for(const q of active.values())if(q.portal===portal)wait=Math.max(wait,(q.size+size+2)/(q.size>8?39:26)-q.age)
   if(!portal.size)portal.age=-delay
+  // Re-energize a shared exit, even if the previous batch is still walking.
+  portal.pulse=portal.age
   portal.size=Math.max(size,portal.size)
-  portal.until=Math.max(portal.until,portal.age+wait+.82)
+  portal.until=Math.max(portal.until,portal.age+wait+1.35)
   active.set(i,{portal,age:-wait,size,route,x,y,yaw})
  }
  for(let i=portals.length-1;i>=0;i--)if(!portals[i].size)portals.splice(i,1)
@@ -136,6 +140,7 @@ export function travel(r,dt,units){
    if(u)u.deploying=false
    continue
   }
+  if(q.age<0&&q.age+dt>=0)q.portal.pulse=q.portal.age
   q.age+=dt
   if(q.age<0)continue
   follow(q,Math.min(dt,q.age),q.size>8?39:26,q.size>8,i)

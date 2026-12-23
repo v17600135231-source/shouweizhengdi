@@ -27,7 +27,7 @@
       "role": "生产",
       "cost": 160,
       "hp": 1450,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 0
       },
@@ -37,7 +37,7 @@
       "effect": "每厂一条步兵线。战区第一小关首次建成，免费部署 10 名步枪兵，均匀围绕基地。训练中心提供高级兵种。",
       "offline": "失去邻接只暂停对应高级订单，拆厂不得重领新兵。",
       "visual": "双坡蓝顶、两扇白条纹卷门",
-      "acceptance": "建第二座后免费总数仍为 10"
+      "acceptance": "第二座不可建，重建后免费总数仍为 10"
     },
     {
       "id": "factory",
@@ -46,7 +46,7 @@
       "role": "生产",
       "cost": 220,
       "hp": 1800,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 0
       },
@@ -65,7 +65,7 @@
       "role": "生产",
       "cost": 260,
       "hp": 1400,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 0
       },
@@ -103,17 +103,17 @@
       "role": "侦察",
       "cost": 150,
       "hp": 920,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 3
       },
       "always": false,
       "upgrade": "branch",
       "placement": "任意",
-      "effect": "指定相邻的两个方向，识别该区隐形目标并提前一波提示精英入场时刻。保留全军射程乘 1.2 一次。",
-      "offline": "失效撤销自身视野；其他雷达覆盖仍在。",
+      "effect": "开启完整小地图和预警路标。全军与防御射程提升 20%。",
+      "offline": "失效时关闭小地图和地面预警路标，保留首领警报。",
       "visual": "旋转网面碟、青色扇形脉冲",
-      "acceptance": "两站时 100 射程只变 120"
+      "acceptance": "限建一座，100 射程变为 120"
     },
     {
       "id": "repair",
@@ -160,7 +160,7 @@
       "role": "生产",
       "cost": 260,
       "hp": 1100,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 4
       },
@@ -198,7 +198,7 @@
       "role": "救援",
       "cost": 180,
       "hp": 1100,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 1
       },
@@ -274,7 +274,7 @@
       "role": "机动",
       "cost": 190,
       "hp": 1350,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 1
       },
@@ -293,7 +293,7 @@
       "role": "航空",
       "cost": 210,
       "hp": 1050,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 2
       },
@@ -312,7 +312,7 @@
       "role": "航空",
       "cost": 230,
       "hp": 1250,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 2
       },
@@ -407,17 +407,17 @@
       "role": "侦察",
       "cost": 150,
       "hp": 850,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 3
       },
       "always": false,
       "upgrade": "fixed",
       "placement": "邻接雷达站",
-      "effect": "绑定一座相邻雷达，把识别结果共享给一个额外方向。不可再中继。",
+      "effect": "邻接雷达站时，防御塔射程提升 15%。",
       "offline": "雷达离线或迁走则共享失效，原绑定复位后恢复。",
       "visual": "细长桅杆、定向小碟",
-      "acceptance": "两站选择同方向不叠加射程"
+      "acceptance": "限建一座，离开雷达站后加成失效"
     },
     {
       "id": "intel",
@@ -464,7 +464,7 @@
       "role": "地形",
       "cost": 160,
       "hp": 1200,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 4
       },
@@ -483,7 +483,7 @@
       "role": "地形",
       "cost": 210,
       "hp": 1300,
-      "limit": 2,
+      "limit": 1,
       "unlock": {
         "clearZone": 4
       },

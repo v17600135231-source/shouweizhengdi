@@ -90,3 +90,44 @@ test('destroyed loaner does not remove the next reinforcement on settlement',()=
  assert.equal(p.run.army.at(-1),'机枪兵')
  assert.ok(!p.run.army.includes('武装吉普'))
 })
+
+test('tank tracks kill infantry on the path but spare adjacent troops and vehicles',()=>{
+ const b=setup('步枪兵','步枪兵','坦克','战斗机')
+ const [foot,side,truck,plane]=b.units
+ for(const u of b.units)u.x=224
+ side.y=14
+ const e={k:12,x:240,y:0,d:240,entryEnd:201,entryX:1,entryY:0,phase:0}
+ b.enemies.push(e)
+ assault(e,b,2,1)
+ assert.equal(foot.hp,0)
+ assert.ok(foot.spent&&b.ops.spent)
+ for(const u of [side,truck,plane])assert.equal(u.hp,u.max)
+ assert.equal(b.fallen.length,1)
+})
+
+test('a tank continues through a rifleman instead of stopping to shoot him',()=>{
+ const b=setup('步枪兵')
+ const e=attack(b,12,165)
+ for(let i=0;i<100&&!b.units[0].spent;i++)assault(e,b,.04,1)
+ assert.equal(b.units[0].hp,0)
+ assert.equal(e.target,b.targets[0])
+})
+
+test('siege boss interrupts a building attack and stops until the blocking defender dies',()=>{
+ const b=setup('步枪兵','战斗机')
+ const [u,jet]=b.units
+ u.hp=1;jet.x=140
+ const e={k:54,x:147,y:0,d:147,phase:0,hp:100,max:100,cd:.2,target:b.targets[0],review:10}
+ b.enemies.push(e)
+ for(let i=0;i<150&&u.hp;i++){
+  b.time+=.04
+  assault(e,b,.04,1)
+  assert.equal(e.target,u)
+  assert.equal(e.x,147)
+  assert.equal(e.y,0)
+ }
+ assert.equal(u.hp,0)
+ assault(e,b,.04,1)
+ assert.ok(e.x<147)
+ assert.equal(e.target,b.targets[0])
+})

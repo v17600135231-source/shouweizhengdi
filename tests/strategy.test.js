@@ -170,7 +170,7 @@ test('a full roster replaces an unselected jeep offer without rerolling other or
  win(p)
  const r=win(p)
  assert.ok(r.options.includes('jeep'))
- for(const n of [10,3,1])assert.ok(deploy(r,byName['步枪兵'],null,n))
+ for(const n of [10,5,3,1])assert.ok(deploy(r,byName['步枪兵'],null,n))
  assert.deepEqual(r.options,['funds','salvo','smoke'])
  assert.equal(chooseOrder(r,'jeep'),false)
  assert.ok(chooseOrder(r,'salvo'))

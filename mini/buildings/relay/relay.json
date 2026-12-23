@@ -3,7 +3,7 @@
   "name": "信号中继站",
   "cost": 150,
   "hp": 850,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 3
   },

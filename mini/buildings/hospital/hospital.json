@@ -3,7 +3,7 @@
   "name": "战地医院",
   "cost": 180,
   "hp": 1100,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 1
   },

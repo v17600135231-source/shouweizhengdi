@@ -63,9 +63,12 @@ export function fieldCamera(world){
   range=target;dirty=true
  }
  function reset(){flyTo(mid,0,home,wrap(angle),.52)}
- function focus(tx,tz){
+ function focus(tx,tz,immediate=false){
   const factor=limit/Math.max(limit,Math.hypot(tx-mid,tz))
-  flyTo(mid+(tx-mid)*factor,tz*factor,distance,0,.22)
+  tx=mid+(tx-mid)*factor;tz*=factor
+  if(!immediate)return flyTo(tx,tz,distance,0,.22)
+  stop()
+  x=tx;z=tz;dirty=true
  }
  function update(ms,resized){
   if(!dirty&&!resized)return false
@@ -117,5 +120,5 @@ export function fieldCamera(world){
   return dirty
  }
  function bounds(radius){pin.limit=limit=radius;dirty=true}
- return {bounds,begin,move,end,wheel,reset,focus,stop,update,get range(){return range},get moving(){return dirty},get touching(){return active}}
+ return {bounds,begin,move,end,wheel,reset,focus,stop,update,get x(){return x},get z(){return z},get range(){return range},get moving(){return dirty},get touching(){return active}}
 }

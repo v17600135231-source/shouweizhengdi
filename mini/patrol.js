@@ -57,12 +57,19 @@ export function patrol(f,k,dt,target=null,aircraft=null,unit=null,bound=228){
   let gx=f.gx,gz=f.gz
   if(active){
    // Separate approach lanes and standoff distances, even against a lone target.
-   const a=f.phase+f.slot*.11,offset=attach?0:jet?27+f.slot%3*5:46+f.slot%4*7
+   const line=role==='strafe'||role==='carpet'||role==='stealth'||role==='fighter'
+   const a=f.phase+f.slot*.11,offset=attach?0:line?4+f.slot%3*2:jet?27+f.slot%3*5:46+f.slot%4*7
    gx=target.x+offset*Math.cos(a)
    gz=target.y*17/15+offset*Math.sin(a)
   }
   const dx=gx-f.x,dz=gz-z,d2=dx*dx+dz*dz
-  if(active&&jet&&d2<22**2&&!(f.passUntil>t))f.passUntil=t+.68+f.slot%4*.09
+  if(active&&jet&&d2<22**2&&!(f.passUntil>t))
+   f.passUntil=t+(role==='carpet'?1.85:role==='strafe'?1.15:.68)+f.slot%4*.09
+  // A close crossing without a firing solution needs a fresh approach.
+  if(active&&jet&&!attach&&!(f.passUntil>t)&&!(unit?.passEnd>unit?.clock)){
+   const along=dx*Math.cos(f.yaw)+dz*Math.sin(f.yaw)
+   if(along<0&&d2<85**2)f.passUntil=t+(role==='carpet'?1.7:1.05)
+  }
   const passing=active&&jet&&!attach&&f.passUntil>t
   let heading=passing?f.yaw:Math.atan2(dz,dx)
   if(aircraft&&t>1.4){
@@ -78,11 +85,13 @@ export function patrol(f,k,dt,target=null,aircraft=null,unit=null,bound=228){
    }
    heading+=clamp(steer,1.2)
   }
-  if(active&&!jet&&d2<9)heading=Math.atan2((target.y-f.y)*17/15,target.x-f.x)
+  if(active&&!jet&&d2<24**2)heading=Math.atan2((target.y-f.y)*17/15,target.x-f.x)
   if(f.x*f.x+z*z>bound**2)heading=Math.atan2(-z,-f.x)
   if(unit?.passEnd>unit?.clock)heading=unit.pass
   const delta=heading-f.yaw
-  const turn=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*2.6,attach?4.5:jet?1.55*(f.turn||1):1.9)
+  const attackRun=active&&(role==='fighter'||role==='carpet'||role==='strafe'||role==='stealth')
+  const turn=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*(attackRun?4:2.6),
+   attach?4.5:jet?(attackRun?2:1.55)*(f.turn||1):1.9)
   const climb=ease(t/1.15)
   const cruise=(jet?67:37)*(f.pace||1)*(1+.08*Math.sin(t*.74+f.phase)+f.slot%5*.024)
   const approach=active&&(!jet||attach)?Math.min(1,Math.sqrt(d2)/34):1

@@ -189,3 +189,23 @@ test('retired structures refund recorded spend once without closing an owned til
  assert.equal(migrateBuildings(p),false)
  assert.equal(run.cash,632)
 })
+
+test('unique facilities reject duplicates even in sandbox and can be rebuilt after loss',()=>{
+ const multi={mine:3,repair:2,supply:2,fire:2}
+ for(const d of catalog.ids.values()){
+  assert.equal(d.limit,multi[d.id]??1,d.name)
+  if(d.limit!==1)continue
+  const r=setup(),item=byName[d.name]
+  r.sandbox=true
+  build(r,0,d.name)
+  assert.equal(need(r,item,1),'建造上限 1',d.name)
+  assert.equal(deploy(r,item,1),false)
+  r.land[0]={level:1,name:''}
+  build(r,1,d.name)
+ }
+ const r=setup()
+ build(r,0,'雷达站')
+ const cash=r.cash
+ assert.equal(deploy(r,byName.雷达站,1),false)
+ assert.equal(r.cash,cash)
+})

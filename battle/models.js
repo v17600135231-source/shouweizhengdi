@@ -283,7 +283,7 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
    (u.bankBody||0)+Math.sin(p*.91)*.012):group(root,0,0,0,-yaw)
   if(u.spec?.hull)return fleetModel(u,time,body,kit,rigid,group,position,yaw,aim,kick)
   if(invaderModels[k])return invaderModels[k](u,time,body,kit,rigid,group,position,small?'Far':lod,kick,icon)
-  const {hip,prone,h,length}=rig(u,icon)
+  const {hip,prone,h,length,brace}=rig(u,icon)
   const {box,ball,tube,rod,plate}=kit(body)
   function helmet(parent,x,y,z,scale=1){
    const head=group(parent,x,y,z)
@@ -375,12 +375,16 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
   }
   if(k<11||k===15){
    const rocket=k===9||k===15,shield=k===10
-   const breath=.55*Math.sin(time*2.6+(u.breath||0))*(1-g)
-   const lean=prone*20+4+g*3-kick*2,level=hip+5+breath
-   const sway=g*Math.sin(p)*1.75
-   const twist=g*.085*Math.sin(p)+Math.max(-.1,Math.min(.1,(u.turn||0)*.018))
-   const sy=level+23-prone*18,shoulder=[lean,sy,8.8+sway]
-   const torso=group(body,0,level,sway,twist,-Math.atan2(lean,sy-level),-.035*g*Math.sin(p))
+   const ready=u.ready??1,carry=(1-ready)*(1-prone)
+   const breath=.38*Math.sin(time*2.6+(u.breath||0))*(1-g)
+   const lean=prone*20+3.2+g*2.8+brace*(rocket?1.3:shield?3.4:k===7?4.8:2.6)-kick*1.35
+   const level=hip+5+breath,step=g*Math.sin(p)
+   const sway=step*1.25
+   const twist=step*.09-(shield?.18:rocket?.055:.14)*(1-prone)+Math.max(-.1,Math.min(.1,(u.turn||0)*.018))
+   const reachX=9*Math.sin(twist),reachZ=9*Math.cos(twist)
+   const sy=level+Math.sqrt(Math.max(1,23*23-lean*lean))-prone*14
+   const shoulder=[lean+reachX,sy,reachZ+sway]
+   const torso=group(body,0,level,sway,twist,-Math.atan2(lean,sy-level),-.035*step)
    const vest=kit(torso)
    rigid('vest'+lod,torso,()=>{
     vest.plate(dark,0,10,0,16,26,22);vest.box(armor,2,13,0,11,18,20)
@@ -400,18 +404,19 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
     }
    })
    const reload=u.reload?Math.sin(Math.PI*u.reload/u.reloadTime):0
-   const tilt=(u.elevation||0)-reload*.38-(rocket?.025:.17)*g
+   const tilt=(u.elevation||0)-reload*.38+(rocket?.06:shield?-.12:k===8?-.26:-.32)*carry
+    +kick*(rocket?.016:k===7?.055:.032)+step*.025*carry
    const stock=group(body,...shoulder,yaw-aim,tilt)
    const offset=rocket?9:shield?18:13
    const weapon=group(stock,offset,rocket?7.4:1,0)
    const gunKit=kit(weapon)
    const local=localGrip.copy(body).invert().multiply(weapon)
    const grip=(x,y,z)=>position.set(x,y,z).applyMatrix4(local).toArray()
-   const neck=[lean+3+prone*5,sy+5,sway-1.5]
+   const neck=[lean+2+prone*5+brace,sy+5,sway+(rocket?-2:brace*1.8)]
    rod(dark,[lean-1,sy-3,sway],neck,8.1,'limb')
    if(!far)ball(armor,lean,sy-1,sway,12,7,17)
    if(!far)ball(dark,lean+1,sy+1,sway,10,5.4,11)
-   const head=group(body,neck[0]+1,sy+(rocket?11:9.4),sway+(rocket?-3:0),yaw-aim,tilt*.55,.12)
+   const head=group(body,neck[0]+1,sy+(rocket?12:10.7)-brace*1.5,neck[2],yaw-aim,tilt*.28-brace*.08,rocket?-.08:.09*ready)
    helmet(head,0,0,0,.49)
    const barrel=length-offset
    if(rocket)rigid('launcherStock'+k+lod,weapon,()=>{
@@ -435,7 +440,7 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
    }
    for(const s of [-1,1]){
     if(!walking){
-     const {foot,knee,ankle,roll}=legPose(s,p,g,prone,level)
+     const {foot,knee,ankle,roll}=legPose(s,p,g,prone,level,brace,u.kneel)
      rod(armor,[0,level,s*5],knee,8.8,'limb')
      rod(dark,knee,ankle,7.25,'limb')
      if(!small)ball(armor,0,level,s*5,9,9,8)
@@ -449,11 +454,12 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
      const shoe=group(body,...foot,0,roll)
      add(shoe,'boot',far?dark:0xffffff,0,0,0,1,1,1)
     }
-    const hand=shield&&s<0?[22,sy-13,-7]:s>0?grip(1,rocket?-10:-6,0):grip(rocket?12:10-reload*9,(rocket?-6:-3)-reload*6,-2)
-    const start=[lean,sy,s*9+sway],dx=hand[0]-lean,dz=hand[2]-s*9
+    const hand=shield&&s<0?[21,sy-13,-7]:s>0?grip(1,rocket?-10:-6,0):grip(rocket?12:(k===7?13:10)-reload*9,(rocket?-6:-3)-reload*6,-2)
+    const start=s>0?shoulder:[lean-reachX,sy,sway-reachZ]
+    const dx=hand[0]-start[0],dz=hand[2]-start[2]
     const span=Math.hypot(dx,dz)||1
     const [reach,drop]=joint([0,0],[span,hand[1]-sy],15,-1)
-    const elbow=[lean+dx*reach/span,sy+drop,s*9+dz*reach/span+s*3]
+    const elbow=[start[0]+dx*reach/span,sy+drop,start[2]+dz*reach/span+s*(1.6+brace*1.2)]
     if(!small)ball(dark,...elbow,7.6,7.6,7.6)
     rod(armor,start,elbow,7.2,'limb');rod(dark,elbow,hand,6.5,'limb')
     ball(team,...start,8.4,8.7,8.4)

@@ -32,7 +32,7 @@ test('actor cap fans preserve the silhouette, winding and split side normals',()
  assert.equal(actorGeometry(new BoxGeometry()).attributes.position.count,24)
 })
 
-test('all 95 combat models retain muzzle coordinates, packed normals and identical multi-draw totals',()=>{
+test('all 94 combat models retain muzzle coordinates, packed normals and identical multi-draw totals',()=>{
  const army=items.filter(x=>x.group>=2)
  const root=new Matrix4(),reference=[]
  for(const multi of [false,true]){
@@ -69,7 +69,7 @@ test('all 95 combat models retain muzzle coordinates, packed normals and identic
      }
     }
    }
-   assert.equal(triangles,far?35311:173401)
+   assert.equal(triangles,far?35076:172768)
   }
  }
 })

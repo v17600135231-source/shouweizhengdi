@@ -45,6 +45,14 @@ export function insignia(c,a,x,y,size){
   }
  }
  switch(a.id){
+  case 'expand':
+   for(const x of [-17,17,0]){
+    const y=x?0:6
+    disc(x,y-13,9,x?metal:white)
+    path([x-12,y+17,x-10,y+2,x,y-2,x+10,y+2,x+12,y+17],x?shade:t)
+   }
+   disc(20,-18,12,t);line([14,-18,26,-18],edge,4);line([20,-24,20,-12],edge,4)
+   break
   case 'surge':
    path([-32,-5,-26,-21,-13,-30,0,-33,13,-30,26,-21,32,-5,16,-10,0,-5,-16,-10],t)
    line([-16,-10,-9,10,9,10,16,-10],white)

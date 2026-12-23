@@ -94,8 +94,31 @@ export function minimap(createLayer){
   c.restore()
   return hit
  }
+ // The projected viewport is a trapezoid. Grab it at the contact point,
+ // even when the visible part is clipped by the map border.
+ function grab(camera,touch){
+  camera.stop()
+  const u=touch.start-hit.x-half,v=touch.top-hit.y-half
+  let left=false,right=false
+  for(let i=0;i<8;i+=2){
+   const j=(i+2)%8
+   const cross=(corners[j]-corners[i])*(v-corners[i+1])-(corners[j+1]-corners[i+1])*(u-corners[i])
+   if(cross<0)left=true
+   if(cross>0)right=true
+  }
+  const inside=left!==right
+  touch.originX=inside?camera.x:mid+u/scale
+  touch.originZ=inside?camera.z:v/scale
+ }
+ function drag(camera,touch,x,y){
+  const dx=x-touch.start,dy=y-touch.top
+  if(!touch.dragged&&dx*dx+dy*dy<16)return false
+  touch.dragged=true
+  camera.focus(touch.originX+dx/scale,touch.originZ+dy/scale,true)
+  return true
+ }
  function jump(camera,x,y){
   camera.focus(mid+(x-hit.x-half)/scale,(y-hit.y-half)/scale)
  }
- return {draw,jump}
+ return {draw,jump,grab,drag}
 }

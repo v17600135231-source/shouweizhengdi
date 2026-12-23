@@ -1,6 +1,7 @@
+import {detour,bodyRadius} from './terrainRoute.js'
 import {advanceIngress,advanceStride} from './ingress.js'
 import {spacingGrid,moved,separation} from './spacing.js'
-import {defender,disengage,setTarget,wound} from './engagement.js'
+import {tankRadius,defender,disengage,setTarget,wound} from './engagement.js'
 import {bend} from '../battle/region.js'
 import {rollStep} from './groundMotion.js'
 import {reload} from './fireControl.js'
@@ -92,17 +93,69 @@ function behind(e,t,targets){
  }
  return pick
 }
+// Sweep the entire movement segment in world proportions, including road travel.
 export function assault(e,b,dt,slow){
+ if(e.k!==12||!b.units?.length)return advanceEnemy(e,b,dt,slow)
+ const x=e.x,y=e.y
+ advanceEnemy(e,b,dt,slow)
+ const dx=e.x-x,dy=(e.y-y)*aspect,len=dx*dx+dy*dy
+ if(!len)return
+ for(const u of b.units){
+  if(u.item.group!==2||u.flight||u.deploying||u.spent||u.hp<=0)continue
+  const a=u.x-x,z=(u.y-y)*aspect
+  const t=Math.max(0,Math.min(1,(a*dx+z*dy)/len))
+  if((a-t*dx)**2+(z-t*dy)**2<=tankRadius**2)wound(b,u,u.hp)
+ }
+}
+
+// Look ahead along the approach to the building, not toward a previous
+// blocker. A retreating defender should open the lane without pulling the boss.
+function roadblock(e,b){
+ if(!b.units?.length)return
+ const goal=e.entryEnd!=null||e.lane!=null?null:choose(e,b.targets,clearance(e.k),false,true)
+ const dx=(goal?.x??0)-e.x,dy=((goal?.y??0)-e.y)*aspect,d=Math.hypot(dx,dy)
+ if(!d)return
+ let pick,nearest=Math.min(d,18*(e.bossScale||1))
+ for(const u of b.units){
+  if(u.flight||u.spent||u.deploying||u.hp<=0)continue
+  const x=u.x-e.x,y=(u.y-e.y)*aspect
+  const ahead=(x*dx+y*dy)/d
+  if(ahead<0||ahead>=nearest||Math.abs(x*dy-y*dx)>d*(u.item.group===2?13:19))continue
+  nearest=ahead;pick=u
+ }
+ return pick
+}
+function advanceEnemy(e,b,dt,slow){
  const {targets,enemies,r,time}=b
  const grid=spacingGrid(b)
  const march=assaultSpeed(e.k)*(e.marchRate??1)*(e.haste||1)
- if(e.entryEnd!=null){
+ const blocker=(e.boss||invader[e.k]?.boss)&&roadblock(e,b)
+ if(blocker)setTarget(e,blocker,time)
+ else if(e.blocking)setTarget(e,null,time)
+ if(blocker||e.blocking)e.blocking=!!blocker
+ if(!blocker&&e.entryEnd!=null){
+  if(!air(e.k)&&(e.bypass||e.d<=550&&!e.checkedEntry)){
+   e.checkedEntry=true
+   if(detour(b,e,e.entryX*e.entryEnd,e.entryY*e.entryEnd,march*slow,dt)){
+    if(!e.bypass){e.d=e.entryEnd;e.entryEnd=null}
+    moved(grid,e);return
+   }
+  }
   advanceIngress(e,dt,march*slow)
   moved(grid,e)
   return
  }
- // Follow the road only outside building range. No per-enemy path search.
- if(e.lane!=null&&e.d>201){
+ // A squad under fire on the approach can engage an exposed forward post.
+ if(!blocker&&e.lane!=null&&b.units?.length&&!(e.probeAt>time)){
+  e.probeAt=time+.36+(e.phase%1)*.18
+  const reach=Math.max(22,assaultRange(e.k)-padRadius)
+  const post=defender(e,b,null,reach,clearance(e.k))
+  if(post&&gap(e,post)<=reach){
+   setTarget(e,post,time);e.review=time+.4;e.lane=null
+  }
+ }
+ // Follow the road until contact or the construction plateau.
+ if(!blocker&&e.lane!=null&&e.d>201){
   const speed=march*slow,step=speed*dt
   let d=Math.max(201,e.d-step)
   const angle=e.lane*Math.PI/4+e.offset+bend(r.zone,e.lane,d)
@@ -132,7 +185,7 @@ export function assault(e,b,dt,slow){
   e.lane=null
  }
  // A fully built outer ring can extend into the nominal spawn circle.
- if(e.review==null&&Math.hypot(e.x,e.y*aspect)>=190){
+ if(!blocker&&e.review==null&&Math.hypot(e.x,e.y*aspect)>=190){
   const radius=clearance(e.k)
   while(obstructed(targets,e.x,e.y,radius)){
    e.x*=1.025;e.y*=1.025
@@ -147,7 +200,7 @@ export function assault(e,b,dt,slow){
  // The building stand-off includes its deck. Ground troops have smaller footprints.
  const unitRange=flying||e.k===15?buildingRange:Math.max(22,buildingRange-padRadius)
  const drop=disengage(e,b,unitRange)
- if(drop||!e.target||e.target.hp<=0||time>=e.review){
+ if(!blocker&&(drop||!e.target||e.target.hp<=0||time>=e.review)){
   if(drop||!e.charge||!(e.target?.hp>0)){
    const building=choose(e,targets,radius,flying,large)
    const next=defender(e,b,building,unitRange,radius)??building
@@ -163,7 +216,7 @@ export function assault(e,b,dt,slow){
  let heading=Math.atan2(dy,dx)
  const spec=invader[e.k]
  const rage=e.k===18&&e.hp<=e.max*.5||e.k===22&&e.stage===2
- e.moving=d>range+.01
+ e.moving=!blocker&&d>range+.01
  if(spec&&e.moving){
   e.charge=e.k===45?Math.min(.95,(e.charge||0)+dt/(1+(e.jam||0))):0
  }
@@ -178,6 +231,16 @@ export function assault(e,b,dt,slow){
    }
   }
   const speed=slow*march*(rage?1.55:1)
+  if(!flying&&(e.bypass||e.d>196||Math.abs(t.x)>196||Math.abs(t.y)>170)){
+   if(e.bypassTarget!==t){e.bypass=null;e.bypassTarget=t;e.pathCheck=0}
+   if(e.bypass||!(e.pathCheck>time)){
+    e.pathCheck=time+.45
+    const fraction=Math.max(0,1-range/d)
+    if(detour(b,e,e.x+dx*fraction,e.y+dy*fraction/aspect,speed,dt)){
+     moved(grid,e);return
+    }
+   }
+  }
   const turn=Math.max(-.65,Math.min(.65,side))
   const step=truck?rollStep(e,dt,d-range,speed,true,turn*.35):Math.min(d-range,dt*speed)
   // If a neighbour blocks the direct approach, try both tangents.
@@ -185,7 +248,7 @@ export function assault(e,b,dt,slow){
    if(attempt===1&&!turn)continue
    const offset=attempt===0?turn:attempt===1?0:(attempt===2?1:-1)*(e.flank||1)*1.38
    const x=e.x+step*Math.cos(heading+offset),y=e.y+step*Math.sin(heading+offset)/aspect
-   if(obstructed(targets,x,y,radius))continue
+   if(obstructed(targets,x,y,radius)||!flying&&b.terrain?.blocked(x,y*aspect,bodyRadius(e)))continue
    e.x=x;e.y=y;heading+=offset
    advanceStride(e,step)
    e.phase+=step*((e.k<11||e.k===15) ? .529 : .45)
@@ -195,11 +258,11 @@ export function assault(e,b,dt,slow){
  }else{
   e.drive=0
   // Slide along the firing arc when another unit crowds this position.
-  const turn=!e.charge&&d>.001?separation(grid,enemies,e,dx,dy,large,0):0
+  const turn=!blocker&&!e.charge&&d>.001?separation(grid,enemies,e,dx,dy,large,0):0
   if(d>.001&&!e.charge&&Math.abs(turn)>.2){
    const a=heading+Math.max(-12,Math.min(12,turn*2))*dt/d
    const x=t.x-d*Math.cos(a),y=t.y-d*Math.sin(a)/aspect
-   if(!obstructed(targets,x,y,radius)){
+   if(!obstructed(targets,x,y,radius)&&(flying||!b.terrain?.blocked(x,y*aspect,bodyRadius(e)))){
     e.x=x;e.y=y;heading=a;e.d=Math.hypot(x,y)
    }
   }

@@ -61,3 +61,24 @@ test('armor accelerates, brakes and changes heading at a bounded rate',()=>{
  assert.equal(u.route.length,0)
  assert.ok(peak>.5&&last<.25&&bank>0)
 })
+
+import {footBlend} from '../battle/rig.js'
+import {legPose} from '../battle/march.js'
+test('infantry ease into the baked walk and brace on two planted feet',()=>{
+ for(const hz of [30,60,120]){
+  const u={moving:true}
+  assert.ok(footBlend(u,1/hz)>0&&u.strideWeight<1)
+  for(let i=0;i<hz*.15;i++)footBlend(u,1/hz)
+  assert.equal(u.strideWeight,1)
+  u.moving=false
+  for(let i=0;i<hz*.12;i++)footBlend(u,1/hz)
+  assert.equal(u.strideWeight,0)
+ }
+ for(const k of [6,7,8,9,10,15]){
+  const {hip,brace}=rig({k,ready:1})
+  assert.ok(hip<rig({k,ready:0}).hip)
+  const left=legPose(-1,0,0,0,hip+5,brace),right=legPose(1,0,0,0,hip+5,brace)
+  assert.equal(left.foot[1],right.foot[1])
+  assert.ok(left.foot[0]-right.foot[0]>=20)
+ }
+})

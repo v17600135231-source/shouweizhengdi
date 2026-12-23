@@ -35,7 +35,7 @@ export function renderQueues(){
   u.hit=false;u.mini=false;u.cloaked=false;u.tilt=false
   u.spec=null;u.k=k;u.x=x;u.y=y;u.t=t;u.phase=phase;u.yaw=u.direction=yaw
   u.alt=alt;u.facing=Math.cos(yaw)>0?1:-1
-  u.gait=t;u.stance=u.breath=u.flash=0
+  u.gait=t;u.stance=u.breath=u.flash=u.elevation=u.kneel=0;u.ready=1
   u.bankBody=u.pitchBody=0;u.bank=u.pitch=undefined;u.queued=false;u.tip=null;u.flightKey=null
   return u
  }

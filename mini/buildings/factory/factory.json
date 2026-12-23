@@ -3,7 +3,7 @@
   "name": "战车工厂",
   "cost": 220,
   "hp": 1800,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 0
   },

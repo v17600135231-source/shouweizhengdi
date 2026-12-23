@@ -2,6 +2,7 @@ import {air} from '../battle/catalog.js'
 
 // Spatial buckets are rebuilt only on steps that actually need a decision.
 // A unit can appear in just one bucket. Reuse the links on the unit itself.
+export const tankRadius=10
 const aspect=17/15,cellSize=144
 const key=(x,y)=>(x&7)|((y&7)<<3)
 const isBomber=e=>e.bomber||e.k===48
@@ -82,10 +83,19 @@ export function defender(e,b,building,range,radius){
    const x=u.x-e.x,y=(u.y-e.y)*aspect,d2=x*x+y*y
    if(d2>limit*limit)continue
    const d=Math.sqrt(d2),armor=u.item.group===3
+   // A tank keeps rolling toward its objective when infantry stand in its tracks.
+   if(e.k===12&&!armor&&building){
+    const dx=building.x-e.x,dy=(building.y-e.y)*aspect
+    if(dx*x+dy*y>=0&&d<=bd&&Math.abs(dx*y-dy*x)<=tankRadius*bd)continue
+   }
    const retaliate=e.attacker===u&&e.attackedAt+1.5>b.visualTime
    if(ambush&&!retaliate&&d>32)continue
    if(ground&&d>bd+8&&!retaliate)continue
    let bonus=retaliate?24:0
+   // Finish a nearby wounded defender. Raiders and marksmen disrupt support
+   // crews instead of chasing another tank when the front line is exposed.
+   if(d<=range)bonus+=Math.max(0,.6-u.hp/u.max)*26
+   if((ambush||sniper(e.k))&&(u.item.medic||u.item.mechanic||u.item.boost||u.item.repair))bonus+=24
    if(gunner(e.k)&&!armor)bonus+=25+Math.min(24,crowd(b,u,true)*8)
    if(sniper(e.k))bonus+=Math.min(42,(u.item.range||0)*.12+(u.item.damage||0)*.18)
    if((e.k===9||e.k===12||e.k===35)&&armor)bonus+=42

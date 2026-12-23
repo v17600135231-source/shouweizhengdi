@@ -174,13 +174,12 @@ test('foundry retries deferred escorts after the active combat budget frees up',
 test('forecast, radar and intermission include flanks, wrap north and never modify spawn slots',async()=>{
  const {forecast}=await import('../mini/campaign.js')
  const p=fresh();p.sandbox=true;enter(p,0)
- p.run.army=['预警机']
+ p.run.land[0]={name:'雷达站',level:1}
  const attack=p.run.mission.attack
  attack[0]=[[7],[31]]
  attack[1]=[[7,2],[6,37,38]]
  assert.deepEqual(forecast(p.run).axes,[0])
  const b=battle(p.run)
- b.units[0].flight.age=2
  b.step(.04)
  assert.deepEqual(b.earlyAxes,[7,3,0])
  assert.equal(b.enemies[0].a,7.75*Math.PI/4)

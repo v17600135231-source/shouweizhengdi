@@ -33,37 +33,55 @@ defenses.forEach((d,i)=>add(1,d.name,d.target==='空中'?6:5,d.cost,d.info,{
  blast:!!d.radius,boost:d.mode==='boost',armor:d.mode==='pierce',
  ...(d.level?{source:'雷达站',facilitySource:'radar',level:d.level}:{})
 }))
+const vehicleSlots={11:2,12:4,13:3,14:3,16:4}
+// Player-only tuning. Enemy waves continue to use the shared modern table.
+const playerWeapons={
+ 步枪兵:{period:.36},
+ 狙击兵:{damage:96,period:2.25,range:211,sniper:true,stationary:true,info:'远距蹲射 · 近敌时自动转移'},
+ 机枪兵:{period:.14,info:'中距持续压制'},
+ 火箭兵:{damage:82,period:2.45,range:124},
+ 坦克:{period:2.6,range:130},
+ 战斗机:{damage:48,period:.15}
+}
 modern.forEach(([name,cost,hp,d,r,t],i)=>{
  const k=i+6
  add(vehicle(k)?3:2,name,k+5,cost,'由'+plans[required(k)].name+'部署',{
   ...(k===13?{role:'hover',info:'近距悬停压制，命中地面敌人减速 35%'}:
-     k===16?{role:'fighter',info:'优先缠斗敌机，对空伤害提高 30%'}:{}),
-  health:hp,guard:k===10?hp:0,factory:plans[required(k)].name,target:k===15?'空中':air(k)?'全域':'地面',
+     k===16?{role:'fighter',info:'优先缠斗 · 对空伤害 +30%，对地 −22%'}:{}),
+  population:vehicleSlots[k]??1,health:hp,guard:k===10?hp:0,factory:plans[required(k)].name,target:k===15?'空中':air(k)?'全域':'地面',
   ...(k===15?{info:'对空直击增伤 15%，爆炸波及附近敌机'}:{}),
   ...(k===9?{armor:true,info:'优先打击地面装甲，命中装甲增伤 30%'}:{}),
   // Player fire intervals are independent of the shared enemy weapon table.
-  damage:d,period:k===16?.23:k===6?.36:t,range:Math.round(65+r*.13),blast:[9,12,15].includes(k)
+  damage:d,period:t,range:Math.round(65+r*.13),blast:[9,12,15].includes(k),...playerWeapons[name]
  })
 })
 items.push(...specialists)
-const squadCost={兵工厂:[2,2,3,5],训练中心:[2,2,3,4]}
 for(const t of fleet){
  if(t.source)t.facilitySource=catalog.names.get(t.source).id
  items.push(t)
 }
-for(const [source,group,icons,costs] of [
- ['兵工厂',2,[11,12,13,15],[110,160,210,330]],
- ['训练中心',2,[15,11,14,13],[135,170,230,310]],
+// Distinguish the two-slot weapons by reach, cadence, protection and target.
+const advancedInfantry={
+ 脉冲步兵:{damage:22,period:.32,range:116,health:155,target:'全域',info:'中距脉冲连射 · 可对空'},
+ 磁轨射手:{damage:152,period:2.25,range:176,health:100,target:'地面',armor:true,info:'远距穿甲 · 对地面装甲伤害提高 30%'},
+ 相位突击兵:{damage:42,period:.55,range:111,health:205,target:'地面',blast:true,splash:132,pace:1.25,info:'高速突进 · 近距小范围压制'},
+ 重装外骨骼兵:{damage:144,period:1.6,range:138,health:355,target:'地面',blast:true,pace:.8,info:'重甲慢行 · 范围轰击'},
+ 护盾卫士:{damage:28,period:.62,range:101,guard:395,target:'地面',info:'高防护 · 分担附近设施受到的伤害'},
+ 纳米医疗兵:{heal:true,info:'每秒修复基地 14 点'},
+ 重力控制兵:{slow:true,info:'来敌减速 25% · 不叠加'},
+ 蜂群指挥官:{boost:true,info:'全军伤害增加 20% · 不叠加'}
+}
+for(const [source,icons,costs] of [
+ ['兵工厂',[11,12,13,15],[110,160,210,330]],
+ ['训练中心',[15,11,14,13],[135,170,230,310]],
 ]){
  lines[source].split(' ').forEach((name,j)=>{
-  const heal=name==='纳米医疗兵',boost=name==='蜂群指挥官',slow=name==='重力控制兵'
-  add(group,name,icons[j],costs[j],
-   heal?'每秒修复基地 14 点':boost?'全军伤害增加 20% · 不叠加':slow?'来敌减速 25% · 不叠加':j>=2?'范围打击敌军':'自动拦截来敌',
-   {source,population:squadCost[source]?.[j],facilitySource:catalog.names.get(source).id,level:j+2,factory:source,heal,boost,slow,
-    damage:heal||boost||slow?0:Math.round(costs[j]*.42),blast:j>=2})
+  const stats=advancedInfantry[name]
+  add(2,name,icons[j],costs[j],stats.info,{
+   source,population:2,facilitySource:catalog.names.get(source).id,level:j+2,factory:source,damage:0,...stats})
  })
 }
-export const slotsFor=(r,t)=>r.sandbox&&t.group===3?1:t.population||1
+export const slotsFor=(r,t)=>t.population||1
 export const population=r=>r.army.reduce((n,name)=>n+slotsFor(r,byName[name]),0)
 export const byName=Object.fromEntries(items.map(x=>[x.name,x]))
 if(Object.keys(byName).length!==items.length)throw Error('建筑名称与现有图鉴冲突')

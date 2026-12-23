@@ -61,7 +61,7 @@ test('plumes share a bounded draw, clip offscreen and never transfer to a reused
 test('combat symbols use outlined shapes without text or font dependencies',()=>{
  let depth=0,strokes=0
  const ctx={save(){depth++},restore(){depth--},stroke(){strokes++},translate(){},rotate(){},beginPath(){},moveTo(){},lineTo(){},arc(){},closePath(){},bezierCurveTo(){}}
- for(const id of ['bomb','return','fuel','smoke','hidden','seen','clock'])signal(ctx,id,5,7,'#fff')
+ for(const id of ['fuel','smoke','hidden','seen','clock'])signal(ctx,id,5,7,'#fff')
  assert.equal(depth,0)
- assert.equal(strokes,14)
+ assert.equal(strokes,10)
 })

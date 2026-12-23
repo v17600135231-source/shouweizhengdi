@@ -43,16 +43,17 @@ test('first wave is outside even at double speed and a camera change does not te
  const e=b.enemies[0]
  assert.ok(e.d>201)
  assert.ok(!view.containsPoint(new Vector3(mid+e.x/.17,70,e.y/.15)))
- const before=e.d
- lens(760,2.4,7800,1000,1000)
- b.step(.04)
  const step=assaultSpeed(e.k)*.04
- assert.ok(Math.abs(before-e.d-step)<1e-8)
- const ticks=Math.ceil((e.d-e.entryEnd)/step)
- for(let i=0;i<ticks;i++){
-  const distance=e.d
+ lens(760,2.4,7800,1000,1000)
+ // Measure actual distance along the detour. A tangent need not shorten
+ // the radial distance by a full step.
+ for(let i=0;i<1500&&e.entryEnd!=null;i++){
+  const x=e.x,z=e.y*17/15
   b.step(.04)
-  assert.ok(Math.abs(e.d-Math.max(201,distance-step))<1e-8)
+  const moved=Math.hypot(e.x-x,e.y*17/15-z)
+  if(!i)assert.ok(Math.abs(moved-step)<1e-8)
+  assert.ok(moved<=step+1e-8)
+  assert.ok(!b.terrain.crosses(x,z,e.x,e.y*17/15,7))
  }
  assert.equal(e.entryEnd,null)
  assert.equal(e.d,201)

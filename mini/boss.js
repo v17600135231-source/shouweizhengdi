@@ -1,3 +1,4 @@
+import {clearSpawn} from './terrainRoute.js'
 import {invader} from '../battle/enemies/catalog.js'
 
 export function startBoss(b,e,final){
@@ -14,7 +15,6 @@ export function startBoss(b,e,final){
  e.dropAt=b.time+1.8
  e.waves=0
  b.boss=e
- b.play?.('alert')
 }
 
 // Resolve threshold crossings on the hit itself, including overkill. Healing
@@ -41,6 +41,7 @@ export function bossTick(b,e,dt){
   const hp=invader[17].hp*e.max/e.boss.hp
   const d=Math.max(201,e.d)
   b.enemies.push({k:17,summoned:true,hp,max:hp,phase:e.phase,a,d,x:d*Math.cos(a),y:d*Math.sin(a)*15/17})
+  clearSpawn(b,b.enemies.at(-1))
   e.waves++
   e.dropAt=b.time+5
   b.play?.('deploy')

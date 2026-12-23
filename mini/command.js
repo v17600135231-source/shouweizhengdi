@@ -1,3 +1,4 @@
+import {obstacles} from '../battle/obstacles.js'
 import {water} from '../battle/region.js'
 import {follow} from './groundMotion.js'
 import {padRadius} from './board.js'
@@ -13,7 +14,7 @@ export function insideLoop(points,x,y){
 }
 
 // Path search runs on orders only. Use the same circular footprint as the formation.
-export function routeGrid(targets,size,extent=250,coast=false){
+export function routeGrid(targets,size,extent=250,coast=false,terrain=null){
  const stride=10,center=Math.ceil(extent/stride),width=2*center+1
  const X=i=>(i%width-center)*stride,Z=i=>(Math.floor(i/width)-center)*stride
  const open=new Uint8Array(width*width),radius=padRadius+size
@@ -21,10 +22,12 @@ export function routeGrid(targets,size,extent=250,coast=false){
   const x=X(i),z=Z(i)
   if(coast&&water(x/.17,z/.17))continue
   if(extent>250&&x*x+z*z>extent*extent)continue
+  if(terrain?.blocked(x,z,size+1))continue
   open[i]=1
   for(const t of targets)if(t.hp>0&&(x-t.x)**2+(z-t.y*17/15)**2<(radius+1)**2){open[i]=0;break}
  }
  function clear(x,z,u,v){
+  if(terrain?.crosses(x,z,u,v,size))return false
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz||1
   if(coast&&Math.max(x,u)>217){
    const count=Math.ceil(Math.sqrt(d)/5)
@@ -37,6 +40,7 @@ export function routeGrid(targets,size,extent=250,coast=false){
   return true
  }
  const parent=new Int16Array(open.length),q=new Int16Array(open.length)
+ const offsets=[-1,1,-width,width]
  return (unit,goal,places)=>{
   const x=unit.x,z=unit.y*17/15
   // Open ground is common beyond the base. Skip flood fill for a clear order.
@@ -46,23 +50,32 @@ export function routeGrid(targets,size,extent=250,coast=false){
     &&!places.some(p=>(u-p.x)**2+(v-p.y*17/15)**2<(size+p.size)**2))
     return [{x:u,y:v*15/17,size}]
   }
+  // Only the 7x7 neighbourhood can satisfy the 30-unit entry radius.
   let start=-1,dist=Infinity
-  for(let i=0;i<open.length;i++)if(open[i]){
-   const d=(X(i)-x)**2+(Z(i)-z)**2
-   if(d<dist&&d<=900&&clear(x,z,X(i),Z(i))){start=i;dist=d}
+  const cx=center+Math.round(x/stride),cz=center+Math.round(z/stride)
+  for(let row=Math.max(0,cz-3);row<=Math.min(width-1,cz+3);row++){
+   for(let col=Math.max(0,cx-3);col<=Math.min(width-1,cx+3);col++){
+    const i=row*width+col
+    if(!open[i])continue
+    const d=(X(i)-x)**2+(Z(i)-z)**2
+    if(d<dist&&d<=900&&clear(x,z,X(i),Z(i))){start=i;dist=d}
+   }
   }
   if(start<0)return null
   parent.fill(-1)
   parent[start]=start;q[0]=start
+  const nearest=(Math.round(goal.x/stride)*stride-goal.x)**2+
+   (Math.round(goal.y*17/15/stride)*stride-goal.y*17/15)**2
   let tail=1,end=-1,best=Infinity
   for(let head=0;head<tail;head++){
    const i=q[head],u=X(i),v=Z(i)
    const score=(u-goal.x)**2+(v-goal.y*17/15)**2
    if(score<best&&!places.some(p=>(u-p.x)**2+(v-p.y*17/15)**2<(size+p.size)**2)){
     end=i;best=score
-    if(!score)break
+    if(score<=nearest+1e-8)break
    }
-   for(const j of [i-1,i+1,i-width,i+width]){
+   for(let k=0;k<4;k++){
+    const j=i+offsets[k]
     if(open[j]&&parent[j]<0&&Math.abs(X(j)-u)<=stride){
      parent[j]=i;q[tail++]=j
     }
@@ -130,7 +143,7 @@ export function pursue(b,radar){
 }
 
 export function issue(b,ids,goal,focus=null,onMove,radar){
- if(!b||b.reviewPerks||b.draft||b.finishing||b.lost||b.won||!Number.isFinite(goal?.x)||!Number.isFinite(goal?.y))return 0
+ if(!b||b.refit||b.reviewPerks||b.draft||b.finishing||b.lost||b.won||!Number.isFinite(goal?.x)||!Number.isFinite(goal?.y))return 0
  if(focus&&(!b.enemies.includes(focus)||focus.hp<=0))return 0
  radar??=rangeFactor(b)
  const extent=b.area?.spawn??201
@@ -140,6 +153,7 @@ export function issue(b,ids,goal,focus=null,onMove,radar){
  for(const u of b.units)if(!u.flight&&!selected.has(u.army))places.push(u.route?.[0]??u)
  for(const u of b.units){
   if(!selected.has(u.army)||u.deploying||u.offline)continue
+  u.fallback=false
   const k=u.item.icon-5
   if(u.flight){
    if(u.flight.age<0)continue
@@ -161,7 +175,7 @@ export function issue(b,ids,goal,focus=null,onMove,radar){
     places.push(u);total++;continue
    }
    const size=vehicle(k)?16:8
-   const routeFor=plans[size]??=routeGrid(b.targets,size,Math.max(250,extent+12),b.area?.style===3)
+   const routeFor=plans[size]??=routeGrid(b.targets,size,Math.max(250,extent+12),b.area?.style===3,b.terrain??obstacles(b.r?.zone))
    const route=routeFor(u,goal,places)
    if(!route){places.push(u);continue}
    if(focus){u.focusX=goal.x;u.focusY=goal.y;u.reviewAt=b.time+.5}
@@ -175,5 +189,5 @@ export function issue(b,ids,goal,focus=null,onMove,radar){
 
 export function advance(u,dt,mobility=0){
  const truck=vehicle(u.item.icon-5)
- follow(u,dt,(truck?35:23)*(u.march||1)*(1+mobility/100),truck,u.army)
+ follow(u,dt,(truck?35:u.fallback?33:23)*(u.march||1)*(1+mobility/100),truck,u.army)
 }

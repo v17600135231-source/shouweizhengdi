@@ -1,3 +1,4 @@
+import {obstacles} from './obstacles.js'
 import {water} from './region.js'
 import {landscape,paintSurface} from './landscape.js'
 import {terrainVisibility,shadowVisibility} from './visibility.js'
@@ -136,7 +137,7 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
   const x=rand()*5500-350,z=rand()*3000-1500
   if(Math.abs(z)<half-65&&rand()<.85||onRoad(x,z,116))continue
   if(i%4===0){
-   const d=rand()*(Math.abs(z)>half?68:9)+3
+   const d=rand()*9+3
    add(stone,i%3?0x897b66:0x655e52,x,0,z,d*1.5,d,d,rand())
   }else for(let j=0;j<(mobile?1:3);j++)add(tree,j%2?0x848343:0xb1a25d,x+j*3,3,z,4,6+rand()*11,5,rand(),j*.4-.4)
  }
@@ -148,7 +149,7 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
    const x=mid+side*(420+j*310),z=sign*(1070+rand()*80)
    for(let n=0;n<11;n++){
     const a=x+rand()*195-90,b=z+rand()*110-55,r=rand()*68+22
-    if(n%3===0)add(stone,0x796c57,a,0,b,r*1.4,r,r,rand())
+    if(n%3===0)rand()
     else {
      add(pole,0x574131,a,r*.5,b,6,r,6)
      add(shrub,0xffffff,a,0,b,r,r,r)
@@ -163,23 +164,16 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
    add(box,0xf6cf72,mid+x,38,s*94,16,8,15)
   }
  }
- // A few modular blocks outside the asphalt, sharing the existing box batch.
- if(style===4)for(let i=0;i<64;i++){
-  const a=i*2.4,r=1640+rand()*1320,x=mid+r*Math.cos(a),z=r*Math.sin(a)
-  if(onRoad(x,z,218))continue
-  const h=85+rand()*155
-  add(box,0x616769,x,h*.5-24,z,162,h+48,136)
-  add(box,0xb9b5a3,x,h+4,z,167,9,142)
-  add(box,0x444d52,x-28,h+16,z,56,18,43)
-  for(let j=28;j<h-10;j+=38)add(box,0x263a45,x,j,z,164,13,138)
- }
- // Low rock outcrops frame the approaches without hiding the central grid.
- for(let i=0;i<105;i++){
-  const angle=rand()*Math.PI*2,r=1530+rand()*1200
-  const x=mid+r*Math.cos(angle),z=r*Math.sin(angle)
-  const size=80+rand()*215
-  if(onRoad(x,z,245))continue
-  add(stone,[0x908265,0xbc7350,0xc9d5da,0x738987,0x777677,0x737667][style],x,-6,z,size*1.2,size*.88,size,angle)
+ // Solid scenery is shared with the navigation layer, independent of device LOD.
+ for(const prop of obstacles(zone,onRoad).list){
+  const {worldX:x,worldZ:z,size,angle}=prop
+  if(prop.city){
+   const h=size
+   add(box,0x616769,x,h*.5-24,z,162,h+48,136)
+   add(box,0xb9b5a3,x,h+4,z,167,9,142)
+   add(box,0x444d52,x-28,h+16,z,56,18,43)
+   for(let j=28;j<h-10;j+=38)add(box,0x263a45,x,j,z,164,13,138)
+  }else add(stone,[0x908265,0xbc7350,0xc9d5da,0x738987,0x777677,0x737667][style],x,-6,z,size*1.2,size*.88,size,angle)
  }
  ellipses?.finish()
  const cullers=[]

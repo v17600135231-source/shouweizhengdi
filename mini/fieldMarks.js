@@ -94,14 +94,10 @@ function footprint(c,x,y,r){
  }
  stroke(c,ice,2.1);c.restore()
 }
-export function selectedUnit(c,view,u,t){
+export function selectedUnit(c,view,u){
  const [x,y,z=.48]=view.screen(u,true)
- const s=Math.max(.81,Math.min(1.65,z/.48))
- if(u.flight)brackets(c,x,y,16*s)
- else footprint(c,x,y,(vehicle(u.item.icon-5)?16:10)*s)
- const top=y-(u.flight?23:21)*s-1.4*Math.sin(t*4)
- c.beginPath();line(c,x-5,top-3,x,top);c.lineTo(x+5,top-3);c.lineTo(x,top+3);c.closePath()
- stroke(c,ice,1);c.fillStyle=ice;c.fill()
+ const scale=Math.max(.81,Math.min(1.65,z/.48))
+ footprint(c,x,y+(u.flight?15*scale:0),(vehicle(u.item.icon-5)?16:10)*scale)
 }
 export function waypoint(c,view,point,age,routeUnit){
  const [x,y]=view.screen(point)

@@ -27,9 +27,11 @@ export function grid(land){
 export function placement(r,item,i){
  const d=item.facility
  if(!d&&!item.defense)return ''
+ if(d?.limit===1&&layout(r).defs.includes(d))return '建造上限 1'
+ if(r.sandbox)return ''
  if(d){
   if(d.zones&&!d.zones.includes(r.zone+1))return '不适用当前战区'
-  if(r.land.filter(t=>facility(t)?.id===d.id).length>=d.limit)return '建造上限 '+d.limit
+  if(d.limit>1&&r.land.filter(t=>facility(t)?.id===d.id).length>=d.limit)return '建造上限 '+d.limit
  }
  const {after:g}=preview(r,item,i)
  if(g.offline.has(i))return g.offline.get(i)

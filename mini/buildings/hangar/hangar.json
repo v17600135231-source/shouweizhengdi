@@ -3,7 +3,7 @@
   "name": "航空维修库",
   "cost": 230,
   "hp": 1250,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 2
   },

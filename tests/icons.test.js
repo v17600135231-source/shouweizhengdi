@@ -6,7 +6,7 @@ import selection from '../assets/game-icons/selection.json' with {type:'json'}
 
 test('icon sheet is identical on all platforms and every cell has a source',()=>{
  const png=readFileSync('mini/game-icons.png')
- for(const target of ['wechat','douyin'])assert.deepEqual(readFileSync('minigames/'+target+'/game-icons.png'),png)
+ for(const target of ['wechat/intel','douyin'])assert.deepEqual(readFileSync('minigames/'+target+'/game-icons.png'),png)
  const sheet={ready:false,img:{}},calls=[]
  const draw=iconPainter({drawImage:(...args)=>calls.push(args)},sheet)
  assert.equal(draw('coin',10,10,20),false)

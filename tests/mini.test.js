@@ -204,7 +204,10 @@ test('WeChat package progress waits for decoding and retries only the failed tas
  }
  const first=requests[0]
  first.report({progress:50})
- assert.ok(tick(30)>10)
+ // Package weights shift as the soundtrack changes.
+ const half=tick(30)
+ first.report({progress:90})
+ assert.ok(half>0&&tick(30)>half)
  first.success()
  const second=requests[1]
  second.fail('offline')

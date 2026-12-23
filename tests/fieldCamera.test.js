@@ -130,3 +130,30 @@ test('capsule and minimap share a right edge and a ten-pixel gap across scales',
  assert.equal(hit.y,9)
  assert.equal(hit.x+hit.w,787)
 })
+
+test('dragging the viewport holds its grab offset, clamps at the boundary and stays still on release',async()=>{
+ const {minimap}=await import('../mini/minimap.js')
+ const {camera,world,step,settle}=setup()
+ camera.focus(mid+200,-100);settle()
+ const map=minimap(),c=new Proxy({},{get:()=>()=>{}})
+ const radar={units:[],extent:2400,ground:world.ground,revision:1}
+ const hit=map.draw(c,{radar},840,420,null,{right:800,top:44})
+ const touch={start:hit.x+58,top:hit.y+50}
+ map.grab(camera,touch)
+ assert.equal(map.drag(camera,touch,touch.start+2,touch.top+2),false)
+ map.drag(camera,touch,touch.start+6,touch.top-4)
+ map.drag(camera,touch,touch.start+8,touch.top-6)
+ near(world.pose.x,mid+200)
+ step()
+ near(world.pose.x,mid+600);near(world.pose.z,-400)
+ assert.equal(camera.moving,false)
+ map.drag(camera,touch,-100,900);settle()
+ near(Math.hypot(world.pose.x-mid,world.pose.z),1450)
+ near(camera.range,3950)
+ radar.extent=12000
+ map.draw(c,{radar},840,420,null,{right:800,top:44})
+ const outside={start:hit.x+90,top:hit.y+48}
+ map.grab(camera,outside)
+ map.drag(camera,outside,hit.x+51,hit.y+49);step()
+ near(world.pose.x,mid+750);near(world.pose.z,250)
+})

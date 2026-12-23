@@ -287,7 +287,7 @@ test('tutorial exercises teach building, group orders, technology and deployment
  tap(264,272);assert.ok(labels.includes('悬浮侦察车'))
  tap(364,272);assert.ok(labels.includes('雷达站'))
  next();tap(181,252);tap(264,238)
- assert.ok(labels.includes('增援已到达  ·  注意 24 人口上限'))
+ assert.ok(labels.includes('增援已到达  ·  点击人口查看扩军加成'))
  next()
  assert.ok(saved().tutorialSeen)
  assert.deepEqual(saved().run,initial)
@@ -299,4 +299,146 @@ test('tutorial exercises teach building, group orders, technology and deployment
  assert.ok(labels.includes('解锁与建造'))
  tap(697,84)
  assert.ok(labels.includes('继续战斗'))
+})
+
+test('home grid opens endless preparation and both local leaderboard tabs',t=>{
+ const {flush,tap,labels}=harness(t)
+ flush()
+ for(const title of ['关卡','无尽模式','基地','排行榜','鸣谢','音乐','音效'])assert.ok(labels.includes(title))
+ tap(730,167)
+ assert.ok(labels.includes('无尽'))
+ tap(30,28)
+ tap(740,316)
+ assert.ok(labels.includes('暂无通关记录'))
+ tap(326,31)
+ assert.ok(labels.includes('暂无无尽成绩'))
+})
+
+test('home audio controls stay left of the system capsule and research points open below',t=>{
+ const {flush,tap,labels,store}=harness(t,null,{},{
+  menu:{left:740,right:830,bottom:44,height:32}
+ })
+ flush()
+ tap(685,30)
+ assert.equal(JSON.parse(store.get(saveKey)).music,false)
+ tap(603,30)
+ assert.equal(JSON.parse(store.get(saveKey)).sound,false)
+ tap(206,386)
+ assert.ok(labels.some(s=>s.includes('用于升级基地图纸')))
+})
+
+test('batch window reaches 20 and 30 without changing vehicle quantity',t=>{
+ const {flush,touch,tap,labels,store}=harness(t)
+ flush();tap(540,150);tap(696,84);tap(660,386)
+ touch('Start',560);touch('Move',688)
+ assert.ok(labels.includes('×20'))
+ touch('Move',720);touch('End',720)
+ assert.deepEqual(JSON.parse(store.get(saveKey)).batch,{2:30,3:1})
+})
+
+test('plot and reinforcement drawers remember independent tabs and pages, including aircraft',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const {enter,acquire}=await import('../mini/campaign.js')
+ const p=fresh();p.sandbox=true;enter(p,0);acquire(p.run,0)
+ const {tap,flush,labels,store}=harness(t,p)
+ const plot=()=>{tap(350,205);flush()}
+ const recruit=()=>{tap(660,386);flush()}
+ const next=y=>{tap(750,y);flush()}
+ flush();tap(540,150)
+ plot()
+ assert.ok(labels.includes('建筑库')&&!labels.includes('兵种库'))
+ next(254)
+ tap(150,254);next(254);next(254)
+ tap(805,254)
+ recruit()
+ assert.ok(labels.includes('兵种库')&&!labels.includes('建筑库'))
+ next(295)
+ tap(150,295);next(295);tap(322,295);next(295);next(295)
+ tap(805,295)
+ plot()
+ assert.ok(labels.includes('3 / 5')&&!labels.includes('航空'))
+ tap(54,254)
+ assert.ok(labels.some(s=>s.startsWith('2 / ')))
+ tap(805,254)
+ recruit()
+ assert.ok(labels.includes('3 / 4')&&!labels.includes('防御库'))
+ tap(250,295)
+ assert.ok(labels.includes('2 / 6'))
+ tap(50,295)
+ assert.ok(labels.includes('2 / 7'))
+ tap(805,295)
+ assert.deepEqual(JSON.parse(store.get(saveKey)).trayPositions.pages,[1,2,1,1,2])
+})
+
+test('confirming deployment keeps the expanded card, vehicle controls and shade in place',t=>{
+ const shades=[]
+ const {tap,flush,touch,labels,store}=harness(t,null,{},{
+  context:{fillRect(){
+   if(String(this.fillStyle).startsWith('rgba(4,14,22,'))shades.push(this.fillStyle)
+  }}
+ })
+ flush();tap(540,150);tap(696,84);tap(660,386);flush()
+ tap(150,295);tap(70,332)
+ shades.length=0
+ touch('Start',70,389);touch('Move',73,388);touch('End',73,388)
+ for(let i=0;i<6;i++){
+  assert.ok(labels.includes('确认部署')&&labels.includes('战车')&&labels.includes('航空'))
+  flush()
+ }
+ assert.ok(shades.length>=5&&shades.every(s=>s==='rgba(4,14,22,0.36)'))
+ assert.deepEqual(JSON.parse(store.get(saveKey)).run.army,['武装吉普'])
+ tap(70,389)
+ assert.deepEqual(JSON.parse(store.get(saveKey)).run.army,['武装吉普','武装吉普'])
+})
+
+test('a saved reinforcement page survives relaunch and repeated battle deployments',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const {enter}=await import('../mini/campaign.js')
+ const p=fresh();p.sandbox=true;p.tutorialSeen=true;enter(p,0)
+ p.trayPositions={tabs:[1,2],pages:[0,1,1,0,0],air:false,marked:[]}
+ const {tap,flush,labels,store}=harness(t,JSON.parse(JSON.stringify(p)))
+ flush();tap(540,150);tap(770,386)
+ tap(795,386);flush()
+ assert.ok(labels.includes('2 / 7')&&labels.includes('侦察兵'))
+ assert.ok(!labels.includes('建筑库')&&!labels.includes('防御库'))
+ tap(70,332)
+ for(const n of [1,2]){
+  tap(70,389)
+  assert.ok(labels.includes('确认部署')&&labels.includes('2 / 7'))
+  assert.ok(labels.includes('侦察兵 +1'))
+  tap(805,295);flush()
+  assert.ok(labels.includes(n+' / 28'),labels.join(' '))
+  tap(795,386);flush()
+  assert.ok(labels.includes('侦察兵')&&!labels.includes('确认部署'))
+  tap(70,332)
+ }
+ assert.equal(JSON.parse(store.get(saveKey)).run.army.length,0)
+})
+
+test('endless HUD switches from boss draft to construction and resumes on demand',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const p=fresh();p.tutorialSeen=true;p.sandbox=true
+ let active
+ const {tap,flush,labels}=harness(t,p,{draw(c,w,h,r,fight){
+  if(fight){
+   active=fight
+   for(const e of fight.enemies)fight.ops.hit(e,1e6)
+   if(!fight.refit&&fight.intermission)fight.ready()
+  }
+  return false
+ }})
+ flush();tap(730,167);tap(770,386)
+ for(let i=0;i<1600&&!labels.includes('继续迎战');i++){
+  if(active?.draft)tap(170,210)
+  else flush()
+ }
+ assert.ok(active.refit&&labels.includes('整备')&&labels.includes('继续迎战'))
+ assert.ok(!labels.includes('提前迎战'))
+ tap(350,205);tap(350,164);tap(350,205);flush()
+ assert.ok(labels.includes('建筑库'))
+ tap(70,290);tap(70,389);flush()
+ assert.equal(active.r.land[0].name,'矿场')
+ tap(770,386)
+ assert.ok(active.r.inBattle&&!active.refit&&active.wave===6)
+ assert.equal(active.targets[1].item.name,'矿场')
 })

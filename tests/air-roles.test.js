@@ -17,10 +17,10 @@ function setup(...names){
  return {p,b,ops:b.ops,units:b.units}
 }
 const foe=(k,x=0,y=0)=>({k,x,y,d:100,hp:1000,max:1000,phase:0,assigned:0})
-test('23 aviation entries have unique roles and no stale generic support traits',()=>{
+test('22 aviation entries have unique roles and no stale generic support traits',()=>{
  const fleet=items.filter(t=>t.group===3&&air(t.icon-5))
- assert.equal(fleet.length,23)
- assert.equal(new Set(fleet.map(t=>t.role)).size,23)
+ assert.equal(fleet.length,22)
+ assert.equal(new Set(fleet.map(t=>t.role)).size,22)
  for(const w of fleet)assert.ok(w.role&&w.info&&!w.mobility&&!w.airRate&&!w.reload,w.name)
 })
 test('fighter, interceptor, siege and gunship use different priority and effects',()=>{
@@ -47,7 +47,13 @@ test('fixed five-shot runs hit a line, leave side targets and aircraft untouched
   b.enemies.push(e,side,jet);u.x=u.y=0
   ops.attack(u,e,50)
   const points=[]
-  for(let i=0;i<5;i++){b.time+=.18;ops.step(.04,false);points.push(b.shots.at(-1).u)}
+  b.intermission=2
+  for(let i=0;i<5;i++){
+   b.time+=.18;ops.step(.04,false);points.push(b.shots.at(-1).u)
+   if(!i)assert.equal(e.hp,1000)
+   b.step(.18)
+  }
+  b.step(.3)
   assert.equal(new Set(points).size,5)
   assert.ok(e.hp<1000);assert.equal(side.hp,1000);assert.equal(jet.hp,1000)
   assert.equal(ops.runs.active.length,0)
@@ -73,7 +79,7 @@ test('dive drone is consumed and indices, queued reinforcements and save slots s
  units[0].flight.alt=72
  b.step(.04)
  assert.deepEqual(b.r.army,['战斗机','坦克'])
- assert.equal(population(b.r),2)
+ assert.equal(population(b.r),8)
  assert.equal(b.r.flights[0].slot,0)
  assert.equal(units[1].army,1)
  assert.deepEqual(b.selected,[0])
@@ -105,7 +111,7 @@ test('stealth avoids radar until exposed, jammer prevents radar and decoys draw 
    b.enemies.push(e);ops.step(.04,false)
    assert.ok(!u.offline)
    if(name==='隐形轰炸机'){
-    ops.attack(u,foe(6),20);b.time=.4;ops.step(.04,false)
+    b.fire(u,foe(6),true);assert.equal(u.exposed,2);b.time=.4;ops.step(.04,false)
     assert.ok(u.offline)
    }else assert.ok(ops.deflect(e,true))
   }
@@ -117,17 +123,17 @@ test('empty aircraft still return and refuel at base',()=>{
  for(let i=0;i<80&&u.returning;i++)ops.move(u,.04)
  assert.equal(u.fuel,42);assert.equal(u.flight.age,0);assert.ok(!u.offline)
 })
-test('warning, designation, relay and local surveillance affect different targets',()=>{
- const {b,ops,units}=setup('预警机','侦察机','通信中继机','侦察无人机')
+test('designation, relay and local surveillance affect different targets',()=>{
+ const {b,ops,units}=setup('侦察机','通信中继机','侦察无人机')
  const tank=foe(12,40),light=foe(6,168)
  b.enemies.push(tank,light)
- assert.ok(issue(b,[3],{x:20,y:0}))
- b.step(.04);assert.ok(b.earlyAxes)
+ assert.ok(issue(b,[2],{x:20,y:0}))
+ b.step(.04);assert.equal(b.earlyAxes,null)
  assert.ok(ops.relay(tank));assert.ok(!ops.relay(light))
  assert.ok(tank.tracked&&!light.tracked)
  ops.step(.04,true)
  ops.hit(tank,100);assert.equal(tank.hp,865)
- assert.ok(units[3].watch)
+ assert.ok(units[2].watch)
 })
 test('rescue, ammo supply, firefighting and nearby group repairs',()=>{
  const {b,ops,units}=setup('救援直升机','无人运输机','消防直升机','维修蜂群','步枪兵','坦克')

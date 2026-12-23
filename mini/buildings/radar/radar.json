@@ -3,12 +3,12 @@
   "name": "雷达站",
   "cost": 150,
   "hp": 920,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 3
   },
   "model": "radar",
-  "info": "全军与防御射程提升 20%",
+  "info": "全图侦察与预警路标，全军与防御射程 +20%",
   "effects": {
     "range": 20
   },

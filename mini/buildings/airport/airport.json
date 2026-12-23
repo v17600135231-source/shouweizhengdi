@@ -3,7 +3,7 @@
   "name": "机场",
   "cost": 260,
   "hp": 1400,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 0
   },

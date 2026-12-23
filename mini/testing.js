@@ -18,7 +18,7 @@ export function loadProfile(api,fresh){
 
 // Legacy saves index patrols, bearings and the initial infantry by army slot.
 // Rebuild those indices together, before the campaign looks up unit definitions.
-const retired=new Map([['重型吊运直升机',310],['运输直升机',215],['战术运输机',300],['折跃运输机',370],['空中加油机',280]])
+const retired=new Map([['重型吊运直升机',310],['运输直升机',215],['战术运输机',300],['折跃运输机',370],['空中加油机',280],['预警机',315]])
 export function migrateFleet(r){
  if(!r?.army?.some(name=>retired.has(name)))return false
  const army=[],flights={},bearings={}

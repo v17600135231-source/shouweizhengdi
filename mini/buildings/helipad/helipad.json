@@ -3,7 +3,7 @@
   "name": "直升机坪",
   "cost": 210,
   "hp": 1050,
-  "limit": 2,
+  "limit": 1,
   "unlock": {
     "clearZone": 2
   },

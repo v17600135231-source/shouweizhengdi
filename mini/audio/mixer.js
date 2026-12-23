@@ -19,7 +19,7 @@ function nativeVoice(api){
 }
 export function createMixer(api,enabled=true,now=Date.now){
  const pool=[],last=Object.create(null)
- let armed=false,hidden=false,lastFire=-Infinity
+ let armed=false,hidden=false,lastFire=-Infinity,quietUntil=0
  const available=!!(api.createAudioVoice||api.createInnerAudioContext)
  function resume(){
   if(hidden||!enabled||!available)return
@@ -31,7 +31,7 @@ export function createMixer(api,enabled=true,now=Date.now){
    try{slot.voice.stop()}catch{}
   }
   for(const key in last)delete last[key]
-  lastFire=-Infinity
+  lastFire=-Infinity;quietUntil=0
  }
  function play(key){
   if(!enabled||!armed||hidden||!knownCue(key))return
@@ -52,7 +52,8 @@ export function createMixer(api,enabled=true,now=Date.now){
    slot.busy=true;slot.priority=priority;slot.time=t
    last[key]=t
    if(!priority)lastFire=t
-   slot.voice.start(key,gain,()=>{if(serial===slot.serial)slot.busy=false})
+   if(key==='warning')quietUntil=t+1400
+   slot.voice.start(key,t<quietUntil&&priority<2?gain*.46:gain,()=>{if(serial===slot.serial)slot.busy=false})
   }catch{if(slot)slot.busy=false}
  }
  return {
