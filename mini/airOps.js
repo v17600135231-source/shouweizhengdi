@@ -1,4 +1,5 @@
-import {chainTarget} from './chainTargets.js'
+import {impactBearing} from '../battle/fall.js'
+import {chainTarget,nearby} from './chainTargets.js'
 import {outgoing} from './augments.js'
 import {armorHit} from './hostiles.js'
 import {breakParts} from './boss.js'
@@ -20,7 +21,7 @@ export function airOps(b,planes){
  const helpers=new NodePool(),effects=new NodePool(),missiles=new NodePool(),runs=new NodePool()
  const grid=new Map(),relays=[],decoys=[],jammers=[]
  const countermeasures=[decoys,jammers]
- const ops={arc:(e,q)=>pulse(e,'arc',q),helpers,effects,missiles,runs,step,coast,move,deflect,relay,attack,hit}
+ const ops={arc:(e,q)=>pulse(e,'arc',q),helpers,effects,missiles,runs,step,coast,move,deflect,relay,attack,hit,explosion}
  function pulse(p,kind,to=null){
   if(effects.active.length>=56)return
   const e=effects.take()
@@ -55,7 +56,7 @@ export function airOps(b,planes){
      u.fuel=endurance;u.dock=0;u.returning=u.offline=false
      f.age=0;f.until=0;u.manualUntil=0;f.engaged=false
     }
-   }
+   }else u.dock=0
    return true
   }
   if(u.watch&&f.age>1){
@@ -66,7 +67,7 @@ export function airOps(b,planes){
   }
   return false
  }
- function hit(e,damage,drain=0){
+ function hit(e,damage,drain=0,x,y){
   // An earlier hit in this substep may already have killed a burning unit.
   if(e.hp<=0)return
   if(b.mods?.hasDamage)damage*=outgoing(b.mods,e)
@@ -82,13 +83,14 @@ export function airOps(b,planes){
    e.barrier-=absorbed;damage-=absorbed
   }
   e.hp-=damage
+  if(e.hp<=0)e.fallBearing=impactBearing(e,x,y)
   if(e.boss)breakParts(b,e)
  }
- function explosion(p,r,d,emit=true){
-  if(emit)b.defense.flash(p.x,p.y,36,88,'bomb')
-  for(const e of b.enemies)if(!air(e.k)&&e.hp>0&&dist(e,p)<=r*r)hit(e,d)
+ function explosion(p,r,d,crash=false){
+  b.defense.flash(p.x,p.y,crash?0:36,crash?r/.17:88,'bomb')
+  for(const e of nearby(b,p.x,p.y,r))if(!air(e.k)&&e.hp>0&&dist(e,p)<=r*r)hit(e,d,0,p.x,p.y)
  }
- function attack(u,e,amount){
+ function attack(u,e,amount,origin=u){
   const role=u.item.role
   if(!u.flight){
    if(u.item.armor&&vehicle(e.k)&&!air(e.k))amount*=1.3
@@ -109,7 +111,8 @@ export function airOps(b,planes){
   if(role==='chain'){
    let prev=e,first=e
    for(let i=0;i<3;i++){
-    hit(prev,amount*.72**i)
+    hit(prev,amount*.72**i,0,origin.x,origin.y)
+    origin=prev
     if(i===2)break
     const next=chainTarget(b,prev,first,110,true)
     if(!next)break
@@ -126,7 +129,7 @@ export function airOps(b,planes){
   if(role==='siege'&&vehicle(e.k))e.breach=b.time+2.5
   if(role==='fighter')amount*=air(e.k)?1.3:.78
   if(role==='intercept'&&e.bomber)amount*=2
-  hit(e,amount)
+  hit(e,amount,0,origin.x,origin.y)
   return false
  }
  function updateRuns(){
@@ -226,7 +229,7 @@ export function airOps(b,planes){
    }
    if(!pick)continue
    h.cd=b.time+.64;h.fired=b.visualTime
-   hit(pick,24);b.fire(h,pick,false)
+   hit(pick,24,0,h.x,h.y);b.fire(h,pick,false)
   }
  }
  function deflect(e,rocket){
@@ -261,9 +264,9 @@ export function airOps(b,planes){
    if(blocked||k===1||m.target.hp<=0){
     b.play?.('blast')
     if(!blocked&&m.target.hp>0){
-     b.impact(m.target,m.damage,true)
+     b.impact(m.target,m.damage,true,m.sx,m.sy)
      if(m.splash)for(const u of b.units)if(u!==m.target&&ground(u)&&u.hp>0&&dist(u,m)<=40**2)
-      b.impact(u,m.splash)
+      b.impact(u,m.splash,false,m.x,m.y)
     }
     b.defense.flash(m.x,m.y,m.height??36,88,'missile')
     missiles.release(i)

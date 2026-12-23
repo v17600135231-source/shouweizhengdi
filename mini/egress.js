@@ -1,7 +1,7 @@
 import {obstacles} from '../battle/obstacles.js'
 import {follow} from './groundMotion.js'
 import {tiles,padRadius} from './board.js'
-import {routeGrid} from './command.js'
+import {routeGrid,gunReach,canAttack} from './command.js'
 
 const origin={x:0,y:0}
 const directions=Array.from({length:6},(_,i)=>({x:Math.cos(i*Math.PI/3),z:Math.sin(i*Math.PI/3)}))
@@ -22,19 +22,23 @@ export function perimeter(r){
  return faces
 }
 
-// Transient travel is deliberately separate from saved formation destinations.
-const queues=new WeakMap()
-export const departures=r=>queues.get(r)
-export const clearDepartures=r=>queues.delete(r)
-export function handoff(from,to){
- const active=queues.get(from)
- if(!active?.presented)return
- queues.set(to,active)
- queues.delete(from)
+// Main and 3D subpackages load separate copies of this module. Keep the
+// queue on their shared run, non-enumerable so saves never capture paths.
+export const departures=r=>r.portalQueue
+export const clearDepartures=r=>delete r.portalQueue
+function attach(r,active){
+ Object.defineProperty(r,'portalQueue',{value:active,configurable:true})
 }
-const footprint=r=>r.land.map(t=>t?.name?'2':t?'1':'0').join('')
+export function handoff(from,to){
+ const active=departures(from)
+ // A saved roster without a live preview starts at its assigned posts.
+ if(!active||(!active.presented&&!from.patrolPoses))return
+ attach(to,active)
+ clearDepartures(from)
+}
+const footprint=r=>r.land.map(t=>t?'1':'0').join('')
 export function replan(r){
- const active=queues.get(r)
+ const active=departures(r)
  if(!active?.size)return
  const changed=active.footprint!==footprint(r)
  const pending=[],moving=new Map()
@@ -72,7 +76,7 @@ function openPortal(portals,targets,goal,enemies,visibility){
 export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[],visibility=null){
  const targets=[{...origin,hp:1}]
  r.land.forEach((t,i)=>{if(t)targets.push({...tiles[i],hp:1})})
- const paths={},active=queues.get(r)??new Map()
+ const paths={},active=departures(r)??new Map()
  active.footprint=footprint(r)
  const portals=active.portals??=[]
  const total=(slots?.length??r.army.length)-first
@@ -91,7 +95,7 @@ export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[],visib
    const route=path(previous,goal,[])
    if(route){
     route.unshift(goal)
-    previous.route=route
+    previous.route=route;previous.clear=true
     active.set(i,previous)
     continue
    }
@@ -106,8 +110,19 @@ export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[],visib
    }
   }
   const {x,y,yaw,dx,dz}=portal
-  const exit={x:x+dx*12,y:y+dz*12*15/17}
-  const route=path(exit,goal,[])
+  // Fan out from a shared aperture so the first contact does not stack
+  // the whole squad at the very same firing point.
+  const lane=portal.lane??0
+  const side=lane%2?1:-1
+  const offset=side*Math.ceil(lane/2)*(size*2+2)
+  portal.lane=(lane+1)%5
+  const exit={x:x+dx*12-dz*offset,y:y+(dz*12+dx*offset)*15/17}
+  const terrain=obstacles(r.zone)
+  let route=!terrain.crosses(x,y*17/15,exit.x,exit.y*17/15,size)&&path(exit,goal,[])
+  if(!route){
+   exit.x=x+dx*10;exit.y=y+dz*10*15/17
+   route=path(exit,goal,[])
+  }
   if(!route)continue
   route.unshift(goal);route.push(exit)
   let wait=delay+.48
@@ -117,14 +132,22 @@ export function dispatch(r,first,delay=0,slots=null,moving=null,enemies=[],visib
   portal.pulse=portal.age
   portal.size=Math.max(size,portal.size)
   portal.until=Math.max(portal.until,portal.age+wait+1.35)
-  active.set(i,{portal,age:-wait,size,route,x,y,yaw})
+  active.set(i,{portal,age:-wait,size,route,x,y,yaw,exit})
  }
  for(let i=portals.length-1;i>=0;i--)if(!portals[i].size)portals.splice(i,1)
- if(active.size)queues.set(r,active)
+ if(active.size&&!departures(r))attach(r,active)
 }
 
-export function travel(r,dt,units){
- const active=queues.get(r)
+// Hold the original path while the normal fire-control loop has a valid
+// target. Never scan the enemy list a second time for marching reinforcements.
+function engaged(u,radar,observer){
+ const e=u.lock,w=u.item
+ if(!(e?.hp>0)||!canAttack(w,e))return false
+ const d=(u.x-e.x)**2+(u.y-e.y)**2
+ return d<gunReach(u,radar,observer)**2&&(!w.minRange||d>=w.minRange**2)
+}
+export function travel(r,dt,units,radar=1,observer=0){
+ const active=departures(r)
  if(!active)return false
  if(!units)active.presented=true
  const portals=active.portals
@@ -135,21 +158,36 @@ export function travel(r,dt,units){
  }
  for(const [i,q] of active){
   const u=units?.[i]
-  if(u?.route||u?.focus){
+  if(u?.route?.length||u?.focus){
    active.delete(i)
-   if(u)u.deploying=false
+   if(u)u.arriving=u.deploying=false
    continue
   }
   if(q.age<0&&q.age+dt>=0)q.portal.pulse=q.portal.age
   q.age+=dt
-  if(q.age<0)continue
-  follow(q,Math.min(dt,q.age),q.size>8?39:26,q.size>8,i)
-  if(u){u.x=q.x;u.y=q.y;u.yaw=q.yaw;u.motionPhase=q.motionPhase}
+  if(q.age<0){
+   if(u){u.deploying=true;u.arriving=false}
+   continue
+  }
+  if(q.clear&&u&&engaged(u,radar,observer)){
+   q.moving=false;q.drive=q.pitchBody=q.bankBody=0
+   q.yaw=u.yaw??q.yaw
+  }else{
+   follow(q,Math.min(dt,q.age),q.size>8?39:26,q.size>8,i)
+  }
+  // End protection shortly after crossing the plane, even on a wide fan.
+  if(!q.clear&&(q.route[q.route.length-1]!==q.exit||
+     (q.x-q.portal.x)**2+((q.y-q.portal.y)*17/15)**2>=16**2))q.clear=true
+  if(u){
+   u.x=q.x;u.y=q.y;u.yaw=q.yaw;u.motionPhase=q.motionPhase
+   u.moving=q.moving;u.bankBody=q.bankBody;u.pitchBody=q.pitchBody
+   u.deploying=!q.clear;u.arriving=q.clear
+  }
   if(!q.route.length){
    active.delete(i)
-   if(u)u.deploying=false
+   if(u)u.arriving=u.deploying=false
   }
  }
- if(!active.size&&!portals.length)queues.delete(r)
- return queues.has(r)
+ if(!active.size&&!portals.length)clearDepartures(r)
+ return !!departures(r)
 }

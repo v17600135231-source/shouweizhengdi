@@ -111,7 +111,7 @@ export function coreExtras(b,g,e,damage,origin){
   const nearest=chainTarget(b,e,e,78)
   if(nearest){
    b.ops.arc(e,nearest)
-   b.ops.hit(nearest,damage*m.arc)
+   b.ops.hit(nearest,damage*m.arc,0,e.x,e.y)
    if(m.fire)ignite(b,nearest,m.fire,true)
   }
  }
@@ -122,7 +122,7 @@ export function coreExtras(b,g,e,damage,origin){
    const target=e.hp>0?e:b.enemies.find(q=>q.hp>0&&(q.x-e.x)**2+(q.y-e.y)**2<=78**2)
    if(target){
     b.fire(g,target,true,origin,'missile')
-    b.ops.hit(target,damage*m.rocket)
+    b.ops.hit(target,damage*m.rocket,0,g.x,g.y)
    }
   }
  }

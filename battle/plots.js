@@ -92,12 +92,19 @@ export function plotLayer(scene,createCanvas,font){
   })
  }
  const cameraMatrix=new T.Matrix4()
- let lastHeight,lastFocal
+ let lastHeight,lastFocal,lastOpacity
  return (fort,edit,cam,height)=>{
   if(!edit&&!previous)return
   const changed=redraw(fort,edit)
   const focal=cam.projectionMatrix.elements[5]
-  if(!changed&&height===lastHeight&&focal===lastFocal&&cameraMatrix.equals(cam.matrixWorld))return
+  const opacity=edit?.opacity??1
+  const faded=lastOpacity!==opacity
+  if(changed||faded){
+   fill.material.opacity=.38*opacity
+   lines.material.opacity=.98*opacity
+   lastOpacity=opacity
+  }
+  if(!changed&&!faded&&height===lastHeight&&focal===lastFocal&&cameraMatrix.equals(cam.matrixWorld))return
   lastHeight=height;lastFocal=focal;cameraMatrix.copy(cam.matrixWorld)
   for(const mesh of batches.values())mesh.count=0
   if(edit)for(const s of fort.sites){
@@ -112,6 +119,7 @@ export function plotLayer(scene,createCanvas,font){
    tag.setMatrixAt(tag.count++,pose.matrix)
   }
   for(const mesh of batches.values()){
+   mesh.material.opacity=opacity
    mesh.visible=mesh.count>0
    if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null}
   }

@@ -34,7 +34,8 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  const renderer=new WebGLRenderer({canvas,context:gl,antialias})
  renderer.localClippingEnabled=true
  const field={}
- const performanceLevel=qualityController()
+ const battleLevel=qualityController(),homeLevel=qualityController()
+ let lastLens
  const options={renderer,createCanvas,font,groundImage,sharpTerrain:!api.mountField&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096,mobile:true,enemyDetail:true,detail:1}
  const world=battlefield(field,options)
  api.mountField?.(canvas)
@@ -46,16 +47,17 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  // The offscreen GL canvas preserves its color buffer. When the camera and
  // formation are at rest, drawer animations only need the 2D composite.
  let resting=null,shownCount=0
- function invalidate(){resting=null;lastFrame=0;performanceLevel.reset()}
+ function invalidate(){resting=null;lastFrame=0;battleLevel.reset();homeLevel.reset();lastLens=null}
  canvas.addEventListener('webglcontextrestored',()=>{inspect=null;invalidate()})
- let currentRun,previousTier,upgradeStart,upgradeFrom
+ let cameraOverride=false,currentRun,previousTier,upgradeStart,upgradeFrom
  let motion
  const builds=new Map(),upgrades=new Map(),lifts=[]
  let fort
  const camera=fieldCamera(world)
  function sync(r,now){
   if(currentRun!==r){
-   if(currentRun&&currentRun.zone!==r.zone)camera.reset()
+   if(currentRun?.showcase)camera.reset(true)
+   else if(currentRun&&currentRun.zone!==r.zone)camera.reset()
    const area=region(r.zone)
    camera.bounds(area.limit);radar.extent=area.extent
    currentRun=r
@@ -73,7 +75,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    for(const u of motion)if(u?.walk){u.walk=null;u.tx=null}
   }
   const previous=fort
-  fort=outpost(map);fort.zone=r.zone;fort.lighting=r.mission?.lighting
+  fort=outpost(map);fort.demo=r.demo;fort.zone=r.zone;fort.lighting=r.mission?.lighting
   lifts.length=0
   if(previous)fort.core.deck=previous.core.deck
   let offline
@@ -141,23 +143,30 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   c.drawImage(canvas,0,0,width,height)
   if(original)c.imageSmoothingQuality=original
  }
- function draw(c,width,height,r,fight,select,density,frameMs,lanes=0,reinforcing=false){
+ function draw(c,width,height,r,fight,select,density,frameMs,lanes=0,reinforcing=false,cinema=null){
+  const home=cinema?.base===r
+  const showcase=home&&cinema.progress==null
+  const performanceLevel=showcase?homeLevel:battleLevel
   const now=Date.now()
   const elapsed=lastFrame&&currentRun===r?(frameMs??(now-lastFrame)):0
   const dt=Math.min(.12,Math.max(0,elapsed/1000))
   // Sample continuous animation only. A long pause in the menu is not GPU load.
   if(!lastFrame||resting||elapsed>1000||currentRun!==r)performanceLevel.reset()
-  else if(performanceLevel.sample(elapsed))options.detail=api.mountField?performanceLevel.scale:Math.sqrt(performanceLevel.scale)
+  else if(!cinema||showcase)performanceLevel.sample(elapsed)
+  options.detail=api.mountField?performanceLevel.scale:Math.sqrt(performanceLevel.scale)
   lastFrame=now
   if(!fight)previewTime+=dt
   sync(r,now)
   // Defer the expensive close-up buffer upgrade until the pinch ends.
-  if(!camera.touching||camera.range>2600)options.close=camera.range<=(options.close?2600:2500)
+  if(showcase){
+   options.close=density<1.5||cinema.distance<(options.close?2650:2450)
+  }else if(cinema)options.close=cinema.distance<2500||home&&density<1.5
+  else if(!camera.touching||camera.range>2600)options.close=camera.range<=(options.close?2600:2500)
   const normalScale=fieldDensity(width,height,density,performanceLevel.scale,options.close,!api.mountField)
   const bufferScale=performanceLevel.limited?Math.min(normalScale,options.close?1.55:1.2):normalScale
   const resized=field.clientWidth!==width||field.clientHeight!==height||options.bufferScale!==bufferScale
   const tier=r.tier??0,cash=balance(r),plot=fort.sites[select]
-  if(!fight&&edit.reinforcing===reinforcing&&resting===fort&&!resized&&!camera.moving&&lanes===combat.lanes&&(!lanes||now-lastLights<40)&&
+  if(!cinema&&!fight&&edit.reinforcing===reinforcing&&resting===fort&&!resized&&!camera.moving&&lanes===combat.lanes&&(!lanes||now-lastLights<40)&&
     tier===previousTier&&edit.cash===cash&&edit.plot===plot&&shownCount===r.army.length&&
     !departures(r)&&!gl.isContextLost?.()){
    // Advance patrol timers on the cached frame without submitting another 3D pass.
@@ -169,7 +178,8 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   }
   resting=null
   let transitioning=!fight&&travel(r,dt)
-  combat.portals=departures(r)?.portals
+  const exits=departures(r)
+  combat.portals=exits?.portals
   for(let i=lifts.length-1;i>=0;i--){
    const {b,from,start}=lifts[i]
    const t=ease((now-start)/750)
@@ -204,7 +214,19 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    options.displayHeight=height*density
    field.clientWidth=width;field.clientHeight=height;world.resize(width,height)
   }
-  if(camera.moving||resized){camera.update(elapsed,resized);radar.revision++}
+  if(cinema){
+   if(!showcase||resized||lastLens!==cinema||cinema.lensDirty){
+    world.view(cinema.angle,cinema.pitch??.59,cinema.distance,mid,0,cinema.pin)
+    lastLens=showcase?cinema:null
+   }
+   // A saved base is already assembled. Only stage the empty starting HQ.
+   if(!home&&!cinema.returning&&!fort.buildings.length)fort.core.construction=cinema.reveal
+   cameraOverride=true
+  }else if(camera.moving||resized||cameraOverride){
+   cameraOverride=false;lastLens=null
+   delete fort.core.construction
+   camera.update(elapsed,true);radar.revision++
+  }
   queue.begin()
   combat.time=fight?.time??0;combat.targets=fight?.targets
   const time=fight?.visualTime??fight?.time??previewTime
@@ -234,15 +256,22 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    b.yaw=g.yaw??b.yaw??0
    b.cd=Math.max(0,gun(b).period-(time-(g.fired??-10)))
   }
+  if(home){
+   fort.retract=cinema.retract||0
+   fort.showTime=cinema.time
+   fort.core.yaw=.92+Math.sin(cinema.time*.42)*.92
+   fort.core.pitch=.09+.07*Math.sin(cinema.time*.57)
+  }
   r.army.forEach((name,i)=>{
    const g=fight?.units[i]
    const spec=byName[name],k=spec.icon-5
    if(air(k)){
-    const f=g?.flight??patrol(post(r,i),k,dt)
+    const wing=home?r.wings[i-r.squadCount]:null
+    const f=g?.flight??patrol(post(r,i),k,dt,null,r.wings,wing,r.patrolBound)
     if(!fight)transitioning=true
     const plane=queue.actor(k,X(f.x),Z(f.y),0,f.yaw,i+time*9,f.alt)
     plane.cloaked=spec.role==='stealth'&&!(g?.exposed>fight?.time)
-    plane.tilt=!!g?.tilt
+    plane.tilt=!!(g??wing)?.tilt
     plane.spec=spec;plane.pitch=f.pitch;plane.bank=f.bank
     plane.queued=f.age<0
     plane.flightKey=f
@@ -250,8 +279,8 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     plane.flash=Math.max(0,.13-time+(g?.fired??-10))
     return
    }
-   const exit=departures(r)?.get(i)
-   if(exit){
+   const exit=exits?.get(i)
+   if(exit&&(!g||g.deploying)){
     const actor=queue.actor(k,X(exit.x),Z(exit.y),0,exit.yaw,i+time*12,0)
     actor.spec=spec;actor.queued=exit.age<0
     actor.gait=spec.group===2?footBlend(exit,dt):exit.moving?1:0
@@ -360,7 +389,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    const yaw=e.yaw??e.a+Math.PI
    const x=X(e.x),y=Z(e.y)
    const flying=air(e.k),sink=sinkDepth(e.age)
-   if(vehicle(e.k)){
+   if(vehicle(e.k)&&!(flying&&e.ally)){
     // Events use effect-space altitude. The wreck shares the body's
     // disappearance curve and stops submitting once below the surface.
     const ground=flying?0:fort.groundHeight(x,y)||world.height(x,y)
@@ -372,7 +401,10 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     if(body.k!==e.k)body.small=body.medium=body.distant=undefined
     body.bossScale=e.bossScale;body.stage=e.stage||0;body.detach=1;body.gait=0;body.k=e.k;body.x=x;body.y=y;body.t=e.ally?0:1;body.spec=e.spec;body.facing=1
     body.yaw=body.direction=yaw;body.age=e.age;body.sink=sink
-    body.phase=e.phase;body.fall=flying?.9:.32
+    body.mini=!!(flying&&e.ally&&e.mini)
+    body.phase=e.phase;body.fall=flying&&!e.ally ? .9 : e.fallTime??.33
+    body.fallX=e.fallX;body.fallZ=e.fallZ;body.buckle=e.buckle??.5
+    body.kneel=0;body.ready=1
     body.alt=e.alt??altitude(e.k);body.crashed=flying?false:undefined
    }
   }
@@ -400,10 +432,11 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   }
   fort.core.hp=r.hp
   edit.cash=cash;edit.plot=plot;edit.reinforcing=reinforcing
-  const moving=transitioning||camera.moving
+  const moving=!!cinema||transitioning||camera.moving
   combat.lanes=lanes;combat.early=!!fight&&!fight.intermission
   lastLights=now
-  world.render(units,fallen,time,combat,fort,fight||reinforcing?null:edit)
+  edit.opacity=cinema?.plots??1
+  world.render(units,fallen,time,combat,fort,fight||reinforcing||home||!edit.opacity?null:edit)
   radar.roads=world.roads()
   composite(c,width,height)
   if(fight){
@@ -496,7 +529,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   field.clientWidth=0
   inspect(...args,fromField)
  }
- return {draw,preview,invalidate,pick,anchor,screen,coverage,destination,portalCost,
+ return {supportsHome:true,draw,preview,invalidate,pick,anchor,screen,coverage,destination,portalCost,
   resolution:()=>canvas.width+'×'+canvas.height,
   camera,radar,entryPlanes:world.entryPlanes}
 }

@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
+import {facilityArt} from '../battle/facilityArt.js'
 import {structures} from '../battle/structures.js'
 import {structureBuilder} from '../battle/structureGeometry.js'
+import {defenses} from '../mini/defenses/catalog.js'
 import {models} from '../mini/facilities/catalog.js'
 
 test('sealed faces are culled but coplanar details and corners outside a drum survive',()=>{
@@ -111,5 +113,53 @@ test('moving armour stays inside the six shared edges at every upgrade',()=>{
     }
    }
   }
+ }
+})
+
+test('rotating radar clears the roof and only the fixed stand owns the deck and lights',()=>{
+ function parts(part){
+  const shapes=[]
+  const b=structureBuilder()
+  const record=kind=>(...args)=>{shapes.push([kind,...args]);b[kind](...args)}
+  facilityArt('radar',record('box'),record('tube'),part)
+  const g=b.finish()
+  g.computeBoundingBox()
+  return {shapes,min:g.boundingBox.min.y}
+ }
+ const stand=parts('stand'),dish=parts('dish')
+ assert.ok(dish.min>72,'rotating geometry must stay above the cabin roof')
+ assert.deepEqual([...stand.shapes,...dish.shapes],parts().shapes)
+})
+
+test('all facility and weapon levels keep foundations stationary while animated',()=>{
+ const scene=new Scene(),draw=structures(scene),matrix=new Matrix4(),p=new Vector3()
+ const base={core:{hp:0},buildings:[],sites:[],radius:176,showTime:0}
+ function check(b,expected,label){
+  base.buildings=[b]
+  base.showTime=0
+  draw(base)
+  const batches=scene.children.filter(m=>m.visible)
+  const first=batches.map(m=>m.instanceMatrix.version)
+  Object.assign(b,{yaw:1.2,pitch:.46,recoil:6})
+  base.showTime=Math.PI/6
+  draw(base)
+  const moving=batches.filter((m,i)=>first[i]!==m.instanceMatrix.version)
+  assert.equal(moving.length,expected,label)
+  for(const m of moving){
+   m.getMatrixAt(0,matrix)
+   const pos=m.geometry.attributes.position
+   for(let i=0;i<pos.count;i++){
+    p.fromBufferAttribute(pos,i).applyMatrix4(matrix)
+    assert.ok(p.y>b.lift+22,label)
+   }
+  }
+ }
+ for(let level=1;level<=5;level++){
+  const unit={hp:1,lift:18,x:0,y:0,level}
+  for(const [i,id] of models.entries()){
+   check({...unit,kind:i<4?i+1:2,model:i<4?undefined:id},Number(id==='radar'||id==='mine'),id)
+  }
+  for(const defense of defenses)check({...unit,kind:5,defense},2,defense.name)
+  check({...unit,kind:0,tier:level-1},level===1?2:1,'HQ '+level)
  }
 })

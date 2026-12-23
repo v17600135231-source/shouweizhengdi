@@ -1,5 +1,5 @@
 import {ignite,tickBurns} from '../burnDamage.js'
-import {chainTarget} from '../chainTargets.js'
+import {chainTarget,nearby} from '../chainTargets.js'
 import {assign,fireAssignments,fireCost,reload,waitForOpening} from '../fireControl.js'
 import {air,vehicle} from '../../battle/catalog.js'
 import {mid} from '../../battle/map.js'
@@ -87,11 +87,11 @@ export function defenseCombat(b){
   flash(p.x,p.y,p.end,d.radius?Math.min(170,d.radius*3.6):m==='rail'?64:29,m)
   if(d.radius&&m!=='flame')b.play?.('blast')
   if(d.radius){
-   for(const t of enemies){
+   for(const t of nearby(b,p.x,p.y,d.radius)){
     if(!accepts(g,t)||air(t.k)!==air(e.k))continue
     const dist=distance2(t,p)
     if(dist>d.radius*d.radius)continue
-    ops.hit(t,damage*(1-.53*dist/(d.radius*d.radius)))
+    ops.hit(t,damage*(1-.53*dist/(d.radius*d.radius)),0,dist<1?g.x:p.x,dist<1?g.y:p.y)
     if(m==='flame'||m==='plasma'){
      ignite(b,t,damage*(m==='flame' ? .75 : .18))
     }
@@ -100,7 +100,7 @@ export function defenseCombat(b){
    return
   }
   if(e.hp<=0)return
-  ops.hit(e,damage*(m==='pierce'&&vehicle(e.k)?1.5:m==='rotary'&&!vehicle(e.k)?1.25:1),m==='arc'?damage*.6:0)
+  ops.hit(e,damage*(m==='pierce'&&vehicle(e.k)?1.5:m==='rotary'&&!vehicle(e.k)?1.25:1),m==='arc'?damage*.6:0,g.x,g.y)
   if(m==='arc'){
    let last=e
    for(let i=1;i<=2;i++){
@@ -109,7 +109,7 @@ export function defenseCombat(b){
     const jump=emit(g,next,next.x,next.y,targetHeight(next.k,next.bossScale),0,.11,0,0)
     jump.origin[0]=mid+last.x/.17;jump.origin[1]=targetHeight(last.k,last.bossScale);jump.origin[2]=last.y/.15
     jump.locked=true
-    ops.hit(next,damage*.68**i)
+    ops.hit(next,damage*.68**i,0,last.x,last.y)
     flash(next.x,next.y,jump.end,32,m)
     last=next
    }
@@ -120,7 +120,7 @@ export function defenseCombat(b){
     if(t===e||!accepts(g,t))continue
     const dx=t.x-g.x,dz=(t.y-g.y)*aspect,along=dx*ax+dz*az
     if(along>0&&along<=length&&Math.abs(dx*az-dz*ax)<11){
-     ops.hit(t,.72*damage);flash(t.x,t.y,targetHeight(t.k,t.bossScale),30,m)
+     ops.hit(t,.72*damage,0,g.x,g.y);flash(t.x,t.y,targetHeight(t.k,t.bossScale),30,m)
     }
    }
   }

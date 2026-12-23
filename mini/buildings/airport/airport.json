@@ -8,7 +8,7 @@
     "clearZone": 0
   },
   "model": "airport",
-  "info": "部署飞机，离地后自动巡查",
+  "info": "飞机自动巡查，机场被毁时全队坠落",
   "effects": {},
   "slot": 3,
   "sounds": {

@@ -1,3 +1,4 @@
+import {impactBearing,prepareFall} from '../battle/fall.js'
 import {air} from '../battle/catalog.js'
 
 // Spatial buckets are rebuilt only on steps that actually need a decision.
@@ -119,7 +120,7 @@ export function defender(e,b,building,range,radius){
  }
  return pick
 }
-export function wound(b,u,damage){
+export function wound(b,u,damage,x,y){
  if(u.hp<=0)return
  u.hp=Math.max(0,u.hp-Math.round(damage))
  u.hitAt=b.visualTime
@@ -129,10 +130,26 @@ export function wound(b,u,damage){
  }
  u.spent=u.offline=true
  b.ops.spent=true
- const k=u.item.icon-5
+ if(u.flight){
+  // Queued aircraft never left the hangar.
+  if(u.flight.age>=0)crash(b,u.flight,u.item)
+  return
+ }
  const body=b.casualties.take()
- body.ally=true;body.k=k;body.x=u.x;body.y=u.y;body.age=0
- body.yaw=u.flight?.yaw??u.yaw??0;body.phase=u.motionPhase??0
- body.spec=u.item;body.alt=u.flight?.alt;body.stage=body.bossScale=undefined
+ body.ally=true;body.k=u.item.icon-5;body.x=u.x;body.y=u.y;body.age=0
+ body.yaw=u.yaw??Math.atan2(u.y*aspect,u.x);body.phase=u.motionPhase??0
+ prepareFall(body,u,impactBearing(u,x,y),b.visualTime)
+ body.spec=u.item;body.alt=body.stage=body.bossScale=undefined
  if(u.item.group===3)b.play?.('blast')
+}
+
+export function crash(b,f,item,mini=false){
+ const body=b.casualties.take()
+ body.ally=true;body.k=item.icon-5;body.spec=item;body.mini=mini
+ body.x=f.x;body.y=f.y;body.alt=f.alt??460;body.yaw=f.yaw;body.age=0
+ body.phase=f.phase??0;body.stage=body.bossScale=undefined
+ body.buckle=.5+.3*Math.sin(body.phase+f.x*.17+f.y*.13)
+ body.fallTime=Math.max(.38,Math.min(1.25,Math.sqrt(body.alt/560)))
+ const speed=16*(f.pace??1)*(mini?1:Math.min(1,f.age))
+ body.vx=Math.cos(body.yaw)*speed;body.vy=Math.sin(body.yaw)*speed/aspect
 }

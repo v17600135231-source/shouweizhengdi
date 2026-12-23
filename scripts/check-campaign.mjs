@@ -19,8 +19,12 @@ for(let z=0;z<zones.length;z++){
 }
 console.log(seasonId(pack),zones.length,'zones',stageTotal,'stages',total,'waves')
 if(args.includes('--replay')){
+ const single=args.find(v=>v.startsWith('--zone='))
+ const start=single?Number(single.slice(7))-1:0,end=single?start+1:zones.length
+ assert.ok(Number.isInteger(start)&&start>=0&&end<=zones.length,'Invalid zone')
  let p=fresh(),waves=0
- for(let z=0;z<zones.length;z++){
+ p.cleared=start
+ for(let z=start;z<end;z++){
   enter(p,z,{getStorageSync:()=>source})
   assert.equal(p.run.mission.version,seasonId(pack))
   for(const [i,name] of ['矿场','兵工厂','机场'].entries()){
@@ -33,6 +37,8 @@ if(args.includes('--replay')){
    if(r.options)assert.ok(chooseOrder(r,r.options[2]))
    if(i===0)assert.ok(improve(r,0))
    if(!r.land[2].name)assert.ok(deploy(r,byName['机场'],2))
+   // Losing the only airfield now takes its entire fleet out of action.
+   if(i>0&&args.includes('--guard-airport'))while(improve(r,2)){}
    while(deploy(r,byName['战斗机'],null)){}
    while(upgradeCore(r)){}
    // Spend earned income on perimeter defense after the opening stage.
@@ -56,8 +62,8 @@ if(args.includes('--replay')){
    p=JSON.parse(JSON.stringify(p))
   }
  }
- assert.equal(waves,total)
- assert.equal(Object.keys(p.stars).length,stageTotal)
- assert.equal(p.cleared,zones.length)
+ assert.equal(waves,single?chapter(start,pack).attack.length:total)
+ assert.equal(Object.keys(p.stars).length,single?5:stageTotal)
+ assert.equal(p.cleared,end)
  console.log('Normal economy replay passed',waves,'waves',p.points,'points')
 }

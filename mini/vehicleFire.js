@@ -1,3 +1,4 @@
+import {nearby} from './chainTargets.js'
 import {air} from '../battle/catalog.js'
 import {targetHeight} from './mount.js'
 import {weaponMode} from './attackVisuals.js'
@@ -62,19 +63,19 @@ export function armRound(s,u,e,damage){
 }
 export function splash(b,w,primary,x,y,damage){
  const r=w.splash?w.splash*.17:35
- for(const e of b.enemies){
+ for(const e of nearby(b,x,y,r)){
   if(e===primary||e.hp<=0||!canAttack(w,e))continue
-  if((e.x-x)**2+((e.y-y)*aspect)**2<r*r)b.ops.hit(e,damage*.6)
+  if((e.x-x)**2+((e.y-y)*aspect)**2<r*r)b.ops.hit(e,damage*.6,0,x,y)
  }
 }
 export function landRound(b,s){
  if(s.runRadius){
-  for(const e of b.enemies)if(e.hp>0&&!air(e.k)&&(e.x-s.u)**2+((e.y-s.v)*aspect)**2<=s.runRadius**2)b.ops.hit(e,s.damage)
+  for(const e of nearby(b,s.u,s.v,s.runRadius))if(e.hp>0&&!air(e.k)&&(e.x-s.u)**2+((e.y-s.v)*aspect)**2<=s.runRadius**2)b.ops.hit(e,s.damage,0,s.u,s.v)
   return
  }
  const e=s.victim,w=s.gun.item
  const radius=e.boss?32:18
  const direct=e.hp>0&&(e.x-s.u)**2+((e.y-s.v)*aspect)**2<=radius*radius
- if(direct)b.ops.attack(s.gun,e,s.damage)
+ if(direct)b.ops.attack(s.gun,e,s.damage,s)
  if(w.blast)splash(b,w,direct?e:null,s.u,s.v,s.damage)
 }

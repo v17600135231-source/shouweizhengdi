@@ -19,7 +19,9 @@ export default function mine({box,tube,steel,roof,gold,ink}){
    box(roof,s*38,54,26,13,68,14)
   }
   box(steel,0,106,0,68,10,38);tube(gold,0,77,0,19,43,19)
-  for(let j=0;j<6;j++)box(gold,(j%3-1)*23,48+Math.floor(j/3)*12,42,21,11,19)
+  // Guide rails flank the reciprocating head, clear of the bullion stack.
+  for(const s of [-1,1])box(steel,s*26,80,24,5,63,14)
+  for(let j=0;j<6;j++)box(gold,(j%3-1)*23,48+Math.floor(j/3)*12,48,21,11,19)
 }
 
 export function expand({box,ink,steel,gold,pair,apron,stack,gantry},stage){

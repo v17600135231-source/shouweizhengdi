@@ -1,5 +1,6 @@
 // Preview time in seconds. Freeze the last frame briefly before restoring idle.
 export const replayEnd=.82
+const axis={x:0,y:0,z:0}
 const clamp=x=>Math.max(0,Math.min(1,x))
 export function defeatPose(root,u,t,flying,heavy,span){
  const impact=clamp(t/.09)
@@ -15,8 +16,12 @@ export function defeatPose(root,u,t,flying,heavy,span){
   u.stance=impact
   u.prone=.1*tilt
   u.gait=.67*impact
-  root.makeRotationZ(.12*impact+1.47*tilt)
-   .setPosition(span*.29*tilt,15*tilt+Math.sin(drop*Math.PI)*3,0)
+  // In the gallery there is no attacker. Use a stable local direction per rig.
+  const heading=(u.yaw??0)+(u.k??0)*2.39996
+  axis.x=-Math.sin(heading);axis.z=Math.cos(heading)
+  const offset=span*.29*tilt
+  root.makeRotationAxis(axis,.12*impact+1.47*tilt)
+   .setPosition(axis.z*offset,15*tilt+Math.sin(drop*Math.PI)*3,-axis.x*offset)
  }
  return 1-clamp((t-(heavy||flying?.16:.37))/.14)
 }

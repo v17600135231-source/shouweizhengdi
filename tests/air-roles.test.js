@@ -191,3 +191,64 @@ test('an interceptor skips repeated empty scans until a new enemy arrives',async
  step(1.02)
  assert.equal(u.target,foes[1])
 })
+
+test('lost airport cancels launch queue and crashes active and returning planes once',()=>{
+ const p=fresh();p.sandbox=true;enter(p,0)
+ p.run.land[0]={name:'机场',level:1}
+ p.run.army=['战斗机','坦克','直升机','战斗机','维修蜂群']
+ const b=battle(p.run),[fighter,,heli]=b.units
+ Object.assign(fighter.flight,{age:4,x:124,y:45,alt:460,yaw:0})
+ Object.assign(heli.flight,{age:2,x:-150,y:45,alt:260})
+ fighter.returning=true;fighter.dock=1.8
+ b.impact(b.targets[1],99999)
+ b.impact(b.targets[1],99999)
+ b.step(.04)
+ assert.deepEqual(b.r.army,['坦克','维修蜂群'])
+ assert.deepEqual(Object.keys(b.r.flights),['1'])
+ assert.equal(b.fallen.length,2)
+ const body=b.fallen.find(v=>v.spec===fighter.item)
+ const x=body.x+body.vx*(body.fallTime-body.age)
+ // Freeze normal attacks and enemy movement while advancing the visual clock.
+ b.intermission=5
+ const target=(x,k=6)=>({x,y:45,k,hp:100})
+ const near=target(x+24),far=target(x+27),plane=target(x,16),escaped=target(x)
+ b.enemies.push(near,far,plane,escaped)
+ b.step(body.fallTime-body.age-.01)
+ assert.equal(near.hp,100)
+ escaped.x+=80
+ b.step(.05)
+ assert.deepEqual([near,far,plane,escaped].map(e=>e.hp),[82,100,100,100])
+ assert.equal(b.fallen.length,0)
+ b.step(.1)
+ assert.equal(near.hp,82)
+})
+
+test('dense blast queries hit each local ground target once, including newly spawned enemies',()=>{
+ const {b,ops}=setup('战斗机')
+ for(let i=0;i<150;i++)b.enemies.push({x:i*7-500,y:i%5-1,k:i%3?6:16,hp:500})
+ for(let i=0;i<12;i++){
+  const p={x:i*45-245,y:-3}
+  b.enemies.push({...p,hp:500,k:6})
+  const expected=b.enemies.map(e=>e.hp-(!air(e.k)&&(e.x-p.x)**2+((e.y-p.y)*17/15)**2<=26**2?18:0))
+  ops.explosion(p,26,18)
+  assert.deepEqual(b.enemies.map(e=>e.hp),expected)
+ }
+ assert.ok(b.chainGrid)
+})
+
+test('airfield loss drops carrier escorts and leaves previously released mines in place',()=>{
+ const p=fresh();p.sandbox=true;enter(p,0)
+ p.run.land[0]={name:'机场',level:1}
+ p.run.army=['空中母舰','海上巡逻机']
+ const b=battle(p.run)
+ for(const u of b.units)Object.assign(u.flight,{age:3,alt:480})
+ b.ops.step(.04,false)
+ const helpers=b.ops.helpers.active
+ const mines=helpers.filter(h=>h.kind==='mine')
+ const wings=helpers.length-mines.length
+ assert.ok(wings&&mines.length)
+ b.impact(b.targets[1],99999)
+ assert.deepEqual(helpers,mines)
+ assert.equal(b.fallen.filter(v=>v.mini).length,wings)
+ assert.equal(b.fallen.length,wings+2)
+})

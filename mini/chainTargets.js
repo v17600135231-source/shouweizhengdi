@@ -17,17 +17,7 @@ export function chainTarget(b,source,first,radius,airOnly=false){
    if(d<best&&(!airOnly||air(q.k))){best=d;found=i}
   }
  }else{
-  const grid=b.chainGrid??={heads:new Int32Array(256),next:new Int32Array(n)}
-  // During the firing phase positions stay fixed, but spawn can append enemies.
-  if(grid.frame!==b.visualTime||grid.length!==n){
-   grid.frame=b.visualTime;grid.length=n
-   if(grid.next.length<n)grid.next=new Int32Array(n*2)
-   grid.heads.fill(-1)
-   for(let i=n-1;i>=0;i--){
-    const q=list[i],key=cell(Math.floor(q.x/width),Math.floor(q.y*aspect/width))
-    grid.next[i]=grid.heads[key];grid.heads[key]=i
-   }
-  }
+  const grid=indexEnemies(b,list,n)
   const cx=Math.floor(x/width),cy=Math.floor(y*aspect/width)
   for(let j=cy-1;j<=cy+1;j++)for(let k=cx-1;k<=cx+1;k++){
    for(let i=grid.heads[cell(k,j)];i>=0;i=grid.next[i]){
@@ -39,4 +29,33 @@ export function chainTarget(b,source,first,radius,airOnly=false){
   }
  }
  return found<0?null:list[found]
+}
+
+function indexEnemies(b,list,n){
+  const grid=b.chainGrid??={heads:new Int32Array(256),next:new Int32Array(n)}
+  // During the firing phase positions stay fixed, but spawn can append enemies.
+  if(grid.frame!==b.visualTime||grid.length!==n){
+   grid.frame=b.visualTime;grid.length=n
+   if(grid.next.length<n)grid.next=new Int32Array(n*2)
+   grid.heads.fill(-1)
+   for(let i=n-1;i>=0;i--){
+    const q=list[i],key=cell(Math.floor(q.x/width),Math.floor(q.y*aspect/width))
+    grid.next[i]=grid.heads[key];grid.heads[key]=i
+   }
+  }
+  return grid
+}
+
+// Scratch view valid until the next area query. Callers perform exact hit tests.
+export function nearby(b,px,py,radius){
+ const list=b.enemies,n=list.length
+ if(radius>width||n<48||(b.chainQueries=(b.chainQueries||0)+1)<4)return list
+ const grid=indexEnemies(b,list,n),out=grid.near??=[]
+ out.length=0
+ const ax=Math.floor((px-radius)/width),bx=Math.floor((px+radius)/width)
+ const ay=Math.floor((py*aspect-radius)/width),by=Math.floor((py*aspect+radius)/width)
+ for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){
+  for(let i=grid.heads[cell(x,y)];i>=0;i=grid.next[i])out.push(list[i])
+ }
+ return out
 }

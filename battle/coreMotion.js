@@ -18,7 +18,7 @@ function split(tier,palette){
    const mast=y>=165
    const drum=x===0&&z===0
    const sx=ax>=48?Math.sign(x):0,sz=az>=48?Math.sign(z):0
-   const name=mast?'mast':drum?'drum':sx+':'+sz
+   const name=drum?'drum':mast?'mast':sx+':'+sz
    let part=groups.get(name)
    if(!part){
     part={name,sx,sz,builder:structureBuilder()}

@@ -68,7 +68,7 @@ test('all zones pay first clears exactly once and cover all six blueprint lines'
  assert.equal(p.points,160)
  for(const t of items)assert.ok(rank(p,t.name))
 })
-for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas boot, input, hide and save',()=>{
+for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas boot, input, hide and save',async()=>{
  assert.equal(JSON.parse(readFileSync('minigames/'+dir+'/game.json')).deviceOrientation,'landscape')
  const code=readFileSync('minigames/'+dir+'/game.js','utf8')
  assert.doesNotMatch(code,/document\.|window\.|localStorage/)
@@ -84,8 +84,18 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
   onWindowResize:f=>resize=f,
   getStorageSync:()=>store,setStorageSync:(_,s)=>store=s,
   onTouchStart:f=>down=f,onTouchEnd:f=>up=f,onHide:f=>hide=f,onShow:f=>show=f}
+ let grant,loginStyle
+ const posted=[]
+ if(id==='wx')Object.assign(api,{
+  getSetting:o=>o.success({authSetting:{}}),
+  createUserInfoButton:({style})=>({destroy:()=>loginStyle=null,onTap:f=>{loginStyle=style;grant=f}}),
+  login:o=>o.success({code:'test'}),
+  getOpenDataContext:()=>({canvas:{},postMessage:m=>posted.push(m.type)}),
+  cloud:{init:noop,callFunction:async({data})=>({result:data.action==='login'?
+   {...data.profile,sandbox:true,user:'test',season:'v2.7'}:data.action==='list'?[]:{world:0}})}
+ })
  const flush=()=>{now+=40;labels.length=0;frames.shift()()}
- vm.runInNewContext(code,{[id]:api,Date:class extends Date{static now(){return now}},require:path=>{
+ vm.runInNewContext(code,{[id]:api,setTimeout,clearTimeout,setInterval,clearInterval,Date:class extends Date{static now(){return now}},require:path=>{
   assert.equal(path,id==='wx'?'./registry.js':'./scene.js')
   return {scene:()=>({draw:()=>false})}
  },requestAnimationFrame:f=>frames.push(f)})
@@ -93,26 +103,55 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
  assert.ok(labels.some(s=>s.startsWith('Loading')))
  for(let i=0;i<100&&!labels.includes('100%');i++)flush()
  assert.ok(labels.includes('100%'))
- flush();flush()
+ if(id==='wx'){
+  flush();flush()
+  assert.ok(labels.includes('微信登录')&&labels.includes('排行榜'))
+  assert.equal(loginStyle.left,18);assert.equal(loginStyle.top,369)
+  tap(632,170)
+  assert.ok(labels.includes('微信登录')&&!labels.includes('解锁与建造'))
+  assert.equal(store,'')
+  portrait=true;resize();flush()
+  assert.equal(loginStyle.left,11);assert.equal(loginStyle.top,18)
+  assert.equal(loginStyle.width,40);assert.equal(loginStyle.height,140)
+  portrait=false;resize();flush()
+  grant({});flush()
+  assert.ok(labels.includes('未授权，请重新点击微信登录'))
+  assert.equal(store,'')
+  grant({userInfo:{nickName:'测试',avatarUrl:'https://wx.qlogo.cn/test'}})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(loginStyle,null)
+  flush()
+  assert.ok(!labels.includes('微信登录'))
+ }else{flush();flush()}
  assert.deepEqual(loaded,id==='wx'?['battle','army','structures','intel','sfx']:[])
  assert.equal(paths.length,9)
  for(const path of paths)assert.ok(readFileSync('minigames/'+dir+'/'+path).length)
  function tap(x,y){down({touches:[{clientX:x,clientY:y}]});flush()}
- tap(90,128);assert.ok(labels.includes('情报中心'))
+ if(id==='wx'){
+  tap(760,286)
+  await new Promise(resolve=>setImmediate(resolve));flush()
+  assert.ok(['好友排行','世界排行','无尽排行'].every(s=>labels.includes(s)))
+  tap(420,72)
+  await new Promise(resolve=>setImmediate(resolve));flush()
+  assert.deepEqual(posted,['friends','close'])
+  assert.ok(labels.includes('暂无成绩，完成战斗后上榜'))
+  tap(50,28)
+ }
+ tap(49,109);assert.ok(labels.includes('情报中心'))
  tap(352,30);assert.ok(labels.includes('现代人类军团'))
  tap(454,30);assert.ok(labels.includes('研究点 +1'))
  tap(40,30)
  for(const [i,name] of ['矿场','哨戒炮','步枪兵','武装吉普'].entries()){
-  tap(540,242);tap(70,96+i*75)
+  tap(632,284);tap(70,96+i*75)
   assert.ok(labels.includes(name))
   tap(40,22)
  }
  portrait=true;resize();flush()
- tap(420-242,540)
+ tap(420-284,632)
  assert.ok(labels.includes('矿场'))
  tap(420-22,40)
  portrait=false;resize();flush()
- tap(540,150);assert.ok(labels.includes('解锁与建造'))
+ tap(632,170);assert.ok(labels.includes('解锁与建造'))
  tap(696,84);tap(722,380)
  assert.ok(labels.includes('开始第 1 关'))
  up({changedTouches:[{clientX:300,clientY:240}]});flush()

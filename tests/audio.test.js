@@ -142,3 +142,45 @@ test('boss warning fires once before each boss, even when skipping the break',()
   assert.deepEqual(warnings,[[5,false],[10,false]])
  }
 })
+
+test('native mixer reuses a matching idle source and reloads it on error',()=>{
+ const nodes=[]
+ let now=0
+ const mixer=createMixer({createInnerAudioContext(){
+  const node={loads:0,plays:0,onError(cb){this.fail=cb},onEnded(cb){this.finish=cb},
+   set src(path){this.loads++;this.path=path},play(){this.plays++},seek(){},stop(){}}
+  nodes.push(node)
+  return node
+ }},true,()=>now)
+ mixer.resume();mixer.play('tap');mixer.play('rifle')
+ for(const node of nodes)node.finish()
+ now+=200;mixer.play('rifle')
+ assert.equal(nodes[1].plays,2)
+ assert.equal(nodes[1].loads,1)
+ nodes[1].fail()
+ now+=200;mixer.play('rifle')
+ assert.equal(nodes[1].loads,2)
+ assert.equal(nodes[1].plays,3)
+})
+
+test('a late music rejection cannot cancel the resumed playback state',async()=>{
+ const {battleMusic}=await import('../mini/audio/music.js')
+ let reject,plays=0
+ const music=battleMusic({createMusic:()=>({pause(){},play(){
+  if(++plays===1)return new Promise((_,fail)=>{reject=fail})
+ }})})
+ music.play('battle');music.pause();music.play('battle')
+ reject(new Error('interrupted'));await Promise.resolve()
+ music.play('battle')
+ assert.equal(plays,2)
+})
+
+test('overlapping gunfire softens while isolated shots retain full volume',()=>{
+ let time=0
+ const levels=[]
+ const mixer=createMixer({createAudioVoice:()=>({start(_,v){levels.push(v)},stop(){}})},true,()=>time)
+ mixer.resume()
+ for(time of [0,115,230,700])mixer.play('rifle')
+ assert.ok(levels[0]>levels[1]&&levels[1]>levels[2])
+ assert.equal(levels[3],levels[0])
+})

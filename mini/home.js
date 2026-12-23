@@ -1,6 +1,9 @@
+import {iconPainter} from './icons.js'
+
 // Shared landscape menu. All positions are in the 420-high logical viewport.
-export function homeMenu(c,{W,edge,topWidth,viewport,rect,grad,font,pict,hit,stars,points,stage,library,best,seen,
- sandbox,music,sound,resume,actions}){
+export const loginRect={x:18,y:369,w:140,h:40}
+export function homeMenu(c,{W,edge,topWidth,section,rect,grad,font,pict,hit,stars,points,stage,library,best,seen,
+ sandbox,music,sound,resume,online,login,actions}){
  const white='#f4f7f7',mint='#85ebdb',gold='#ffd078',dim='#b2c7d3'
  c.save()
  c.lineJoin='round';c.lineCap='round'
@@ -19,35 +22,33 @@ export function homeMenu(c,{W,edge,topWidth,viewport,rect,grad,font,pict,hit,sta
  function circle(x,y,r,color,width=1){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
- const shadow=c.createLinearGradient(0,0,edge*.54,0)
- shadow.addColorStop(0,'#061728ad');shadow.addColorStop(1,'#06172800')
- rect(-viewport.x,-viewport.y,edge*.54+viewport.x,viewport.height,shadow,0)
- label('暮谷前线',26,50,42,'#101e2a80','left',700)
- label('暮谷前线',26,47,42,'#fff5df','left',700)
- for(let j=0;j<3;j++)path(gold,3,29+j*7,88,33+j*7,79)
- label('D U S K   V A L L E Y',57,84,14,gold,'left',600)
+ section(0,0,0)
+ label('暮谷前线',20,36,29,'#101e2a80','left',700)
+ label('暮谷前线',20,34,29,'#fff5df','left',700)
+ for(let j=0;j<3;j++)path(gold,2,21+j*5,62,24+j*5,55)
+ label('D U S K   V A L L E Y',41,59,10,gold,'left',600)
  function shortcut(y,title,open){
-  rect(24,y-19,158,38,'#a2d4df55',7)
-  rect(25,y-18,156,36,'#102639f2',6)
-  label(title,68,y,14,white,'left',600)
-  hit(22,y-22,162,44,open)
+  rect(18,y-25,62,50,'#aed9e25e',7)
+  rect(19,y-24,60,48,grad(y-24,48,'#193747ef','#0a1c2be8'),6)
+  label(title,49,y+11,11,white)
+  hit(13,y-28,72,56,open)
  }
- shortcut(133,'敌人图鉴',actions.intel)
- pict('intel',46,133,25)
- label(seen,171,133,14,mint,'right')
- shortcut(179,'新手教程',actions.guide)
- path(mint,1.8,35,174,46,169,57,174,46,179,35,174)
- path(mint,1.8,39,178,39,183,46,186,53,183,53,178)
- path(mint,1.6,57,174,57,182)
- path(dim,1.6,163,175,167,179,163,183)
+ shortcut(110,'敌人图鉴',actions.intel)
+ pict('intel',34,101,18)
+ label(seen,60,101,10,mint)
+ shortcut(168,'新手教程',actions.guide)
+ path(mint,1.5,39,157,49,153,59,157,49,161,39,157)
+ path(mint,1.5,43,160,43,164,49,167,55,164,55,160)
+ path(mint,1.4,59,157,59,164)
 
- const y=30,toolsX=Math.min(W-22,topWidth-8)-247
- rect(toolsX-1,y-22,248,44,'#46627999',10)
- rect(toolsX,y-21,246,42,'#0b1c2cf2',9)
+ const y=29,toolsX=Math.min(W-17,topWidth-7)-204
+ section(1,toolsX-5,9)
+ rect(toolsX-1,y-17,206,34,'#46627999',7)
+ rect(toolsX,y-16,204,32,'#0b1c2cee',6)
  function tool(i,name,on,action){
-  const x=toolsX+82*i,ink=on?mint:dim
-  if(i)rect(x,y-9,1,18,'#324a5d',0)
-  c.save();c.translate(x+22,y)
+  const x=toolsX+68*i,ink=on?mint:dim
+  if(i)rect(x,y-7,1,14,'#324a5d',0)
+  c.save();c.translate(x+18,y);c.scale(.82,.82)
   if(!i){
    circle(0,0,8,dim,1.6);path(dim,2,0,-.5,0,4);path(dim,2.2,0,-4,0,-3.8)
   }else if(i===1){
@@ -65,62 +66,124 @@ export function homeMenu(c,{W,edge,topWidth,viewport,rect,grad,font,pict,hit,sta
    if(!on)path(ink,1.9,-10,-9,10,9)
   }
   c.restore()
-  label(name,x+54,y,13,on?white:dim)
-  hit(x,y-24,82,48,action)
+  label(name,x+44,y,11.5,on?white:dim)
+  hit(x,y-22,68,44,action)
  }
  tool(0,'鸣谢',false,actions.credits)
  tool(1,'音效',sound,actions.sound)
  tool(2,'音乐',music,actions.music)
 
- const statsY=386
- rect(23,statsY-22,248,44,'#46627999',10)
- rect(24,statsY-21,246,42,'#0b1c2cf2',9)
- pict('star',46,statsY,23)
- label(stars,65,statsY,16,gold,'left',600)
- rect(163,statsY-9,1,18,'#324a5d',0)
- pict('core',185,statsY,23)
- label(points,204,statsY,16,mint,'left',600)
- hit(164,statsY-24,106,48,actions.points)
- if(sandbox)label('测试模式  ·  无限金币',(271+edge)/2,statsY,12,'#e4c8a2')
+ const statsY=389
+ section(2,14,statsY-21)
+ if(login){
+  const {x,y,w,h}=loginRect
+  rect(x,y,w,h,login.ready?'#71ead2':'#4a6578',7)
+  rect(x+1,y+1,w-2,h-2,grad(y,h,login.ready?'#186e68':'#273e4b','#102d36'),6)
+  label(login.unavailable?'暂不可用':login.ready?'微信登录':'登录中',x+w/2,statsY,15,white,'center',600)
+  label('微信头像、昵称用于公开排名',x+w+12,statsY-8,12,white,'left')
+  label(login.status||'好友榜仅展示同玩好友',x+w+12,statsY+9,11,login.status?gold:mint,'left')
+ }else{
+  rect(18,statsY-17,206,34,'#54748999',7)
+  rect(19,statsY-16,204,32,'#0b1c2cee',6)
+  pict('star',36,statsY,19)
+  label(stars,51,statsY,13,gold,'left',600)
+  rect(131,statsY-7,1,14,'#324a5d',0)
+  pict('core',149,statsY,19)
+  label(points,165,statsY,13,mint,'left',600)
+  hit(132,statsY-22,96,44,actions.points)
+  if(sandbox)label('测试模式  ·  无限金币',(224+edge)/2,statsY,10.5,'#e4c8a2')
+ }
 
- const left=edge+4,gap=12,width=(W-left-22-gap)/2
+ const left=edge+4,gap=8,width=(W-left-16-gap)/2,height=132
+ section(3,edge,79)
  function tile(col,row,key,title,desc,color,shade,open){
-  const a=left+col*(width+gap),b=59+row*177,mid=a+width/2
+  const a=left+col*(width+gap),b=83+row*(height+gap),mid=a+width/2
   const primary=key==='zone',battle=row===0
-  rect(a,b+3,width,165,'#061421',11)
-  rect(a,b,width,165,grad(b,165,color+(primary?'ca':'83'),'#385266'),11)
-  rect(a+1,b+1,width-2,163,grad(b,165,shade,'#102534'),10)
-  const cy=b+(battle?34:51)
-  circle(mid,cy,battle?28:37,color+'23')
-  circle(mid,cy,battle?24:32,color+'2c')
-  for(const side of [-1,1]){
-   const r=battle?28:37
-   path(color+'77',1,mid+side*(r-3),cy,mid+side*(r+6),cy)
-  }
+  rect(a,b+2,width,height,'#061421',8)
+  rect(a,b,width,height,grad(b,height,color+(primary?'c0':'76'),'#334e60'),8)
+  rect(a+1,b+1,width-2,height-2,grad(b,height,shade,'#102534'),7)
+  rect(a+11,b+1,20,1.5,color+'d0',1)
+  for(let j=0;j<3;j++)path(color+'61',1,a+width-20+j*3,b+11,a+width-18+j*3,b+7)
+  const cy=b+(battle?28:41),r=battle?22:29
+  circle(mid,cy,r,color+'23')
+  circle(mid,cy,r-4,color+'2c')
+  for(const side of [-1,1])path(color+'77',1,mid+side*(r-2),cy,mid+side*(r+4),cy)
   if(key==='endless'){
-   c.save();c.translate(mid,cy);c.scale(.79,.79)
+   c.save();c.translate(mid,cy);c.scale(.64,.64)
    for(const col of ['#9aaeff','#76ecdb']){
     c.beginPath();c.moveTo(0,0);c.bezierCurveTo(30,-44,34,44,0,0)
     c.strokeStyle=col;c.lineWidth=6;c.stroke();c.scale(-1,1)
    }
    c.restore()
-  }else pict(key,mid,cy,primary?43:55)
-  label(title,mid,b+(battle?74:105),19,white,'center',600)
-  label(desc,mid,b+(battle?146:134),13,color)
+  }else pict(key,mid,cy,primary?35:44)
+  label(title,mid,b+(battle?59:84),16,white,'center',600)
+  label(desc,mid,b+(battle?113:108),11,battle?'#b9cbd6':color)
   if(battle){
    const caption=primary?(resume?'继续战役':'进入战区'):'开始挑战'
-   const ink=primary?'#362612':'#e6f0ff'
-   rect(a+12,b+90,width-24,39,primary?grad(b+90,39,'#ffdb84','#ffb94e'):'#89a6e6',6)
-   if(!primary)rect(a+13,b+91,width-26,37,grad(b+91,37,'#425e91','#334674'),5)
-   label(caption,mid-7,b+109.5,15,ink,'center',600)
-   path(ink,2,mid+34,b+105.5,mid+38,b+109.5,mid+34,b+113.5)
-   if(primary)hit(a,b+87,width,46,actions.enter)
+   const cy=b+88
+   label(caption,mid-5,cy,13,color,'center',600)
+   path(color,1.5,mid+27,cy-3.5,mid+30.5,cy,mid+27,cy+3.5)
+   // Preserve the full touch target while leaving the title and icon for the map.
+   if(primary)hit(a,cy-22,width,44,actions.enter)
   }
-  hit(a,b,width,165,open)
+  hit(a,b,width,height,open)
  }
  tile(0,0,'zone','关卡',stage,gold,'#534439',actions.map)
  tile(1,0,'endless','无尽模式',best==null?'每 5 波迎战首领':'最高守住 '+best+' 波','#bdc9ff','#303e66',actions.endless)
  tile(0,1,'base','基地',library,mint,'#1a4851',actions.base)
- tile(1,1,'trophy','排行榜','关卡榜  /  无尽榜','#ffe09f','#3a4149',actions.rank)
+ tile(1,1,'trophy','排行榜',online?'好友 / 世界 / 无尽':'关卡榜  /  无尽榜','#ffe09f','#3a4149',actions.rank)
  c.restore()
+}
+
+// One transparent atlas for the four disjoint HUD regions. Avoid a second
+// full-screen texture and keep hit coordinates in the logical viewport.
+const boxes=[[310,52,148,204],[310,0,214,41],[0,284,532,42],[0,0,304,280]]
+export function menuCache(create,screen,icons,paintRect,gradient){
+ let layer,ctx,layout,disabled=false
+ function reset(){layout=null}
+ function release(){
+  if(layer){layer.width=layer.height=1;layer=ctx=null}
+  reset()
+ }
+ function paint(c,data,w,edge,topWidth,density,font,music,sound,hits){
+  if(disabled||!icons.ready)return false
+  const d=Math.min(density,3)
+  try{
+   if(!layout||layout.data!==data||layout.w!==w||layout.topWidth!==topWidth||
+      layout.d!==d||layout.music!==music||layout.sound!==sound){
+    if(!layer){
+     const canvas=create()
+     if(!canvas||canvas===screen){disabled=true;return false}
+     layer=canvas
+    }
+    const width=Math.ceil(532*d),height=Math.ceil(326*d)
+    if(layer.width!==width||layer.height!==height){
+     layer.width=width;layer.height=height
+    }
+    ctx??=layer.getContext('2d')
+    if(ctx===c){disabled=true;return false}
+    const regions=[],buttons=[]
+    ctx.setTransform(1,0,0,1,0,0)
+    ctx.clearRect(0,0,width,height)
+    homeMenu(ctx,{...data,W:w,edge,topWidth,font,music,sound,pict:iconPainter(ctx,icons),
+     rect:(x,y,w,h,color,r)=>paintRect(x,y,w,h,color,r,ctx),
+     grad:(y,h,a,b)=>gradient(y,h,a,b,ctx),
+     hit:(x,y,w,h,action)=>buttons.push({x,y,w,h,action}),
+     section(i,x,y){
+      const [u,v,w,h]=boxes[i]
+      const sx=Math.round(u*d),sy=Math.round(v*d)
+      ctx.setTransform(d,0,0,d,sx-x*d,sy-y*d)
+      regions.push({sx,sy,x,y,w,h})
+     }
+    })
+    layout={data,w,topWidth,d,music,sound,regions,buttons}
+   }
+   for(const r of layout.regions)c.drawImage(layer,r.sx,r.sy,r.w*d,r.h*d,r.x,r.y,r.w,r.h)
+   for(const button of layout.buttons)hits.push(button)
+   return true
+  }catch{
+   disabled=true;release();return false
+  }
+ }
+ return {paint,reset,release}
 }

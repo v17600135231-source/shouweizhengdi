@@ -12,12 +12,21 @@ export function outerRing(r){
  return 0
 }
 
-export function launchHeight(r,index,k){
- const height=deckHeight(board.sites[index]?.ring??0,r.land.filter(t=>t?.name).length,outerRing(r))
+export function launchHeight(r,index,k,count=r.land.filter(t=>t?.name).length,outer=outerRing(r)){
+ const height=deckHeight(board.sites[index]?.ring??0,count,outer)
  const roof=index<0?245:r.land[index]?.name==='机场'?0:175
  return (height+roof)/.85+(k===13?60:32)
 }
 
+// Live aircraft keep their position. Only queued aircraft move with the pad.
+export function setHome(r,f,index){
+ const t=tiles[index]
+ f.pad=index;f.homeX=t?.x??0;f.homeZ=(t?.y??0)*17/15
+ f.height=launchHeight(r,index,f.kind)
+ if(f.age>0)return
+ f.x=f.homeX;f.y=t?.y??0;f.alt=f.height
+ if(f.gx!=null&&f.gz!=null)f.yaw=Math.atan2(f.gz-f.homeZ,f.gx-f.homeX)
+}
 export function swapSites(r,from,to){
  const a=r.land[from],b=r.land[to]
  r.land[from]=b
@@ -26,12 +35,6 @@ export function swapSites(r,from,to){
  for(const f of Object.values(r.flights)){
   const old=f.pad??tiles.findIndex(t=>t.x===f.homeX&&t.y*17/15===f.homeZ)
   if(old!==from&&old!==to)continue
-  f.pad=old===from?to:from
-  const t=tiles[f.pad]
-  f.homeX=t.x;f.homeZ=t.y*17/15
-  if(f.age>0)continue
-  f.x=t.x;f.y=t.y
-  f.alt=f.height=launchHeight(r,f.pad,f.kind)
-  f.yaw=Math.atan2(f.gz-f.homeZ,f.gx-f.homeX)
+  setHome(r,f,old===from?to:from)
  }
 }

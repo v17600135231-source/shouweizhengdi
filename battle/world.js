@@ -1,3 +1,4 @@
+import {groundFall} from './fall.js'
 import {portalBatch} from './portals.js'
 import {approachLights} from './approachLights.js'
 import {ellipseShadows} from './ellipseShadows.js'
@@ -63,7 +64,7 @@ export function battlefield(field,options){
  const projection=new T.Matrix4(),bounds=new T.Frustum(),sphere=new T.Sphere()
  const frame=new T.Matrix4(),s=new T.Vector3(scale,scale,scale)
  const tracers=tracerBatch(fx,scale),energy=energyBatch(fx)
- const falling=new T.Matrix4()
+ const falling=new T.Matrix4(),fallAxis=new T.Vector3()
  let cssHeight
  const lines=new T.BufferGeometry()
  const buffer=new T.BufferAttribute(new Float32Array(130*2*18*6),3)
@@ -121,7 +122,8 @@ export function battlefield(field,options){
    const f=group===fallen?Math.min(1,u.age/u.fall):0
    if(f<1)shadows.actor(u,ground,flying,magnify,1-f)
    const altitude=(u.alt||44)*scale*(flying&&!u.mini?magnify:1)
-   const centerY=flying&&f?u.alt*scale*(1-f*f)+f*16:altitude
+   const landing=flying&&f&&u.t===0?updateTerrain.height(u.x,u.y):0
+   const centerY=flying&&f?u.alt*scale*(1-f*f)+f*16+landing*f*f:altitude
    sphere.center.set(u.x,ground+centerY-(f?u.sink||0:0),u.y)
    sphere.radius=size*scale*magnify+(f?64:0)
    if(!bounds.intersectsSphere(sphere)){u.tip=null;continue}
@@ -134,25 +136,28 @@ export function battlefield(field,options){
    u.small=u.distant&&apparent<(u.small?29:25)
 
    frame.identity()
-   if(flying&&f){
-    frame.makeRotationZ(u.k===13?f*1.3*u.facing:0).setPosition(u.x,centerY,u.y)
-    frame.scale(s).multiply(falling.makeTranslation(0,u.k===13?-65:-49,0))
+   if(flying&&group===fallen){
+    const drift=(u.buckle-.5)*3
+    fallAxis.set(Math.sin(u.yaw)+drift*Math.cos(u.yaw),0,-Math.cos(u.yaw)+drift*Math.sin(u.yaw)).normalize()
+    frame.makeRotationAxis(fallAxis,f*(u.k===13?1.25:.83)).setPosition(u.x,centerY,u.y)
+    const pivot=u.spec?.hull?u.alt:u.k===13?65:49
+    frame.scale(s).multiply(falling.makeTranslation(0,-pivot,0))
    }else{
-    const r=f*Math.PI*.49
-    frame.makeRotationZ(-r).setPosition(u.x,Math.sin(r)*9,u.y)
+    if(group===fallen)groundFall(frame,fallAxis,u,f,scale*magnify)
+    else frame.setPosition(u.x,0,u.y)
     frame.scale(s)
    }
    frame.elements[13]+=ground
    if(f)frame.elements[13]-=u.sink??(Math.max(0,u.age-1.75)**2*100)
    if(magnify!==1){
-    if(u.mini)frame.elements[13]+=u.alt*scale*(1-magnify)
+    if(u.mini&&!f)frame.elements[13]+=u.alt*scale*(1-magnify)
     frame.scale(s.setScalar(magnify))
    }
    if(group===list&&(u.burning||u.smoking)){
     const r=u.bossScale||u.k===21||u.k===22?69:flying?45:size===96?26:37
     fires.add(u.x,ground+(flying?u.alt*scale*magnify:r*.95),u.y,r,bounds,u.smoking)
    }
-   actors.model(u,time,frame,!!f)
+   actors.model(u,time,frame,group===fallen)
    if(magnify!==1)s.setScalar(scale)
   }
   actors.finish()

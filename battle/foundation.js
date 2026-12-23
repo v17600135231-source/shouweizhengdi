@@ -65,7 +65,8 @@ function rim(level,radius,light){
 }
 export function foundation(place,material){
  const rims=[],panels=[],lit=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
- return (b,h,r)=>{
+ return (b,h,r,clock)=>{
+  if(!b.kind)lit.color.setScalar(clock==null?1:.83+.32*Math.sin(clock*2.3))
   if(h<8)return
   const level=b.kind===0?(b.tier??0)+1:b.level||1
   const group=b.kind===0?0:b.defense||b.kind>=5?2:1

@@ -1,5 +1,7 @@
+import {baseTransition} from './baseTransition.js'
+import {homeBase,homeEdge} from './homeBase.js'
 import {capacity,freeSlots,baseSlots,buildingSlots,battleSlots,waveSlots,capacityRates} from './population.js'
-import {homeMenu} from './home.js'
+import {homeMenu,menuCache,loginRect} from './home.js'
 import {recordEndless} from './endless.js'
 import {tutorial} from './tutorial.js'
 import {fieldViewport} from './fieldViewport.js'
@@ -31,7 +33,7 @@ import {catalog} from './facilities/catalog.js'
 import {arsenal,movesLeft,relocate,undoMove,upgradeCore,orders,chooseOrder,prepareStage,facilityMax} from './strategy.js'
 import {issue,insideLoop} from './command.js'
 import {zoneMap} from './zoneMap.js'
-import {loadProfile,migrateFleet,saveKey} from './testing.js'
+import {loadProfile,migrateFleet,profileKey} from './testing.js'
 import {drawArmorButton,armorHit} from './armorButton.js'
 import {canvasRatio,frameMeter} from '../battle/performance.js'
 import {towerStats} from './defenses/catalog.js'
@@ -45,11 +47,11 @@ const gold='#ffcb68',mint='#75ebd3',white='#f6f4e7',muted='#a4bac8',ink='#0c1b25
 export function boot(api,frame,createScene,startup){
  const canvas=startup?.canvas??api.createCanvas(),c=canvas.getContext('2d')
  const H=420,footerY=H-35
- const fullField=!api.mountField
+ const nativeCanvas=!api.mountField
  const fieldRect={x:0,y:0,width:0,height:0}
  function loadScene(){
   const scene=createScene(api,byName,groundTile.ready?groundTile.img:null,true,font)
-  return fullField?fieldViewport(scene,fieldRect):scene
+  return fieldViewport(scene,fieldRect)
  }
  let w,h,dx,dy,W,scale,rotated,density,mapPosition,topWidth
  function resize(){
@@ -65,7 +67,7 @@ export function boot(api,frame,createScene,startup){
   const capsule=!rotated&&menu?.left>w/2&&menu.right>menu.left&&menu.right<=w&&menu.bottom>0&&menu.bottom<h/3
   const top=rotated?rawW-(safe.right??rawW):safe.top||0
   let bottom=rotated?safe.left||0:h-(safe.bottom??h)
-  const ratio=canvasRatio(rawW,rawH,env.pixelRatio,fullField)
+  const ratio=canvasRatio(rawW,rawH,env.pixelRatio,nativeCanvas)
   const width=Math.round(rawW*ratio),height=Math.round(rawH*ratio)
   // Reassigning canvas dimensions clears the displayed frame, even at the same size.
   if(canvas.width!==width||canvas.height!==height||!c.setTransform){
@@ -86,7 +88,8 @@ export function boot(api,frame,createScene,startup){
   mapPosition=capsule?capsuleMap(menu,dx,dy,scale):null
   fieldRect.x=dx/scale;fieldRect.y=dy/scale
   fieldRect.width=w/scale;fieldRect.height=h/scale
-  api.setViewport?.({x:rotated?rawW-dy:dx,y:rotated?dx:dy,width:W*scale,height:H*scale,rotated})
+  api.setViewport?.(api.mountField?{x:rotated?rawW:0,y:0,width:w,height:h,rotated}:
+   {x:rotated?rawW-dy:dx,y:rotated?dx:dy,width:W*scale,height:H*scale,rotated})
   c.imageSmoothingQuality="high"
   c.scale(ratio,ratio)
   if(rotated){c.translate(rawW,0);c.rotate(Math.PI/2)}
@@ -95,7 +98,8 @@ export function boot(api,frame,createScene,startup){
  resize()
  const paintPerk=insigniaCache(()=>api.createLayer?.()||api.createCanvas(),canvas,()=>density,upgrades.length)
  const mapHUD=minimap(()=>api.createLayer?.()||api.createCanvas())
- const p=loadProfile(api,fresh)
+ let account,login,saveKey=startup?.authenticate?null:profileKey()
+ let p=saveKey?loadProfile(api,fresh):fresh()
  const audio=createMixer(api,p.sound!==false)
  const music=battleMusic(api)
  p.music??=p.sound!==false
@@ -105,23 +109,27 @@ export function boot(api,frame,createScene,startup){
  }
  function switchMusic(){p.music=!p.music;syncMusic();save();invalidate()}
  function switchSound(){p.sound=audio.toggle();save();invalidate()}
- const updated=migrateCampaign(p,api)
- useBuildingPack(api,p.run)
- p.batch??={}
- for(const tab of [2,3])if(!quantities.includes(p.batch[tab]))p.batch[tab]=1
  let victory=null,endlessRun=null
  let page='home',group=0,index=0,detail=null,select=-1,fight=null,paused=false,hidden=false
  let previousStamp,frameMs
  let generation=0,hits=[],message='',dirty=true,running=false,last=0,alertTime=0
  function save(){
+  if(!saveKey)return
   try{api.setStorageSync(saveKey,JSON.stringify(p))}catch{toast('存档写入失败，请检查空间')}
  }
- if(p.run){
-  const migrated=migrateFleet(p.run)
-  const issued=initialSquad(p.run)
-  arrange(p.run)
-  if(issued||migrated||updated)save()
- }else if(updated)save()
+ function prepareProfile(){
+  const updated=migrateCampaign(p,api)
+  useBuildingPack(api,p.run)
+  p.batch??={}
+  for(const tab of [2,3])if(!quantities.includes(p.batch[tab]))p.batch[tab]=1
+  if(p.run){
+   const migrated=migrateFleet(p.run)
+   const issued=initialSquad(p.run)
+   arrange(p.run)
+   if(issued||migrated||updated)save()
+  }else if(updated)save()
+ }
+ if(saveKey)prepareProfile()
  function load(src){
   if(startup?.images[src])return {img:startup.images[src],ready:true}
   const img=api.createImage()
@@ -130,8 +138,9 @@ export function boot(api,frame,createScene,startup){
   img.src=api.assets?.[src]||src
   return result
  }
- const font=typeface(api,invalidate),digits=load('fonts/digits.png')
- const pict=iconPainter(c,load('game-icons.png'))
+ const icons=load('game-icons.png'),pict=iconPainter(c,icons)
+ const menu=menuCache(()=>api.createLayer?.()||api.createCanvas(),canvas,icons,rect,grad)
+ const font=typeface(api,()=>{menu.reset();invalidate()}),digits=load('fonts/digits.png')
  const atlas=load('atlas.png'),buildings=load('facilities.png'),front=load('front.png'),groundTile=load('ground.jpg')
  function text(value,x,y,size=14,color=white,align='center',bold=false){
   c.fillStyle=color;c.textAlign=align;c.textBaseline='middle'
@@ -140,15 +149,15 @@ export function boot(api,frame,createScene,startup){
   c.font=font(latin?Math.round(px*1.16):px,bold&&px>=18?600:bold?500:400)
   c.fillText(String(value),x,y)
  }
- function rect(x,y,w,h,color,r=10){
-  c.fillStyle=color
-  if(!r){c.fillRect(x,y,w,h);return}
-  c.beginPath();c.moveTo(x+r,y)
-  c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r)
-  c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.fill()
+ function rect(x,y,w,h,color,r=10,ctx=c){
+  ctx.fillStyle=color
+  if(!r){ctx.fillRect(x,y,w,h);return}
+  ctx.beginPath();ctx.moveTo(x+r,y)
+  ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r)
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.fill()
  }
- function grad(y,h,a,b){
-  const g=c.createLinearGradient(0,y,0,y+h)
+ function grad(y,h,a,b,ctx=c){
+  const g=ctx.createLinearGradient(0,y,0,y+h)
   g.addColorStop(0,a);g.addColorStop(1,b);return g
  }
  let fleetSheet,defenseSheet,sky=false
@@ -245,7 +254,7 @@ export function boot(api,frame,createScene,startup){
  let guide=null
  function openGuide(){
   cancelPress()
-  guide=tutorial({c,text,rect,panel,button,hit,unitSprite,web:!fullField,close(){
+  guide=tutorial({c,text,rect,panel,button,hit,unitSprite,web:!nativeCanvas,close(){
    guide=null
    p.tutorialSeen=true
    save()
@@ -255,12 +264,34 @@ export function boot(api,frame,createScene,startup){
  function enterField(){
   save();go('field')
   const r=p.run
-  if(!p.tutorialSeen&&!p.cleared&&r?.zone===0&&r.stage===0&&!r.land.some(Boolean)&&!r.army.length)openGuide()
+  if(!p.tutorialSeen&&!p.cleared&&r?.zone===0&&r.stage===0&&!r.land.some(Boolean)&&!r.army.length){
+   if(entry)entry.guide=true
+   else openGuide()
+  }
  }
- function go(to){
+ let showcase,homeData,entry,lastHome=0,homeFailed=false
+ function go(to,mode='friends'){
+  entry=null
+  if(to==='field'&&(page==='home'||page==='zones')&&view?.supportsHome&&!homeFailed){
+   entry=baseTransition(page==='home'?showcase:null)
+  }
+  if(to==='home'){
+   showcase=homeData=null;lastHome=0;homeFailed=false
+   if(page==='field'&&view?.camera?.pose&&!victory){
+    poseBase(homeEdge(W),Date.now())
+    entry=baseTransition(showcase,view.camera.pose(),true)
+    entry.run=endlessRun||p.run
+   }
+  }
+  if(to!=='home'&&!entry)menu.release()
+  animating=false
   cancelPress();resetSelection()
   if(to!=='field')endlessRun=null
-  board=to==='rank'?ranking(p.rankings,seasonId(seasonFor(api))):null
+  if(account){
+   if(to==='rank')account.open(mode,p,invalidate)
+   else if(page==='rank')account.close()
+  }
+  board=!account&&to==='rank'?ranking(p.rankings,seasonId(seasonFor(api))):null
   ordersOpen=to==='field'&&!endlessRun&&!!p.run?.options
   victory=drawer=focus=detail=null
   page=to;index=0;message=''
@@ -296,35 +327,51 @@ export function boot(api,frame,createScene,startup){
   })
   intel.draw(W,topWidth)
  }
+ function poseBase(edge,now){
+  showcase??=homeBase(p.run)
+  showcase.pose(now,edge*.541+fieldRect.x,226+fieldRect.y,edge)
+ }
+ function renderBase(edge){
+  const now=Date.now()
+  poseBase(edge,now)
+  view.draw(c,W,H,showcase.base,null,-1,density,undefined,0,false,showcase)
+  lastHome=now
+ }
  function home(){
-  const edge=W-Math.min(426,W*.445)
+  const edge=homeEdge(W)
+  if(!homeFailed)try{
+   view??=loadScene()
+   if(view?.supportsHome)renderBase(edge)
+   else homeFailed=true
+  }catch(e){homeFailed=true;console.warn('基地预览不可用',e)}
+  if(homeFailed){
+   api.showField?.(false)
+   rect(-fieldRect.x,-fieldRect.y,fieldRect.width,fieldRect.height,grad(0,H,'#314a59','#0b1925'),0)
+   if(front.ready)c.drawImage(front.img,0,38,edge,edge*2/3)
+  }
+  animating=!homeFailed
+  homeOverlay(edge)
+ }
+ function homeOverlay(edge){
+  rect(-fieldRect.x,-fieldRect.y,fieldRect.width,fieldRect.height,grad(0,134,'#061625ce','#06162500'),0)
+  rect(-fieldRect.x,300,fieldRect.width,fieldRect.height-fieldRect.y-300,grad(300,120,'#06162500','#061625dc'),0)
+  const shadow=c.createLinearGradient(0,0,edge*.54,0)
+  shadow.addColorStop(0,'#061728ad');shadow.addColorStop(1,'#06172800')
+  rect(-fieldRect.x,-fieldRect.y,edge*.54+fieldRect.x,fieldRect.height,shadow,0)
+  homeData??=menuData()
+  if(!homeFailed&&menu.paint(c,homeData,W,edge,topWidth,density,font,p.music,audio.enabled,hits))return
+  homeMenu(c,{...homeData,W,edge,topWidth,section:()=>{},rect,grad,font,pict,hit,music:p.music,sound:audio.enabled})
+ }
+ // Stars, library and season records are stable while the showcase is animating.
+ function menuData(){
   const z=p.run?.zone??Math.min(p.cleared,zones.length-1)
   const stage=(p.run?.stage||0)+1
   const total=items.filter(t=>rank(p,t.name)).length
   const stars=Object.values(p.stars).reduce((n,v)=>n+v,0)
-  const sky=grad(0,315,'#284354','#ee975c')
-  sky.addColorStop(.6,'#cf8870')
-  rect(-dx/scale,-dy/scale,w/scale,h/scale,sky,0)
-  for(const radius of [132,117,103]){
-   c.beginPath();c.arc(edge*.62,181,radius,0,Math.PI*2)
-   c.fillStyle=radius===103?'#ffe0a1':'#ffdb8d20';c.fill()
-  }
-  for(let j=0;j<3;j++){
-   c.beginPath();c.moveTo(-dx/scale,330)
-   for(let n=-8;n<=58;n++)c.lineTo(n*edge/50,201+33*j+21*Math.sin(n*.38+j)+9*Math.cos(n*.7-j)+5*Math.sin(n*3))
-   c.lineTo(edge+80,333);c.closePath()
-   c.fillStyle=['#a96457','#774952','#393848'][j];c.fill()
-  }
-  rect(-dx/scale,308,w/scale,h/scale,grad(308,105,'#373545','#0b1925'),0)
-  const art=Math.min(edge*1.04,530)
-  if(front.ready)c.drawImage(front.img,(edge-art)/2,347-art*.555,art,art*2/3)
-  const shade=c.createLinearGradient(edge-104,0,edge+18,0)
-  shade.addColorStop(0,'#091b2900');shade.addColorStop(1,'#091b29')
-  rect(edge-104,-dy/scale,w/scale,h/scale,shade,0)
-  homeMenu(c,{W,edge,topWidth,viewport:fieldRect,rect,grad,font,pict,hit,
+  return {
    stars:stars+' / '+stageTotal*3,points:String(p.points),stage:zones[z]+'  ·  第 '+stage+' 关',
    library:'图纸 '+total+' / '+items.length,best:p.endlessScores?.[seasonId(seasonFor(api))]?.[0]?.waves,
-   seen:discovered(p)+'/'+enemyList.length,sandbox:p.sandbox,music:p.music,sound:audio.enabled,resume:!!p.run,
+   seen:discovered(p)+'/'+enemyList.length,sandbox:p.sandbox,resume:!!p.run,online:!!account||!!login,login,
    actions:{
     intel:()=>go('intel'),guide:openGuide,credits:()=>go('credits'),sound:switchSound,music:switchMusic,
     points:()=>toast('研究点  ·  '+p.points+'  ·  用于升级基地图纸'),
@@ -333,7 +380,7 @@ export function boot(api,frame,createScene,startup){
      if(!p.run){useBuildingPack(api);enter(p,z,api)}
      enterField()
     }
-   }})
+   }}
  }
  function startEndless(){
   const temp={...p,run:null}
@@ -349,7 +396,7 @@ export function boot(api,frame,createScene,startup){
   if(battle.lost)audio.play('defeat')
   fight=null;paused=false;endlessRun=null
   go('field');victory={battle,score}
-  save();syncMusic()
+  save();account?.sync(p);syncMusic()
  }
  function endlessResult(){
   const {waves,kills,place}=victory.score,x=W/2
@@ -358,7 +405,7 @@ export function boot(api,frame,createScene,startup){
   text('守住 '+waves+' 波     /     击杀 '+kills,x,180,21,white,'center',true)
   text(!waves&&!kills?'本局无击杀，未上榜':'战斗用时  '+victory.score.seconds.toFixed(1)+' 秒',x,212,14,muted)
   button('主页',x-184,240,96,48,()=>go('home'))
-  button('无尽榜',x-78,240,120,48,()=>{go('rank');switchBoard(true)})
+  button('无尽榜',x-78,240,120,48,()=>{go('rank','endless');if(!account)switchBoard(true)})
   button('再来一局',x+52,240,133,48,startEndless,true)
  }
  let board
@@ -367,6 +414,7 @@ export function boot(api,frame,createScene,startup){
   index=0
  }
  function leaderboard(){
+  if(account)return account.draw(c,W,{topWidth,text,rect,grad,hit,p,refresh:invalidate,back:()=>go('home')})
   drawRanking(c,W,{topWidth,viewport:fieldRect,board,index,text,rect,grad,hits,down:press?.inside?press.id:null,
    back:()=>go('home'),play:board.endless?startEndless:()=>go('zones'),turn:i=>index=i,
    mode:switchBoard,cycle:()=>switchBoard(board.endless,board.next)})
@@ -1032,6 +1080,57 @@ export function boot(api,frame,createScene,startup){
   previousStamp=undefined;last=Date.now()
   meter?.suspend();view.invalidate?.()
  }
+ function finishEntry(){
+  if(page!=='home')menu.release()
+  const tutorial=entry?.guide
+  entry=null
+  if(tutorial)openGuide()
+  invalidate()
+ }
+ function deployment(){
+  const trip=entry,edge=homeEdge(W)
+  const now=Date.now()
+  if(trip.advance(now,fieldRect.width,fieldRect.height)){
+   finishEntry()
+   if(trip.returning)home()
+   else field()
+   return
+  }
+  const run=trip.run||endlessRun||p.run
+  if(trip.onBase){
+   showcase.time=trip.time
+   view.draw(c,W,H,trip.base,null,-1,density,frameMs,0,false,trip)
+   if(trip.menu>0){
+    c.save();c.globalAlpha=trip.menu
+    try{homeOverlay(edge)}finally{c.restore()}
+   }
+  }else{
+   const radar=radarOnline(run,null)
+   const lanes=radar&&trip.hud>0&&!ordersOpen?approachMask(forecast(run).axes):0
+   view.draw(c,W,H,run,null,-1,density,frameMs,lanes,false,trip)
+   if(trip.hud>0){
+    c.save();c.globalAlpha=trip.hud
+    try{fieldHUD(run,radar)}finally{c.restore()}
+   }
+  }
+  // Keep the terrain visible. A soft scan follows the moving base, not the screen centre.
+  const glow=1-Math.abs(trip.progress-.41)/.19
+  if(trip.base&&glow>0){
+   const x=trip.pin.u-fieldRect.x,y=trip.pin.v-fieldRect.y
+   const radius=95+190*(trip.progress-.22)/.38
+   c.save()
+   c.translate(x,y);c.scale(1,.68)
+   const wash=c.createRadialGradient(0,0,0,0,0,radius)
+   wash.addColorStop(0,'#9cefff33');wash.addColorStop(.82,'#93edff10')
+   wash.addColorStop(.96,'#95ffff88');wash.addColorStop(1,'#8beeff00')
+   c.globalAlpha=glow;rect(-radius,-radius,radius*2,radius*2,wash,0)
+   c.restore()
+  }
+  hits.length=0;cardArea=null
+  if(!trip.returning&&trip.hud===0)overlayText('点击跳过',W-60,H-25,13,white)
+  hit(0,0,W,H,finishEntry)
+  animating=true
+ }
  function field(){
   if(drawer?.closing&&Date.now()-drawer.closing.at>=closeDuration){
    drawer=null;select=-1
@@ -1039,6 +1138,7 @@ export function boot(api,frame,createScene,startup){
   if(grip?.live)flushGrip()
   const r=fight?.r||victory?.battle.r||endlessRun||p.run
   const radar=radarOnline(r,fight)
+  if(!radar&&press?.id==='minimap')cancelPress()
   try{
    view??=loadScene()
    let lanes=0
@@ -1056,6 +1156,9 @@ export function boot(api,frame,createScene,startup){
    button('返回主页',W/2-75,H/2+40,150,46,()=>{paused=false;go('home')})
    return
   }
+  fieldHUD(r,radar)
+ }
+ function fieldHUD(r,radar){
   if(victory){animating=false;if(victory.score)endlessResult();else zoneVictory();return}
   if(fight?.draft||fight?.reviewPerks){
    animating=false
@@ -1129,7 +1232,7 @@ export function boot(api,frame,createScene,startup){
      rect(20,H-57,60*duration,2,gold,1)
     }
    }
-   const mapHit=radar&&mapHUD.draw(c,view,W,H,fullField?fieldRect:null,mapPosition)
+   const mapHit=radar&&mapHUD.draw(c,view,W,H,fieldRect,mapPosition)
    if(mapHit)hits.push(mapHit)
    const locateX=mapPosition?Math.min(W-24,mapPosition.right-48):W-45
    glyph(c,'locate',locateX,H-103,mint,1.1)
@@ -1208,9 +1311,15 @@ export function boot(api,frame,createScene,startup){
  function draw(){
   cardArea=null
   hits=[]
-  api.showField?.(page==='field')
-  if(page!=='field'||!fullField&&(dx||dy||W*scale<w||H*scale<h))rect(-dx/scale,-dy/scale,w/scale,h/scale,ink,0)
-  if(page==='home')home()
+  api.showField?.(page==='field'||page==='home'&&!homeFailed)
+  if(page!=='field'&&page!=='home')rect(-dx/scale,-dy/scale,w/scale,h/scale,ink,0)
+  if(entry){
+   try{deployment()}catch(error){
+    console.warn('转场已跳过',error);finishEntry()
+    if(page==='home')home()
+    else field()
+   }
+  }else if(page==='home')home()
   else if(page==='credits')attribution(W,index,{topWidth,text,button,icon:pict,back:()=>go('home'),select:i=>index=i})
   else if(page==='intel')intelligencePage()
   else if(page==='rank')leaderboard()
@@ -1255,7 +1364,7 @@ export function boot(api,frame,createScene,startup){
     const loot=Object.entries(fight.loot||{}).map(([id,n])=>materials[id]+' +'+n).join('  ')
     music.stop();audio.stop();audio.play(win?'victory':'defeat')
     const ended=fight
-    if(win)settle(p,ended)
+    if(win){settle(p,ended);account?.sync(p)}
     save()
     fight=null;go('field');syncMusic()
     const reward=(loot?loot+'  ·  ':'')+'研究点 +'+(p.points-points)
@@ -1263,9 +1372,14 @@ export function boot(api,frame,createScene,startup){
     else toast(win?'第 '+p.run.stage+' 关已通过  ·  '+reward:'防守失败，已恢复战前布防')
    }
   }
+  // Follow 60/90 Hz displays directly. On high-refresh displays divide
+  // by two at rest, without the old 32 ms wall-clock rounding jitter.
+  if(!entry&&page==='home'&&animating&&!guide&&frameMs<10&&now>=lastHome&&now-lastHome<11&&!message){
+   invalidate();return
+  }
   if(dirty||fight||message){dirty=false;draw()}
   if(guide){if(guide.animated)invalidate();return}
-  if((fight&&!paused&&!fight.draft&&!fight.reviewPerks)||message||page==='field'&&animating)invalidate()
+  if((fight&&!paused&&!fight.draft&&!fight.reviewPerks)||message||(page==='field'||page==='home')&&animating)invalidate()
   else if(page==='intel'&&intel?.defeating)invalidate()
   else if(page==='intel'&&intel?.playing&&!previewTimer){
    previewTimer=setTimeout(()=>{previewTimer=null;if(page==='intel'&&intel.playing)invalidate()},42)
@@ -1283,7 +1397,15 @@ export function boot(api,frame,createScene,startup){
   if(grip){view?.camera?.stop();grip=null;invalidate()}
   if(press){press=null;invalidate()}
  }
- api.onWindowResize?.(()=>{cancelPress();resize();hits=[];invalidate()})
+ function positionLogin(){
+  if(!login||hidden)return
+  const {x,y,w:width,h:height}=loginRect
+  const left=dx+x*scale,top=dy+y*scale
+  login.place(rotated?
+   {left:h-top-height*scale,top:left,width:height*scale,height:width*scale}:
+   {left,top,width:width*scale,height:height*scale})
+ }
+ api.onWindowResize?.(()=>{cancelPress();resize();positionLogin();hits=[];invalidate()})
  function spacing(touches){
   const a=touches[0],b=touches[1]
   return Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
@@ -1293,14 +1415,10 @@ export function boot(api,frame,createScene,startup){
  function steer(touches,begin){
   const a=touches[0].identifier===grip.first?0:1
   const t=touches[a],s=touches[1-a]
-  grip.x=((rotated?t.clientY:t.clientX)-dx)/scale
-  grip.y=((rotated?h-t.clientX:t.clientY)-dy)/scale
-  grip.u=((rotated?s.clientY:s.clientX)-dx)/scale
-  grip.v=((rotated?h-s.clientX:s.clientY)-dy)/scale
-  if(fullField){
-   grip.x+=fieldRect.x;grip.u+=fieldRect.x
-   grip.y+=fieldRect.y;grip.v+=fieldRect.y
-  }
+  grip.x=(rotated?t.clientY:t.clientX)/scale
+  grip.y=(rotated?h-t.clientX:t.clientY)/scale
+  grip.u=(rotated?s.clientY:s.clientX)/scale
+  grip.v=(rotated?h-s.clientX:s.clientY)/scale
   grip.time=Date.now()
   if(begin)view.camera.begin(grip.x,grip.y,grip.u,grip.v,grip.time)
   else grip.pending=true
@@ -1312,14 +1430,15 @@ export function boot(api,frame,createScene,startup){
   grip.pending=false
  }
  function cameraReady(){
-  return !guide&&page==='field'&&view?.camera&&!fight?.draft&&!fight?.reviewPerks&&!hidden&&!paused&&!drawer&&!ordersOpen&&!victory&&!fight?.finishing
+  return !entry&&!guide&&page==='field'&&view?.camera&&!fight?.draft&&!fight?.reviewPerks&&!hidden&&!paused&&!drawer&&!ordersOpen&&!victory&&!fight?.finishing
  }
  api.onCameraWheel?.((event,delta)=>{
   if(!cameraReady()||grip||press)return
   const [x,y]=point(event)
-  view.camera.wheel(fullField?x+fieldRect.x:x,fullField?y+fieldRect.y:y,delta);invalidate()
+  view.camera.wheel(x+fieldRect.x,y+fieldRect.y,delta);invalidate()
  })
  api.onTouchStart(e=>{
+  if(hidden)return
   if(grip){
    if(grip.live){view.camera.stop();grip.live=false}
    return
@@ -1335,8 +1454,15 @@ export function boot(api,frame,createScene,startup){
   if(press||!t||hidden||!guide&&dirty&&!fight&&!message&&!animating&&!(page==='intel'&&intel?.playing))return
   const [x,y]=point(t)
   const btn=hits.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h)
+  if(login&&btn&&btn.action!==switchSound&&btn.action!==switchMusic){
+   if(login.ready&&!login.status){
+    login.status='请先点击左侧的微信登录'
+    menu.reset();invalidate()
+   }
+   return
+  }
   audio.resume()
-  if(fullField&&btn?.action!==switchMusic)syncMusic()
+  if(nativeCanvas&&btn?.action!==switchMusic)syncMusic()
   // Delay card actions until release, including the confirm row and card gaps.
   if(cardArea&&api.onTouchEnd&&y>=cardArea.top&&y<=cardArea.bottom&&x>=cardArea.left&&x<=W){
    press={id:'card-swipe',source:drawer,page,pages:cardArea.pages,pointer:t.identifier,start:x,top:y,offset:0,btn}
@@ -1415,7 +1541,7 @@ export function boot(api,frame,createScene,startup){
  })
  api.onTouchEnd?.(e=>{
   // On touch browsers, media playback becomes eligible on release.
-  if(!fullField)syncMusic()
+  if(!nativeCanvas)syncMusic()
   // Quarantine the remaining finger so lifting it cannot issue an order.
   if(grip){
    if(grip.live){flushGrip();view.camera.end(Date.now())}
@@ -1480,7 +1606,36 @@ export function boot(api,frame,createScene,startup){
   invalidate()
  })
  api.onTouchCancel?.(cancelPress)
- api.onHide(()=>{meter?.suspend();music.pause();audio.hide();hidden=true;cancelPress();if(fight){paused=!fight.finishing&&!fight.draft&&!fight.reviewPerks;drawer=null;detail=null}save()})
- api.onShow(()=>{view?.invalidate?.();audio.show();hidden=false;syncMusic();generation++;previousStamp=undefined;last=Date.now();running=false;invalidate()})
+ api.onHide(()=>{
+  login?.hide()
+  if(page==='rank')account?.close()
+  meter?.suspend();music.pause();audio.hide();hidden=true;cancelPress()
+  if(fight){paused=!fight.finishing&&!fight.draft&&!fight.reviewPerks;drawer=null;detail=null}
+  save()
+ })
+ api.onShow(()=>{
+  if(page==='rank'&&hidden)account?.open(account.mode,p,invalidate)
+  view?.invalidate?.();audio.show();hidden=false;syncMusic()
+  positionLogin()
+  generation++;previousStamp=undefined;last=Date.now();running=false;invalidate()
+ })
+ if(startup?.authenticate){
+  const refresh=()=>{homeData=null;menu.reset();invalidate()}
+  login=startup.authenticate(api,session=>{
+   account=session
+   login=null
+   saveKey=profileKey(session)
+   const guest=p
+   p=loadProfile(api,fresh,session)
+   p.music=guest.music===false?false:(p.music??p.sound!==false)
+   if(guest.sound!==undefined)p.sound=guest.sound
+   if(audio.enabled!==(p.sound!==false))audio.toggle()
+   prepareProfile()
+   hits=[];message=''
+   if(p.run?.land.some(t=>t?.name))showcase=null
+   syncMusic();refresh()
+  },refresh)
+  positionLogin()
+ }
  invalidate()
 }

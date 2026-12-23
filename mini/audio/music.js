@@ -1,7 +1,7 @@
 // Track changes use streaming players, never the six short effect slots.
 export function battleMusic(api){
  const players=new Map()
- let current=null,playing=false
+ let current=null,playing=false,version=0
  function player(track){
   if(players.has(track))return players.get(track)
   const path='sfx/'+track+'.mp3'
@@ -13,6 +13,7 @@ export function battleMusic(api){
    node.loop=true
    node.volume=volume
    node.onError?.(()=>{
+    if(players.get(track)!==node)return
     if(current===node){current=null;playing=false}
     players.delete(track)
     node.destroy?.()
@@ -43,8 +44,9 @@ export function battleMusic(api){
     else pause()
     current=next
    }
+   const token=++version
    playing=true
-   next.play()?.catch?.(()=>{if(current===next)playing=false})
+   next.play()?.catch?.(()=>{if(current===next&&version===token)playing=false})
   }catch{playing=false}
  }
  return {play,pause,stop}

@@ -3,14 +3,13 @@ import {rollStep,stride} from './groundMotion.js'
 import {tiles,padRadius} from './board.js'
 
 // Only the live preview owns these poses. Formation slots remain saveable anchors.
-const previews=new WeakMap()
 export function beginPreview(run){
  const poses=[]
- previews.set(run,poses)
+ Object.defineProperty(run,'patrolPoses',{value:poses,configurable:true})
  return poses
 }
 export function takePosition(run,u){
- const m=previews.get(run)?.[u.army]
+ const m=run.patrolPoses?.[u.army]
  if(!m||m.start!=null||m.tx!==u.x||m.ty!==u.y)return
  u.x=m.x;u.y=m.y;u.yaw=m.yaw;u.motionPhase=m.motionPhase
  if(m.walk){u.walk={...m.walk};u.drive=m.drive}
@@ -82,7 +81,7 @@ export function wander(r,peers,u,i,dt){
 // Resolve patrols after targeting. An idle unit needs no second enemy scan.
 export function patrolIdle(b,dt){
  for(const u of b.units){
-  if(u.flight||u.deploying||u.route?.length||u.focus||(u.moving&&!u.walk))continue
+  if(u.flight||u.deploying||u.arriving||u.route?.length||u.focus||(u.moving&&!u.walk))continue
   if(u.offline||u.sleeping||u.lock?.hp>0||u.fired>b.visualTime-.55||
      (u.item.stationary&&!u.item.damage&&b.enemies.length)){
    u.moving=false;u.drive=u.pitchBody=u.bankBody=0

@@ -1,3 +1,4 @@
+import {prepareFall} from '../battle/fall.js'
 import {freeSlots,canIssueJeep,rewardKill} from './population.js'
 import {endlessWaves} from './endless.js'
 import {inSector,traverseGun,armRound,landRound,splash} from './vehicleFire.js'
@@ -39,7 +40,7 @@ import {trackCore} from './mount.js'
 import {airOps} from './airOps.js'
 import {assault,impact,prepareTargets} from './assault.js'
 import {deckHeight} from '../battle/defense.js'
-import {tiles,launchHeight,padRadius,outerRing} from './board.js'
+import {tiles,launchHeight,setHome,padRadius,outerRing} from './board.js'
 export {tiles} from './board.js'
 import {chapter} from '../battle/campaign.js'
 import {unitStats,air,vehicle} from '../battle/catalog.js'
@@ -204,7 +205,8 @@ export function initialSquad(r){
 // Work in circular world coordinates. The campaign stores the Z axis at 15/17.
 export function arrange(r){
  const positions=[]
- const clearance=(deckHeight(0,r.land.filter(s=>s?.name).length,outerRing(r))+265)/.85
+ const built=r.land.filter(s=>s?.name).length,outer=outerRing(r)
+ const clearance=(deckHeight(0,built,outer)+265)/.85
  let delay=0
  const pads=r.land.flatMap((tile,i)=>tile?[tiles[i]]:[])
  for(let i=0;i<r.army.length;i++){
@@ -213,11 +215,17 @@ export function arrange(r){
    r.flights??={}
    if(r.flights[i]){
     r.flights[i].kind=k
-    delay=Math.max(delay,.32-r.flights[i].age)
+    const f=r.flights[i]
+    delay=Math.max(delay,.32-f.age)
+    if(r.land[f.pad]?.name!==item.factory){
+     const pad=r.land.findIndex(t=>t?.name===item.factory)
+     if(pad!==f.pad)setHome(r,f,pad)
+    }
+    if(f.age<=0)f.alt=f.height=launchHeight(r,f.pad,k,built,outer)
    }
    else{
     const index=r.land.findIndex(t=>t?.name===item.factory)
-    const f=launch(tiles[index]??{x:0,y:0},launchHeight(r,index,k),i,delay,r.bearings?.[i])
+    const f=launch(tiles[index]??{x:0,y:0},launchHeight(r,index,k,built,outer),i,delay,r.bearings?.[i])
     f.pad=index;f.kind=k
     r.flights[i]=f
     delay+=.32
@@ -226,7 +234,6 @@ export function arrange(r){
    flight.pace=item.pace||1
    flight.turn=item.hull==='heavy'||item.hull==='carrier' ? .74:item.hull==='delta'?1.22:1
    flight.clearance=clearance
-   if(flight.age<=0)flight.alt=flight.height=launchHeight(r,flight.pad,k)
    positions.push(null)
    continue
   }
@@ -338,7 +345,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  initAugments(b)
  const ops=b.ops=airOps(b,aircraft)
  let defense=b.defense=defenseCombat(b)
- b.impact=(t,damage,ignite)=>impact(b,t,damage,ignite)
+ b.impact=(t,damage,ignite,x,y)=>impact(b,t,damage,ignite,x,y)
  refreshGrid(b)
  // All roster-indexed state moves once per casualty batch. Buildings form
  // the fixed prefix of guns; flight and selection order must remain stable.
@@ -416,7 +423,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   projectiles.begin();casualties.begin()
   for(const u of units){
    u.focus=u.lock=u.route=u.walk=null
-   u.fallback=false;u.braced=0
+   u.arriving=u.fallback=false;u.braced=0
    u.deploying=departures(r)?.has(u.army)??false
    if(!u.flight&&!u.deploying){
     const pos=post(r,u.army)
@@ -451,10 +458,23 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  }
  function step(dt){
   if(b.refit||b.reviewPerks||b.draft||b.won||b.lost)return
-  for(let i=fallen.length-1;i>=0;i--)if((fallen[i].age+=dt)>=removalAge)casualties.release(i)
   b.visualTime+=dt
   b.chainQueries=0
   defense.advance(dt)
+  let impactSound=false
+  for(let i=fallen.length-1;i>=0;i--){
+   const body=fallen[i]
+   if(body.ally&&air(body.k)){
+    const travelTime=Math.min(dt,body.fallTime-body.age)
+    body.x+=body.vx*travelTime;body.y+=body.vy*travelTime
+    body.age+=dt
+    if(body.age<body.fallTime)continue
+    ops.explosion(body,body.mini?16:26,body.mini?8:18,true)
+    impactSound=true
+   }else if((body.age+=dt)<removalAge)continue
+   casualties.release(i)
+  }
+  if(impactSound)play?.('blast')
   for(let i=shots.length-1;i>=0;i--){
    const s=shots[i]
    s.age+=dt;s.life-=dt
@@ -467,11 +487,11 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
    if(s.arrived&&s.life<=0)projectiles.release(i)
   }
-  travel(r,dt,units)
+  if(departures(r))travel(r,dt,units,rangeFactor(b),b.support.observer)
   if(b.finishing||b.intermission){
    for(const u of units){
     if(u.focus){u.focus=null;u.route=null}
-    if(u.flight||b.finishing||u.deploying)continue
+    if(u.flight||b.finishing||u.deploying||u.arriving)continue
     if(u.route?.length){u.walk=null;advance(u,dt,b.support.mobility)}
     else wander(r,units,u,u.army,dt)
    }
@@ -569,13 +589,13 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    if(u.route?.length){
     u.walk=null
     advance(u,dt,b.support.mobility)
-   }else u.moving=false
+   }else if(!u.arriving)u.moving=false
   }
   moveAircraft(dt)
   defense.step(dt,boost,radar)
   for(const g of guns){
    const w=g.item
-   if(w.defense||g.offline||!w.damage||w.stationary&&g.moving||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
+   if(w.defense||g.offline||!w.damage||w.stationary&&g.moving&&!g.arriving||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
    // Retain only the fractional step of a running unit cooldown.
    // Never bank idle time for a burst when a new target comes into view.
    const cooling=g.cd>0&&!g.opening
@@ -602,6 +622,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
    assign(g,target)
    if(!target)continue
+   if(g.arriving)g.moving=false
    if(turret&&!traverseGun(g,target,dt))continue
    if(w.sniper){
     g.aim=g.yaw=Math.atan2((target.y-g.y)/.15,(target.x-g.x)/.17)
@@ -656,8 +677,9 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     // Keep only render data, never the target, squad or guardian graph.
     const body=casualties.take()
     body.ally=false;body.k=e.k;body.x=e.x;body.y=e.y;body.age=0
-    body.yaw=e.yaw??e.a+Math.PI;body.phase=e.walkPhase??e.phase;body.spec=body.alt=undefined
+    body.yaw=e.yaw??(e.a??0)+Math.PI;body.phase=e.walkPhase??e.phase??0;body.spec=body.alt=undefined
     body.stage=e.stage;body.bossScale=e.bossScale
+    prepareFall(body,e,e.fallBearing,b.visualTime)
     enemies.splice(i,1)
    }else{
     const x=e.x,y=e.y
@@ -677,7 +699,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    if(!b.network.active.has('radar'))b.earlyAxes=null
   }
   if(!r.hp)b.lost=true
-  else if(!enemies.length&&!ops.missiles.active.length&&!ops.runs.active.length&&spawn===list.length){
+  else if(!enemies.length&&!ops.missiles.active.length&&!ops.runs.active.length&&spawn===list.length&&!fallen.some(v=>v.ally&&air(v.k))){
    for(const s of shots)s.damage=0
    b.clearedWaves=b.wave
    if(endless)r.defended=b.wave

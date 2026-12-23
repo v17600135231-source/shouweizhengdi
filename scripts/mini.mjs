@@ -23,8 +23,13 @@ for(const [folder,api,env] of [['wechat','wx','WX_APPID'],['douyin','tt','TT_APP
  const file=dir+'/project.config.json'
  const config=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{}
  const appid=process.env[env]||config.appid||(wx?'touristappid':'')
- writeFileSync(file,JSON.stringify({projectname:'valley-front',compileType:'game',setting:{es6:true},...config,appid},null,2))
+ writeFileSync(file,JSON.stringify({projectname:'valley-front',compileType:'game',setting:{es6:true},...config,...(wx?{cloudfunctionRoot:"cloudfunctions/"}:{}),appid},null,2))
  const game={deviceOrientation:'landscape'}
+ if(wx){
+  game.openDataContext='openData'
+  await build({stdin:{contents:"import {friends} from './mini/wechat/friends.js';friends(wx)",resolveDir:process.cwd()},
+   bundle:true,minify:true,platform:'neutral',target:'es2018',outfile:dir+'/openData/index.js'})
+ }
  if(wx)game.subpackages=packs.map(({name})=>({name,root:name+'/'}))
  writeFileSync(dir+'/game.json',JSON.stringify(game,null,2))
  cpSync('public/fonts',dir+'/fonts',{recursive:true})
@@ -48,10 +53,12 @@ for(const [folder,api,env] of [['wechat','wx','WX_APPID'],['douyin','tt','TT_APP
  }
  if(wx)writeFileSync(dir+'/registry.js','module.exports={}\n')
  const modulePath=wx?'./registry.js':'./scene.js'
- await build({stdin:{contents:`import {launch} from './mini/launch.js';launch(${api},cb=>requestAnimationFrame(cb),(...args)=>require("${modulePath}").scene(...args),${JSON.stringify(manifest)})`,resolveDir:process.cwd()},
+ const gate=wx?`,(api,done,refresh)=>authenticate(api,done,refresh,${JSON.stringify(process.env.WX_CLOUD_ENV||'')})`:''
+ const login=wx?"import {authenticate} from './mini/wechat/account.js';":""
+ await build({stdin:{contents:`${login}import {launch} from './mini/launch.js';launch(${api},cb=>requestAnimationFrame(cb),(...args)=>require("${modulePath}").scene(...args),${JSON.stringify(manifest)}${gate})`,resolveDir:process.cwd()},
   external:[modulePath],minify:true,bundle:true,platform:'neutral',format:'iife',target:'es2018',outfile:dir+'/game.js',legalComments:'none'})
  if(wx){
-  const main=bytes(dir,packs.map(p=>p.name))
+  const main=bytes(dir,['cloudfunctions',...packs.map(p=>p.name)])
   console.log('微信首包',Math.ceil(main/1024),'KiB')
   for(const {name,weight} of manifest)console.log(name,Math.ceil(weight/1024),'KiB')
   if(main>800*1024)throw Error('微信首包超出项目预算 800 KiB')

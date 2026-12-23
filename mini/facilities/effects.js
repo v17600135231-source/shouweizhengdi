@@ -2,7 +2,7 @@ import {towerStats,restPitch} from '../defenses/catalog.js'
 import {infantryLevel,growth,protection} from '../infantry.js'
 import {air,vehicle} from '../../battle/catalog.js'
 import {grid} from './grid.js'
-import {tiles,outerRing} from '../board.js'
+import {tiles,outerRing,setHome} from '../board.js'
 import {facility} from './catalog.js'
 
 const multiplier=n=>1+(n||0)/100
@@ -54,6 +54,7 @@ export function refreshGrid(b){
  const state=grid(b.r.land)
  b.outerRing=outerRing(b.r)
  b.network=state
+ const destroyed=b.gridRuins!==undefined&&b.gridRuins!==b.ruins.length
  b.gridRuins=b.ruins.length
  const {fx,offline}=state
  b.healers=[]
@@ -73,6 +74,12 @@ export function refreshGrid(b){
   if(!g.sleeping&&g.hp>0&&(effects?.repair||effects?.rescue||effects?.nano))b.healers.push(g)
  }
  for(const u of b.units){
+  if(destroyed&&u.flight?.pad>=0&&b.r.land[u.flight.pad]?.name!==u.item.factory){
+   const pad=b.r.land.findIndex(t=>t?.name===u.item.factory)
+   setHome(b.r,u.flight,pad)
+   u.dock=0
+   u.x=u.flight.x;u.y=u.flight.y
+  }
   equip(u,fx)
   u.level=infantryLevel(b.r,u.item)
   const stats=growth[u.level]

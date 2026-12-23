@@ -1,7 +1,7 @@
 import {detour,bodyRadius} from './terrainRoute.js'
 import {advanceIngress,advanceStride} from './ingress.js'
 import {spacingGrid,moved,separation} from './spacing.js'
-import {tankRadius,defender,disengage,setTarget,wound} from './engagement.js'
+import {tankRadius,defender,disengage,setTarget,wound,crash} from './engagement.js'
 import {bend} from '../battle/region.js'
 import {rollStep} from './groundMotion.js'
 import {reload} from './fireControl.js'
@@ -104,7 +104,7 @@ export function assault(e,b,dt,slow){
   if(u.item.group!==2||u.flight||u.deploying||u.spent||u.hp<=0)continue
   const a=u.x-x,z=(u.y-y)*aspect
   const t=Math.max(0,Math.min(1,(a*dx+z*dy)/len))
-  if((a-t*dx)**2+(z-t*dy)**2<=tankRadius**2)wound(b,u,u.hp)
+  if((a-t*dx)**2+(z-t*dy)**2<=tankRadius**2)wound(b,u,u.hp,x,y)
  }
 }
 
@@ -298,7 +298,7 @@ function advanceEnemy(e,b,dt,slow){
    })
    if(e.k===48){
     for(const u of b.units||[])if(u!==t&&!u.flight&&!u.deploying&&u.hp>0&&gap(u,t)<=40)
-     impact(b,u,Math.round(mobileHit*.45))
+     impact(b,u,Math.round(mobileHit*.45),false,t.x,t.y)
    }
    if(rocket&&b.ops){
     const m=b.ops.missiles.take()
@@ -310,7 +310,7 @@ function advanceEnemy(e,b,dt,slow){
    }else if(spec&&!spec.air&&!spec.weapon&&e.k!==21){
     b.play?.(spec.sound)
     b.defense?.flash(t.x,t.y,structureHeight(b,t),e.k===18?96:46,e.k===18?'cannon':'arc')
-    impact(b,t,hit)
+    impact(b,t,hit,false,e.x,e.y)
     if(e.k===22&&hasShock(e))shockTargets(e,b,q=>{
      b.defense.flash(q.x,q.y,structureHeight(b,q),90,'cannon')
      impact(b,q,Math.round(hit*.45))
@@ -318,8 +318,8 @@ function advanceEnemy(e,b,dt,slow){
    }else{
     const rear=e.pierce?.hp>0?e.pierce:null
     b.fire(e,rear||t,e.k===12||e.k===21||e.k===32||e.k===39||e.k===57)
-    impact(b,t,hit,e.k===12||e.k===37||e.k===48)
-    if(rear)impact(b,rear,Math.round(hit*.5))
+    impact(b,t,hit,e.k===12||e.k===37||e.k===48,e.x,e.y)
+    if(rear)impact(b,rear,Math.round(hit*.5),false,e.x,e.y)
     if(e.k===19||e.k===41||e.k===52)t.scannedUntil=time+3
    }
   }
@@ -329,10 +329,10 @@ function advanceEnemy(e,b,dt,slow){
  e.yaw=old+Math.max(-dt*8,Math.min(dt*8,delta))
 }
 
-export function impact(b,t,hit,ignite=false){
+export function impact(b,t,hit,ignite=false,x,y){
  const {r,time}=b
  if(t.hp<=0)return
- if(t.army!=null){wound(b,t,hit);return}
+ if(t.army!=null){wound(b,t,hit,x,y);return}
  // Resolve the directive at impact. Intercepted missiles never consume smoke.
  if(hit>0&&r.directive==='smoke'&&b.smokeUntil==null)b.smokeUntil=time+15
  const factor=time<b.smokeUntil ? .5 : r.directive==='armor' ? .8 : 1
@@ -345,6 +345,17 @@ export function impact(b,t,hit,ignite=false){
   r.hp=t.hp
  }
  else if(!t.hp){
+  if(t.item?.facility?.id==='airport'){
+   for(const u of b.units)if(u.flight&&u.item.factory===t.item.name)wound(b,u,u.hp)
+   const helpers=b.ops.helpers
+   for(let i=helpers.active.length-1;i>=0;i--){
+    const h=helpers.active[i]
+    if(h.kind==='wing'&&h.owner.spent){
+     crash(b,h,h.item,true)
+     helpers.release(i)
+    }
+   }
+  }
   r.land[t.site]={name:'',level:1}
   b.play?.(t.item?.facility?.sounds.destroy??'collapse')
   b.ruins.push({x:t.x,y:t.y,at:b.visualTime??time})

@@ -25,6 +25,7 @@ export function inspection(renderer,transparent=false){
   const radius=(invader[k]?.span??(k===21?146:k===22?149:k===19?68:k===20?97:k===18?78:flying?136:heavy?106:61))
   const span=radius/zoom
   root.identity()
+  u.k=k;u.yaw=u.direction=yaw
   u.stance=u.prone=u.gait=0
   const opacity=death?defeatPose(root,u,elapsed,flying,heavy,radius):1
   if(opacity&&(force||previous!==id||canvas.width!==width||canvas.height!==height)){
@@ -36,7 +37,6 @@ export function inspection(renderer,transparent=false){
    const t=elapsed,skill=pose===3,attack=pose===2||skill
    const cycle=t%1.5
    if(pose===1&&!flying)root.elements[12]=Math.sin(t*2.1)*span*.19
-   u.k=k;u.yaw=u.direction=yaw
    u.phase=.45+(pose===1?t*10:0)
    u.stage=skill?Math.min(2,Math.floor(t*1.35)):0
    u.detach=u.stage?Math.min(1,(t-u.stage/1.35)/.38):1

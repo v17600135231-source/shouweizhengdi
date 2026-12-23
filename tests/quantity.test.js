@@ -12,9 +12,9 @@ function harness(t,seed,view={},device={}){
  if(seed)store.set(saveKey,JSON.stringify(seed))
  const api={createCanvas:()=>({getContext:()=>ctx}),createImage:()=>({}),
   getWindowInfo:()=>({windowWidth:840,windowHeight:420,pixelRatio:1,...device.window}),
-  getMenuButtonBoundingClientRect:()=>device.menu,setViewport:device.setViewport,
+  getMenuButtonBoundingClientRect:()=>device.menu,setViewport:device.setViewport,mountField:device.mountField,
   getStorageSync:k=>store.get(k),setStorageSync:(k,v)=>store.set(k,v),
-  onHide:f=>events.hide=f,onShow:f=>events.show=f}
+  onCameraWheel:f=>events.wheel=f,onHide:f=>events.hide=f,onShow:f=>events.show=f}
  for(const name of ['Start','Move','End','Cancel'])api['onTouch'+name]=f=>events[name]=f
  boot(api,f=>frames.push(f),()=>({draw:()=>false,pick:()=>0,screen:()=>[350,205],anchor:()=>[350,205],...view}))
  const flush=()=>{if(!frames.length)return;now+=device.step??300;labels.length=0;frames.shift()?.()}
@@ -29,7 +29,7 @@ function harness(t,seed,view={},device={}){
 test('quantity drag previews, cancels and commits separately by category',t=>{
  const {flush,touch,tap,labels,store}=harness(t)
  const batch=()=>JSON.parse(store.get(saveKey)).batch
- flush();touch('Start',540,150);tap(696,84)
+ flush();touch('Start',632,170);tap(696,84)
  tap(660,386)
  touch('Start',560);touch('Move',655)
  assert.ok(labels.includes('×10'))
@@ -50,7 +50,7 @@ test('zone nodes expose stages, and deployment charges only on the inline confir
  if(!testMode)return t.skip('selecting arbitrary stages requires test mode')
  const {flush,tap,labels,store}=harness(t)
  const run=()=>JSON.parse(store.get(saveKey)).run
- flush();tap(540,94);tap(537,28);tap(254,138)
+ flush();tap(632,110);tap(537,28);tap(254,138)
  assert.ok(labels.includes('联合基地'))
  assert.equal(store.size,0)
  tap(761,381)
@@ -85,7 +85,7 @@ test('backgrounding during the last death animation resumes settlement exactly o
  enter(p,0)
  acquire(p.run,0);deploy(p.run,byName['兵工厂'],0)
  const {events,labels,flush,tap,store}=harness(t,p)
- flush();tap(540,150);tap(770,386)
+ flush();tap(632,170);tap(770,386)
  for(let i=0;i<4500&&!labels.includes('胜利');i++)playFrame(labels,tap,flush)
  assert.ok(labels.includes('胜利'))
  events.hide();events.show()
@@ -99,7 +99,7 @@ test('chapter navigation jumps directly to zone 150 without writing before launc
  const {testMode}=await import('../mini/testing.js')
  if(!testMode)return t.skip('arbitrary stages require test mode')
  const {tap,flush,labels,store}=harness(t)
- flush();tap(540,94);tap(420,30)
+ flush();tap(632,110);tap(420,30)
  assert.ok(labels.includes('章节导航'))
  tap(610,330);tap(88,257)
  assert.ok(labels.includes('终界核心'))
@@ -115,10 +115,14 @@ test('zone victory stays on the field until the player starts the next zone',asy
  const p=fresh()
  enter(p,0)
  p.run.stage=4
+ // Keep this navigation fixture deterministic and defend the fleet's airport.
+ p.run.perkSeed=1
+ p.run.land[1]={name:'哨戒炮',level:5}
+ p.run.land[5]={name:'哨戒炮',level:5}
  p.run.army=Array(10).fill('战斗机')
  p.run.land[0]={name:'机场',level:1}
  const {flush,tap,labels,store,events}=harness(t,p)
- flush();tap(540,150);tap(770,386)
+ flush();tap(632,170);tap(770,386)
  for(let i=0;i<10000&&!labels.includes('下一战区');i++)playFrame(labels,tap,flush)
  assert.ok(labels.includes('下一战区'),labels.join(' '))
  assert.equal(JSON.parse(store.get(saveKey)).run,null)
@@ -134,7 +138,7 @@ test('second contact supersedes a pending plot tap and lifting the last finger d
  const camera={stop(){},begin(...args){calls.push(['begin',...args.slice(0,4)])},
   move(...args){calls.push(['move',...args.slice(0,4)])},end(){calls.push(['end'])}}
  const {flush,tap,events}=harness(t,null,{camera,pick(){calls.push(['plot']);return 0}})
- flush();tap(540,150);tap(696,84)
+ flush();tap(632,170);tap(696,84)
  const finger=(x,id)=>({clientX:x,clientY:190,identifier:id})
  const a=finger(320,1),b=finger(490,2)
  events.Start({touches:[a]});flush()
@@ -157,7 +161,7 @@ test('draft survives backgrounding and the owned view closes without triggering 
  p.run.perkSeed=25
  acquire(p.run,0);deploy(p.run,byName['兵工厂'],0)
  const {events,labels,flush,tap}=harness(t,p)
- flush();tap(540,150);tap(770,386)
+ flush();tap(632,170);tap(770,386)
  for(let i=0;i<2000&&!labels.includes('战场强化');i++)flush()
  assert.ok(labels.includes('燃烧弹'))
  events.hide();events.show();flush()
@@ -185,7 +189,7 @@ test('construction and troop trays cover the full canvas while cards avoid syste
    arcTo(...args){if(args[4]===15)edges.push(args)}
   }
  })
- flush();tap(580,160)
+ flush();tap(740,177)
  for(const [x,y,top] of [[350,205,221],[760,396,268]]){
   fills.length=edges.length=0
   tap(x,y);flush()
@@ -208,7 +212,7 @@ test('swiping build cards pages both ways without confirming a purchase',async t
  const p=fresh()
  p.sandbox=true;enter(p,0);acquire(p.run,0)
  const {tap,touch,flush,labels,store}=harness(t,p)
- flush();tap(540,150);tap(350,205);flush()
+ flush();tap(632,170);tap(350,205);flush()
  const page=()=>labels.findLast(s=>/^\d+ \/ \d+$/.test(s)&&!s.startsWith('0 '))
  const first=page()
  assert.match(first,/^1 \/ /)
@@ -226,7 +230,7 @@ test('swiping build cards pages both ways without confirming a purchase',async t
 
 test('base archive swipes without opening details and retains taps',t=>{
  const {flush,tap,touch,labels}=harness(t)
- flush();tap(540,242)
+ flush();tap(632,284)
  assert.ok(labels.includes('矿场'))
  touch('Start',350,125);touch('Move',270,126);touch('End',210,126)
  assert.ok(!labels.includes('矿场'))
@@ -248,7 +252,7 @@ test('confirming a building fades the shade without accepting a second tap',asyn
    if(match)shades.push(Number(match[1]))
   }}
  })
- flush();tap(540,150);tap(350,205)
+ flush();tap(632,170);tap(350,205)
  for(let i=0;i<14;i++)flush()
  tap(70,312)
  assert.equal(shades.at(-1),.36)
@@ -267,7 +271,7 @@ test('tutorial exercises teach building, group orders, technology and deployment
  const {flush,tap,touch,labels,store}=harness(t)
  const saved=()=>JSON.parse(store.get(saveKey))
  const next=()=>tap(666,340)
- flush();tap(540,150)
+ flush();tap(632,170)
  const initial=saved().run
  assert.ok(labels.includes('解锁与建造'))
  tap(770,386)
@@ -291,9 +295,9 @@ test('tutorial exercises teach building, group orders, technology and deployment
  next()
  assert.ok(saved().tutorialSeen)
  assert.deepEqual(saved().run,initial)
- tap(32,28);tap(80,178)
+ tap(32,28);tap(49,168)
  assert.ok(labels.includes('解锁与建造'))
- tap(697,84);tap(540,150)
+ tap(697,84);tap(632,170)
  assert.ok(!labels.includes('解锁与建造'))
  tap(770,386);tap(32,28);tap(301,299)
  assert.ok(labels.includes('解锁与建造'))
@@ -329,7 +333,7 @@ test('home audio controls stay left of the system capsule and research points op
 
 test('batch window reaches 20 and 30 without changing vehicle quantity',t=>{
  const {flush,touch,tap,labels,store}=harness(t)
- flush();tap(540,150);tap(696,84);tap(660,386)
+ flush();tap(632,170);tap(696,84);tap(660,386)
  touch('Start',560);touch('Move',688)
  assert.ok(labels.includes('×20'))
  touch('Move',720);touch('End',720)
@@ -344,7 +348,7 @@ test('plot and reinforcement drawers remember independent tabs and pages, includ
  const plot=()=>{tap(350,205);flush()}
  const recruit=()=>{tap(660,386);flush()}
  const next=y=>{tap(750,y);flush()}
- flush();tap(540,150)
+ flush();tap(632,170)
  plot()
  assert.ok(labels.includes('建筑库')&&!labels.includes('兵种库'))
  next(254)
@@ -377,7 +381,7 @@ test('confirming deployment keeps the expanded card, vehicle controls and shade 
    if(String(this.fillStyle).startsWith('rgba(4,14,22,'))shades.push(this.fillStyle)
   }}
  })
- flush();tap(540,150);tap(696,84);tap(660,386);flush()
+ flush();tap(632,170);tap(696,84);tap(660,386);flush()
  tap(150,295);tap(70,332)
  shades.length=0
  touch('Start',70,389);touch('Move',73,388);touch('End',73,388)
@@ -397,7 +401,7 @@ test('a saved reinforcement page survives relaunch and repeated battle deploymen
  const p=fresh();p.sandbox=true;p.tutorialSeen=true;enter(p,0)
  p.trayPositions={tabs:[1,2],pages:[0,1,1,0,0],air:false,marked:[]}
  const {tap,flush,labels,store}=harness(t,JSON.parse(JSON.stringify(p)))
- flush();tap(540,150);tap(770,386)
+ flush();tap(632,170);tap(770,386)
  tap(795,386);flush()
  assert.ok(labels.includes('2 / 7')&&labels.includes('侦察兵'))
  assert.ok(!labels.includes('建筑库')&&!labels.includes('防御库'))
@@ -442,3 +446,53 @@ test('endless HUD switches from boss draft to construction and resumes on demand
  assert.ok(active.r.inBattle&&!active.refit&&active.wave===6)
  assert.equal(active.targets[1].item.name,'矿场')
 })
+
+test('home ignores drag, pinch and wheel and deployment can be skipped',t=>{
+ const poses=[]
+ const {events,flush,tap,labels,store}=harness(t,null,{supportsHome:true,draw(...args){
+   const cinema=args[10]
+   if(cinema?.base)poses.push([cinema.angle,cinema.distance])
+   return false
+  }})
+ flush()
+ const finger=(clientX,identifier=1)=>({clientX,clientY:230,identifier})
+ events.Start({touches:[finger(210)]})
+ events.Move({touches:[finger(275)]});flush()
+ assert.ok(poses.at(-1)[0]>poses[0][0])
+ events.Start({touches:[finger(275),finger(335,2)]})
+ events.Move({touches:[finger(225),finger(375,2)]});flush()
+
+ events.End({touches:[],changedTouches:[finger(225)]})
+ events.wheel(finger(225),-400);flush()
+ for(const [i,[angle,distance]] of poses.entries()){
+  assert.equal(distance,poses[0][1])
+  assert.ok(angle>=poses[0][0]&&angle-poses[0][0]<=i*.00451)
+ }
+ assert.equal(store.size,0)
+ tap(632,170)
+ assert.ok(labels.includes('点击跳过'))
+ tap(765,390)
+ assert.ok(labels.includes('解锁与建造'))
+ const run=JSON.parse(store.get(saveKey)).run
+ assert.deepEqual(run.army,[])
+ assert.equal(run.land.filter(Boolean).length,0)
+})
+
+for(const web of [false,true])for(const rotated of [false,true]){
+ test('home shade reaches the physical bottom with asymmetric insets, web='+web+' rotated='+rotated,t=>{
+  let viewport,shade,size
+  const window=rotated?
+   {windowWidth:460,windowHeight:980,safeArea:{left:34,right:456,top:40,bottom:940}}:
+   {windowWidth:980,windowHeight:460,safeArea:{left:40,right:940,top:4,bottom:426}}
+  const {flush}=harness(t,null,{supportsHome:true,draw(c,w,h){size=[w,h]}},{
+   window,mountField:web?()=>{}:undefined,setViewport:v=>viewport=v,
+   context:{fillRect(x,y,w,h){if(y===300&&x<0)shade=[x,y,w,h]}}
+  })
+  flush()
+  const [x,y,w,h]=shade
+  const scale=460/size[1]
+  assert.equal(Math.round(w*scale),980)
+  assert.equal(Math.round((y+h)*scale+4),460)
+  if(web)assert.deepEqual(viewport,{x:rotated?460:0,y:0,width:980,height:460,rotated})
+ })
+}

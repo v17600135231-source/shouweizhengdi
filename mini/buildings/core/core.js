@@ -1,12 +1,21 @@
 // 主基地
 export default function core(tools,form=0,tier=0){
+  // Bake the bearing into the stationary roof, below the recoil pivot.
+  const {box,tube,steel,blue,cyan,roof,white,ink}=tools
+  tube(ink,0,163,0,69,8,69)
+  tube(blue,0,170,0,63,9,63)
+  // Keep the pennant outside the entire barrel sweep at every elevation.
+  const top=form?218:209
+  box(steel,-91,103,-51,34,10,12)
+  tube(ink,-105,165,-51,5,124,5)
+  box(blue,-105,top,-26,4,28,50)
+  box(white,-102,top,-26,3,12,12)
   if(form){
     fortress(tools,form===2)
     if(tier===3)radiators(tools)
     return
   }
   if(tier===1)reinforce(tools)
-  const {box,tube,steel,blue,cyan,roof,white,ink}=tools
   tube(blue,0,32,0,192,34,192)
   tube(ink,0,57,0,157,22,157)
   tube(cyan,0,71,0,155,6,155)
@@ -18,7 +27,6 @@ export default function core(tools,form=0,tier=0){
   }
   tube(ink,0,110,0,100,32,100);tube(blue,0,131,0,116,14,116)
   tube(cyan,0,142,0,96,8,96);tube(roof,0,153,0,102,14,102)
-  tube(ink,-64,165,-58,5,120,5);box(blue,-39,209,-58,50,28,4);box(white,-39,210,-55,12,12,3,.785)
   for(const side of [-1,1])for(let j=-2;j<=2;j++){
    box(ink,j*20,47,side*86,16,22,7);box(cyan,j*20,51,side*90,11,7,3)
    box(roof,side*78,86,j*20,13,12,16)
@@ -95,9 +103,6 @@ function fortress({box,tube,steel,blue,cyan,roof,gold,white,ink},elite){
       box(gold,0,122,side*94,40,4,10)
     }
   }
-  tube(ink,-88,178,-71,5,116,5)
-  box(blue,-63,218,-71,50,29,4)
-  box(white,-63,218,-68,12,12,3,.785)
 }
 
 function reinforce({box,ink,roof,gold,blue}){

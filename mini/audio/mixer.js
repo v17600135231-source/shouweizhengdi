@@ -5,15 +5,17 @@ function nativeVoice(api){
  let finish=null,last=''
  const end=()=>{finish?.();finish=null}
  node.onEnded(end)
- node.onError(end)
+ node.onError(()=>{last='';end()})
  return {
   stop(){finish=null;node.stop()},
   start(key,volume,done){
    node.volume=volume
-   if(key!==last){node.src='sfx/'+key+'.mp3';last=key}
-   else node.seek?.(0)
    finish=done
-   node.play()
+   try{
+    if(key!==last){last=key;node.src='sfx/'+key+'.mp3'}
+    else node.seek?.(0)
+    if(finish)node.play()
+   }catch(error){last='';finish=null;throw error}
   }
  }
 }
@@ -37,7 +39,13 @@ export function createMixer(api,enabled=true,now=Date.now){
   if(!enabled||!armed||hidden||!knownCue(key))return
   const [gain,interval,priority]=cues[key],t=now()
   if(t-last[key]<interval||priority===0&&t-lastFire<75)return
-  let slot=pool.find(s=>!s.busy||t-s.time>2400)
+  // Prefer a warm voice for repeated fire instead of reloading its source.
+  let slot,overlap=0
+  for(const s of pool){
+   if(priority===0&&s.busy&&s.priority===0&&t-s.time<360)overlap++
+   if(!s.busy&&s.key===key){slot=s;if(priority!==0)break}
+   if(!slot&&(!s.busy||t-s.time>2400))slot=s
+  }
   try{
    if(!slot&&pool.length<6){
     slot={voice:api.createAudioVoice?.()??nativeVoice(api),serial:0}
@@ -49,11 +57,12 @@ export function createMixer(api,enabled=true,now=Date.now){
    }
    if(slot.busy)slot.voice.stop()
    const serial=++slot.serial
-   slot.busy=true;slot.priority=priority;slot.time=t
+   slot.key=key;slot.busy=true;slot.priority=priority;slot.time=t
    last[key]=t
    if(!priority)lastFire=t
    if(key==='warning')quietUntil=t+1400
-   slot.voice.start(key,t<quietUntil&&priority<2?gain*.46:gain,()=>{if(serial===slot.serial)slot.busy=false})
+   const volume=gain*(t<quietUntil&&priority<2 ? .46 : 1)/Math.sqrt(1+overlap)
+   slot.voice.start(key,volume,()=>{if(serial===slot.serial)slot.busy=false})
   }catch{if(slot)slot.busy=false}
  }
  return {

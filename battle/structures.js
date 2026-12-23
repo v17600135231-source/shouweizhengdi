@@ -23,6 +23,9 @@ export function structures(scene,shadowMode){
  for(const mat of [material,wall,paving])shadowBudget(mat,shadowMode)
  const cache=new Map(),modules=new Map()
  const legacy=['core','mine','barracks','factory','airport']
+ // Pin only baked demonstration assets, never an arbitrary player layout.
+ const homeKeys=new Set(['homeDish','homeDrill'])
+ let demo=false
  const facilityMeshes=new Set(),offscreen=new Set()
  const levels=new Map()
  function facilityKey(model,level){
@@ -39,17 +42,24 @@ export function structures(scene,shadowMode){
  const coreKeys=coreConfig.formByTier.map((_,i)=>i?Symbol('core'+i):0)
  function geometry(kind,tier=0,level=1,parts){
   const key=kind===0?(tier===-1?deckKey:coreKeys[tier]):facilityKey(kind,level)
+  if(!parts&&(demo||kind==='homeStand'))homeKeys.add(key)
   if(!parts&&cache.has(key))return cache.get(key)
   const {box,tube,finish}=parts??structureBuilder(defenseFaces)
   const r=kind===0?245:194
-  if(typeof kind==='string'&&kind!=='coreBarrel'){
+  if(kind==='homeDish'||kind==='homeStand'){
+   facilityArt('radar',box,tube,kind==='homeDish'?'dish':'stand')
+  }else if(kind==='homeDrill'){
+   tube(steel,0,0,0,12,53,12)
+   tube(gold,0,-18,0,23,16,23)
+   box(roof,0,20,0,46,10,10)
+  }else if(typeof kind==='string'&&kind!=='coreBarrel'){
    facilityArt(kind,box,tube)
   }else if(kind==='coreBarrel'){
    barrel({tube,ink,roof,steel})
   }else if(kind>=10){
    // Rotating mount, local +X points down the barrel.
    const type=kind-10
-   tube(ink,0,2,0,69,12,69);tube(blue,0,10,0,63,9,63)
+   if(type>=5){tube(ink,0,2,0,69,12,69);tube(blue,0,10,0,63,9,63)}
    box(steel,-9,23,0,45,24,38)
    if(type===0||type===1){
     const heavy=type===1
@@ -126,7 +136,7 @@ export function structures(scene,shadowMode){
   }
   }
   if(level>1){
-   const id=legacy[kind]??kind
+   const id=kind==='homeStand'?'radar':legacy[kind]??kind
    for(let n=2;n<=level;n++)expansion(id,n,{box,tube})
   }
   if(parts)return
@@ -138,13 +148,14 @@ export function structures(scene,shadowMode){
  }
  // Batch by geometry. Only upload matrices for a moving or changed batch.
  const batches=new Map(),pose=new T.Object3D()
- let owner=null
+ let owner=null,retract=0
  function place(key,shape,mat,x,y,z,w=1,h=1,d=1,yaw=0,pitch=0){
   const scale=shape.userData.ranges?.scale
   if(scale){w*=scale;h*=scale;d*=scale}
   submit(key,shape,mat,x,y,z,w,h,d,yaw,pitch)
  }
  function submit(key,shape,mat,x,y,z,w,h,d,yaw,pitch){
+  y-=retract
   let batch=batches.get(key)
   if(!batch||batch.size===batch.mesh.instanceMatrix.count){
    // Only the shared foundations need a slot per tile. Grow repeated
@@ -218,8 +229,10 @@ export function structures(scene,shadowMode){
  const drawDefense=defenseArt(submit,material,cache,facilityMeshes)
  const works=worksite(place,material)
  let transform,facade
- function drawModel(b,tier,mat,h,t){
-   const {x,y:z,kind}=b,model=b.model??kind
+ function drawModel(b,tier,mat,h,t,clock){
+   const {x,y:z,kind}=b,model=clock!=null&&b.model==='radar'?'homeStand':b.model??kind
+   if(model==='homeStand')place('homeDish',geometry('homeDish'),mat,x,h+1,z,1,1,1,clock*.95)
+   if(clock!=null&&kind===1)place('homeDrill',geometry('homeDrill'),mat,x,h+83+Math.sin(clock*3)*12,z+26)
    const level=kind>=1&&kind<=4?Math.max(1,Math.min(5,b.level||1)):1
    const shown=b.assembly!=null?level-1:level
    if(t<.86)works.assemble(facilityKey(model,shown),b,h,t,parts=>geometry(model,tier,shown,parts))
@@ -240,7 +253,7 @@ export function structures(scene,shadowMode){
    const w=gun(b)
    if(w&&t>=.58){
     const k=10+(kind||tier),yaw=b.yaw??0
-    const kick=k===10?0:6*Math.max(0,1-(w.period-b.cd)/.1)
+    const kick=k===10?0:6*Math.max(0,1-(w.period-(b.cd??0))/.1)
     const pitch=kind||k===10?0:b.pitch||0
     const pivot=pitch?mounts[tier][0]-160:0
     const shift=pivot*Math.sin(pitch)-kick*Math.cos(pitch)
@@ -254,6 +267,7 @@ export function structures(scene,shadowMode){
    }
  }
  function retire(key){
+  if(homeKeys.has(key))return
   const batch=batches.get(key)
   if(!batch)return
   scene.remove(batch.mesh)
@@ -283,11 +297,14 @@ export function structures(scene,shadowMode){
   if(sun)lastSun.copy(sun)
   offscreen.clear()
   const r=base.radius
+  retract=0;demo=!!base.demo
   for(const s of base.sites)if(s.owned&&!(s.unit?.hp>0))place('plot',hex,paving,s.x,1,s.y,r,5,r)
   for(let bi=-1;bi<base.buildings.length;bi++){
    const b=bi<0?base.core:base.buildings[bi]
    if(b.hp<=0)continue
    owner=b.site
+   // Retract only the demonstration layout. Keep the baked batches intact.
+   if(base.retract)retract=bi<0?330*base.retract**2:285*base.retract
    const {x,y:z,kind}=b
    const prev=b.deck??b.lift
    const deck=b.deck=b.animatedHeight??(Math.abs(prev-b.lift)<.05?b.lift:prev+(b.lift-prev)*.12)
@@ -314,7 +331,7 @@ export function structures(scene,shadowMode){
    place('wall',hex,wall,x,(h+1.5)/2,z,r,h+1.5,r)
    if(b.exposed!=null){
     facade??=foundation(place,material)
-    facade(b,h,r)
+    facade(b,h,r,base.showTime)
    }
    if(b.defense){
     const depth=view?-(view[2]*x+view[6]*(h+125)+view[10]*z+view[14]):0
@@ -325,7 +342,7 @@ export function structures(scene,shadowMode){
    else if(kind===0&&b.upgradeFrom!=null){
     transform??=coreMotion(material,{steel,blue,cyan,roof,gold,white,ink},place,geometry,deckKey)
     transform(b,h)
-   }else drawModel(b,b.tier??0,material,h,progress)
+   }else drawModel(b,b.tier??0,material,h,progress,base.showTime)
   }
   works.finish(releaseShape)
   for(const [key,module] of modules){
@@ -350,7 +367,7 @@ export function structures(scene,shadowMode){
   }else if(base.core.upgradeFrom!=null)settledTier=undefined
   for(const [key,batch] of batches){
    // Retire superseded level meshes after their final owner changes level.
-   if(!batch.size&&facilityMeshes.has(key)&&!offscreen.has(key)){
+   if(!batch.size&&facilityMeshes.has(key)&&!homeKeys.has(key)&&!offscreen.has(key)){
     retire(key)
     continue
    }

@@ -6,7 +6,7 @@ const art=['front.png','game-icons.png','fonts/digits.png','ground.jpg','atlas.p
 
 // One task per package. Download progress stops short of completion until
 // the host executes game.js and all images in that package have decoded.
-export function launch(api,frame,scene,packages=[]){
+export function launch(api,frame,scene,packages=[],authenticate){
  const canvas=api.createCanvas(),c=canvas.getContext('2d'),images={}
  const paths=new Map()
  for(const pkg of packages)for(const file of pkg.images)paths.set(file,pkg.name+'/'+file)
@@ -85,7 +85,7 @@ export function launch(api,frame,scene,packages=[]){
    if(api.offRetry)api.offRetry(retry)
    else api.offTouchStart?.(retry)
    api.offWindowResize?.(resize)
-   frame(()=>boot(api,frame,scene,{canvas,images}))
+   frame(()=>boot(api,frame,scene,{canvas,images,authenticate}))
   }else frame(draw)
  }
  resize()

@@ -1,17 +1,21 @@
-// Switch off before publishing. The normal campaign save is never written in test mode.
+// Local-only clients use testMode. WeChat receives its mode from the cloud.
 export const testMode=true
 export const normalKey='valley.native.v1'
 export const saveKey=testMode?normalKey+'.test':normalKey
-export function loadProfile(api,fresh){
+export const profileKey=account=>account?normalKey+(account.sandbox?'.test':'')+'.wx.'+account.user:saveKey
+export function loadProfile(api,fresh,account){
  let p=fresh()
  try{
-  const raw=api.getStorageSync(saveKey)||(testMode&&api.getStorageSync(normalKey))
+  const raw=api.getStorageSync(profileKey(account))||(!account&&testMode&&api.getStorageSync(normalKey))
   const saved=JSON.parse(raw||'null')
   if(saved?.stars&&saved.levels)p=saved
  }catch{}
- if(testMode){
+ if(account?.sandbox??testMode){
   p.sandbox=true
   if(p.run)p.run.sandbox=true
+ }else if(account){
+  delete p.sandbox
+  if(p.run)delete p.run.sandbox
  }
  return p
 }

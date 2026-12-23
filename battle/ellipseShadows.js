@@ -73,9 +73,9 @@ export function ellipseShadows(scene,sun,elevation){
   return {add,finish,mesh}
  }
  const terrain=batch(4096,false),live=batch(192,true)
- function building(b){
+ function building(b,fade){
   if(!(b.hp>0))return
-  const t=b.construction??1
+  const t=(b.construction??1)*fade
   const deck=5+((b.deck??b.lift)-5)*ramp(t,0,.19)
   live.add(b.x,b.y,0,189,deck,.39*t)
   // Keep the smaller contact patch inside the hexagon's inscribed circle.
@@ -83,8 +83,9 @@ export function ellipseShadows(scene,sun,elevation){
  }
  function begin(fort){
   if(!fort)return
-  building(fort.core)
-  for(const b of fort.buildings)building(b)
+  const fade=1-(fort.retract||0)
+  building(fort.core,fade)
+  for(const b of fort.buildings)building(b,fade)
  }
  function actor(u,ground,flying,magnify,fade){
   const width=u.bossScale?78:u.k>=11&&u.k!==15?47:21

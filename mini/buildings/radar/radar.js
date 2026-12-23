@@ -1,8 +1,11 @@
 // 雷达站
-export default function radar({tube,dark,steel,blue,white,aqua,disk,cabin}){
-  cabin(0,0,95,76,42,blue)
+export default function radar({tube,dark,steel,blue,white,aqua,disk,cabin,part}){
   const y=106
-  disk(steel,0,y-25,0,26,49)
+  if(part!=='dish'){
+   cabin(0,0,95,76,42,blue)
+   disk(steel,0,y-25,0,26,49)
+  }
+  if(part==='stand')return
   tube(dark,0,y,0,100,12,100,.58);tube(white,-4,y+6,0,96,7,96,.58)
   tube(aqua,-12,y+20,0,9,44,9,.58)
 }

@@ -197,3 +197,69 @@ test('later reinforcements prefer visible sectors and re-light occupied gates du
  for(let i=0;i<550;i++)travel(b.r,.04,b.units)
  assert.equal(departures(b.r),undefined)
 })
+
+test('separate scene and game bundles see one transient portal queue across battle start',async()=>{
+ const scene=await import('../mini/egress.js?scene')
+ const {beginPreview}=await import('../mini/groundPatrol.js?scene')
+ const {run:r}=setup()
+ beginPreview(r)
+ assert.ok(deploy(r,byName.步枪兵,null,3))
+ const queue=scene.departures(r)
+ assert.equal(queue,departures(r))
+ assert.equal(queue.size,3)
+ assert.ok(queue.get(0).age<0)
+ assert.equal(JSON.parse(JSON.stringify(r)).portalQueue,undefined)
+ const b=battle(r)
+ assert.equal(scene.departures(b.r),queue)
+ assert.equal(scene.departures(r),undefined)
+ assert.ok(b.units.every(u=>u.deploying))
+ b.step(.2)
+ assert.ok(queue.portals[0].age>0&&queue.get(0).age<0)
+ assert.ok(b.reinforce(byName.坦克))
+ assert.equal(scene.departures(b.r).get(3),departures(b.r).get(3))
+})
+
+function contact(name){
+ const {run:r}=setup()
+ r.mission.attack[0]=[[0],[]]
+ const b=battle(r)
+ b.guns[0].cd=999
+ assert.ok(b.reinforce(byName[name]))
+ const q=departures(b.r).get(0),u=b.units[0]
+ const e={k:6,hp:50000,max:50000,cd:999,phase:0,d:175,
+  x:q.x+q.portal.dx*106,y:q.y+q.portal.dz*106*15/17}
+ b.enemies.push(e)
+ return {b,u,e,q}
+}
+test('reinforcements stop, fire before reaching their post and resume when the threat leaves',()=>{
+ for(const name of ['步枪兵','机枪兵','狙击兵','坦克','坦克歼击车']){
+  const {b,u,e,q}=contact(name)
+  for(let i=0;i<50&&!u.fired;i++){
+   if(u.deploying)assert.equal(e.hp,50000)
+   b.step(.04)
+  }
+  assert.ok(u.fired&&u.arriving&&!u.deploying,name)
+  const x=u.x,y=u.y
+  for(let i=0;i<5;i++)b.step(.04)
+  assert.equal(u.x,x);assert.equal(u.y,y)
+  assert.ok(e.hp<50000,name)
+  e.x=1000
+  for(let i=0;i<160&&u.arriving;i++)b.step(.04)
+  assert.equal(u.arriving,false,name)
+  assert.equal(q.route.length,0)
+  assert.equal(u.walk?.x??u.x,b.r.formation[0].x)
+  assert.equal(u.walk?.y??u.y,b.r.formation[0].y)
+ }
+})
+test('manual movement supersedes an interrupted reinforcement route',async()=>{
+ const {issue}=await import('../mini/command.js')
+ const {b,u}=contact('步枪兵')
+ for(let i=0;i<40&&!u.fired;i++)b.step(.04)
+ assert.ok(u.arriving)
+ assert.equal(issue(b,[0],{x:100,y:75}),1)
+ const goal=u.route[0]
+ b.step(.04)
+ assert.ok(!departures(b.r)?.has(0))
+ assert.equal(u.route[0],goal)
+ assert.equal(u.arriving,false)
+})
