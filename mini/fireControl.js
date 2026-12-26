@@ -1,11 +1,21 @@
 // Count current engagements, not bullets. Rebuild each step so destroyed
 // weapons, spent drones and removed targets never leave stale reservations.
 export function fireAssignments(b){
- for(const e of b.enemies)e.engaged=0
+ // One conservative travel bound for all empty range searches. A spawn
+ // invalidates the bound even when another death keeps the count unchanged.
+ let travel=0,spawned=false
+ for(const e of b.enemies){
+  e.engaged=0
+  if(e.scanX==null)spawned=true
+  else travel=Math.max(travel,Math.abs(e.x-e.scanX)+Math.abs(e.y-e.scanY))
+  e.scanX=e.x;e.scanY=e.y
+ }
+ if(spawned)b.scanEpoch=(b.scanEpoch||0)+1
+ b.scanTravel=(b.scanTravel||0)+travel
  for(const g of b.guns){
   const e=g.lock
   if(!e)continue
-  if(e.hp<=0||g.hp===0||g.sleeping||g.offline||g.deploying||(!g.item.defense&&g.cd<=0)){
+  if(e.hp<=0||g.hp===0||g.sleeping||g.offline||g.deploying||(!g.item.defense&&g.cd<=0&&!(g.aimUntil>b.time))){
    if(g.item.defense)g.scanned=-1
    g.lock=null
   }else e.engaged++
@@ -50,4 +60,23 @@ export function reload(g,period,slot=g.army??g.site){
  const phase=(slot+1)*.61803398875+Math.floor(cycle/2)*.38196601125
  const delta=(phase%1-.5)*Math.min(.16*period,.14)
  return period+(cycle%2?-delta:delta)
+}
+
+// Never defer the first shot. Reuse an empty result only while the gun
+// and every hostile together have moved less than the unused range margin.
+export function stillClear(b,g,reach){
+ return g.clearUntil>b.time&&g.clearEpoch===b.scanEpoch&&
+  reach+b.scanTravel+Math.abs(g.x-g.clearX)+Math.abs(g.y-g.clearY)<g.clearLimit
+}
+export function rememberScan(b,g,target,nearest){
+ const slot=g.army??0
+ const until=b.time+.10+((slot*7)%11)*.009
+ g.aimEpoch=b.scanEpoch
+ g.aimUntil=target?until:0
+ g.clearUntil=target?0:until
+ if(!target){
+  g.clearEpoch=b.scanEpoch
+  g.clearX=g.x;g.clearY=g.y
+  g.clearLimit=Math.sqrt(nearest)+b.scanTravel
+ }
 }

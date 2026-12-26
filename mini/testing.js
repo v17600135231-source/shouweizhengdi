@@ -8,8 +8,11 @@ export function loadProfile(api,fresh,account){
  try{
   const raw=api.getStorageSync(profileKey(account))||(!account&&testMode&&api.getStorageSync(normalKey))
   const saved=JSON.parse(raw||'null')
-  if(saved?.stars&&saved.levels)p=saved
- }catch{}
+  if(saved?.stars&&saved.levels){delete saved._cloud;p=saved}
+  else if(account&&raw)throw Error('Invalid player save')
+ }catch(error){
+  if(account)throw error
+ }
  if(account?.sandbox??testMode){
   p.sandbox=true
   if(p.run)p.run.sandbox=true

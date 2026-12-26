@@ -94,7 +94,7 @@ export function burstBatch(scene,capacity,smoke){
    }`
  })
  const mesh=new T.Mesh(geo,mat)
- mesh.frustumCulled=mesh.visible=false
+ mesh.frustumCulled=mesh.visible=mesh.matrixAutoUpdate=false
  mesh.renderOrder=smoke?1:2
  scene.add(mesh)
  const uploads=smoke?[center,radius]:[center,radius,tint]

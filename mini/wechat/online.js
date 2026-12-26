@@ -5,9 +5,23 @@ export function snapshot(p,season){
  const best=p.endlessScores?.[season]?.[0]
  return {stars:values.reduce((sum,n)=>sum+n,0),stages:values.length,waves:best?.waves??0,kills:best?.kills??0}
 }
-export function online(wx,session,call){
+export function online(wx,session,call,saves){
  const {sandbox,season,user}=session
- const profile={name:session.name,avatar:session.avatar}
+ const profile={name:session.name||'微信玩家',avatar:session.avatar}
+ // Keep decoded pixels out of the profile sent to the cloud.
+ const player={name:profile.name,image:null}
+ let requested=false
+ function homeProfile(refresh){
+  if(requested||!profile.avatar)return player
+  requested=true
+  try{
+   const image=wx.createImage()
+   image.onload=()=>{player.image=image;refresh()}
+   image.onerror=()=>{} // Keep the local silhouette and nickname.
+   image.src=profile.avatar
+  }catch{/* Login and rankings remain usable without an avatar. */}
+  return player
+ }
  const key='valley_'+(sandbox?'test_':'live_')+season.replace('.','_')
  let pending=Promise.resolve(),synced,friendScore=0
  function sync(p){
@@ -15,8 +29,13 @@ export function online(wx,session,call){
   const signature=JSON.stringify(score)
   // Serialize writes so two close settlements cannot roll the friend score back.
   pending=pending.then(async()=>{
+   if(saves){
+    await saves.flush()
+    if(!saves.current)return false
+   }
    if(synced===signature)return true
-   const result=await call({action:'sync',profile,score,season,sandbox})
+   const result=await call({action:'sync',expectedUser:user,score,season,sandbox})
+   if(!Number.isSafeInteger(result?.world)||result.world<0||result.world>2250750)return false
    if(result.world>friendScore){
     await new Promise((resolve,reject)=>{
      const timer=setTimeout(reject,10000)
@@ -29,6 +48,17 @@ export function online(wx,session,call){
    return true
   }).catch(()=>false)
   return pending
+ }
+ // A previous session may have ended after the save but before leaderboard sync.
+ function report(b){
+  const result={zone:b.r.endless?-1:b.r.zone,stage:b.r.stage,win:Number(!!b.won),waves:b.clearedWaves,
+   gold:b.earned||0,kills:b.kills,seconds:Math.round(b.time)}
+  call({action:'result',expectedUser:user,season,sandbox,result}).catch(()=>{})
+ }
+ function resume(p){
+  const score=snapshot(p,season)
+  if((score.stages||score.waves||score.kills)&&JSON.stringify(score)!==synced)return sync(p)
+  return saves?.flush()
  }
  let mode,page,records,message,context,paint,generation=0,timer,notify
  function close(){
@@ -56,8 +86,9 @@ export function online(wx,session,call){
     timer=setInterval(refresh,250)
    }else{
     message='正在读取排名…';refresh()
-    const list=await call({action:'list',season,sandbox,mode})
+    const list=await call({action:'list',expectedUser:user,season,sandbox,mode})
     if(id!==generation)return
+    if(!Array.isArray(list))throw Error('rank response')
     records=list
    }
    message=ok?'':'成绩同步失败，可刷新重试'
@@ -106,5 +137,5 @@ export function online(wx,session,call){
   button('‹ 上页',left+63,389,100,()=>turn(-1))
   button('下页 ›',left+617,389,100,()=>turn(1))
  }
- return {user,sandbox,season,sync,open,close,draw,get mode(){return mode}}
+ return {user,sandbox,season,tuning:session.tuning,saves,homeProfile,sync,resume,report,open,close,draw,get mode(){return mode}}
 }

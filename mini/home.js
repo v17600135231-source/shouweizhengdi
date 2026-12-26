@@ -3,7 +3,7 @@ import {iconPainter} from './icons.js'
 // Shared landscape menu. All positions are in the 420-high logical viewport.
 export const loginRect={x:18,y:369,w:140,h:40}
 export function homeMenu(c,{W,edge,topWidth,section,rect,grad,font,pict,hit,stars,points,stage,library,best,seen,
- sandbox,music,sound,resume,online,login,actions}){
+ sandbox,music,sound,resume,online,login,player,actions}){
  const white='#f4f7f7',mint='#85ebdb',gold='#ffd078',dim='#b2c7d3'
  c.save()
  c.lineJoin='round';c.lineCap='round'
@@ -22,11 +22,31 @@ export function homeMenu(c,{W,edge,topWidth,section,rect,grad,font,pict,hit,star
  function circle(x,y,r,color,width=1){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
- section(0,0,0)
- label('暮谷前线',20,36,29,'#101e2a80','left',700)
- label('暮谷前线',20,34,29,'#fff5df','left',700)
- for(let j=0;j<3;j++)path(gold,2,21+j*5,62,24+j*5,55)
- label('D U S K   V A L L E Y',41,59,10,gold,'left',600)
+ if(player){
+  section(4,12,6)
+  c.font=font(15,600)
+  let name=player.name
+  if(c.measureText(name).width>140){
+   const chars=Array.from(name)
+   do{chars.pop();name=chars.join('')+'…'}while(chars.length&&c.measureText(name).width>140)
+  }
+  const width=Math.ceil(c.measureText(name).width)+43
+  rect(40,16,width,34,'#648a9b99',6)
+  rect(40,17,width-1,32,grad(17,32,'#183546f5','#091d2df5'),5)
+  label(name,70,33,15,white,'left',600)
+  c.save()
+  c.beginPath();c.arc(40,33,21,0,Math.PI*2);c.clip()
+  if(player.image)c.drawImage(player.image,19,12,42,42)
+  else{
+   c.fillStyle='#173849';c.fillRect(19,12,42,42)
+   c.fillStyle=dim;c.beginPath();c.arc(40,28,7,0,Math.PI*2);c.fill()
+   c.beginPath();c.arc(40,51,14,Math.PI,Math.PI*2);c.fill()
+  }
+  c.restore()
+  circle(40,33,22,'#0a1c2b',3)
+  circle(40,33,22,mint,1.5)
+ }
+ section(0,12,80)
  function shortcut(y,title,open){
   rect(18,y-25,62,50,'#aed9e25e',7)
   rect(19,y-24,60,48,grad(y-24,48,'#193747ef','#0a1c2be8'),6)
@@ -135,9 +155,9 @@ export function homeMenu(c,{W,edge,topWidth,section,rect,grad,font,pict,hit,star
  c.restore()
 }
 
-// One transparent atlas for the four disjoint HUD regions. Avoid a second
+// One transparent atlas for the disjoint HUD regions. Avoid a second
 // full-screen texture and keep hit coordinates in the logical viewport.
-const boxes=[[310,52,148,204],[310,0,214,41],[0,284,532,42],[0,0,304,280]]
+const boxes=[[310,52,76,120],[310,0,214,41],[0,284,532,42],[0,0,304,280],[310,180,218,56]]
 export function menuCache(create,screen,icons,paintRect,gradient){
  let layer,ctx,layout,disabled=false
  function reset(){layout=null}

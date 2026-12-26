@@ -10,7 +10,7 @@ import {invader} from '../battle/enemies/catalog.js'
 import {structureHeight} from './attackVisuals.js'
 import {targetHeight} from './mount.js'
 import {guardHit} from './specialists.js'
-import {padRadius,tiles} from './board.js'
+import {invalidateBase,padRadius,tiles} from './board.js'
 import core from './buildings/core/core.json' with {type:'json'}
 import {unitStats,air,vehicle,unitSpeed} from '../battle/catalog.js'
 import {facilityMax} from './strategy.js'
@@ -112,9 +112,16 @@ export function assault(e,b,dt,slow){
 // blocker. A retreating defender should open the lane without pulling the boss.
 function roadblock(e,b){
  if(!b.units?.length)return
+ if(e.roadblockAt>b.time){
+  const prev=e.roadblockPick
+  if(!prev)return
+  if(!prev.flight&&!prev.spent&&!prev.deploying&&prev.hp>0&&
+     (prev.x-e.x)**2+((prev.y-e.y)*aspect)**2<=(20*(e.bossScale||1))**2)return prev
+ }
+ e.roadblockAt=b.time+.12
  const goal=e.entryEnd!=null||e.lane!=null?null:choose(e,b.targets,clearance(e.k),false,true)
  const dx=(goal?.x??0)-e.x,dy=((goal?.y??0)-e.y)*aspect,d=Math.hypot(dx,dy)
- if(!d)return
+ if(!d){e.roadblockPick=null;return}
  let pick,nearest=Math.min(d,18*(e.bossScale||1))
  for(const u of b.units){
   if(u.flight||u.spent||u.deploying||u.hp<=0)continue
@@ -123,6 +130,7 @@ function roadblock(e,b){
   if(ahead<0||ahead>=nearest||Math.abs(x*dy-y*dx)>d*(u.item.group===2?13:19))continue
   nearest=ahead;pick=u
  }
+ e.roadblockPick=pick??null
  return pick
 }
 function advanceEnemy(e,b,dt,slow){
@@ -277,7 +285,8 @@ function advanceEnemy(e,b,dt,slow){
  }
  if(!e.moving&&e.cd<=0&&(!spec||e.charge>=1)){
   e.charge=0
-  const interval=Math.max(.05,period*(rage?.76:1)-(spec?.windup||0))*(1+(e.jam||0))*(1+(b.support?.delay||0)/100)*(b.mods?.jam??1)
+  const delayMult=Math.min(1.8,(1+(e.jam||0))*(1+(b.support?.delay||0)/100)*(b.mods?.jam??1))
+  const interval=Math.max(.05,period*(rage?.76:1)-(spec?.windup||0))*delayMult
   e.cd=e.boss?interval:reload(e,interval,e.fireSlot??=e.phase??0)
   if(e.k===54&&e.hp<=e.max*.5&&!e.double){e.double=true;e.cd=.08}
   else e.double=false
@@ -336,9 +345,10 @@ export function impact(b,t,hit,ignite=false,x,y){
  // Resolve the directive at impact. Intercepted missiles never consume smoke.
  if(hit>0&&r.directive==='smoke'&&b.smokeUntil==null)b.smokeUntil=time+15
  const factor=time<b.smokeUntil ? .5 : r.directive==='armor' ? .8 : 1
- if(b.mods)hit*=b.mods.armor*(b.waveTime<8?b.mods.aegis:1)
+ const modArmor=b.mods?b.mods.armor*(b.waveTime<8?b.mods.aegis:1):1
+ const reduction=Math.max(.35,factor*modArmor*(1-(t.ward||0)))
  if(ignite&&t.site!=null)t.burning=time+4
- t.hp=Math.max(0,t.hp-guardHit(b,t,Math.round(hit*factor*(1-(t.ward||0))*(t.scannedUntil>time?1.15:1))))
+ t.hp=Math.max(0,t.hp-guardHit(b,t,Math.round(hit*reduction*(t.scannedUntil>time?1.15:1))))
  if(t.site==null){
   if(!t.hp)b.play?.(core.sounds.destroy)
   else if(r.hp>t.max*.25&&t.hp<=t.max*.25)b.play?.('alert')
@@ -357,6 +367,7 @@ export function impact(b,t,hit,ignite=false,x,y){
    }
   }
   r.land[t.site]={name:'',level:1}
+  invalidateBase(r)
   b.play?.(t.item?.facility?.sounds.destroy??'collapse')
   b.ruins.push({x:t.x,y:t.y,at:b.visualTime??time})
  }

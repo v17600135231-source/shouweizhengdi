@@ -187,6 +187,7 @@ export function structures(scene,shadowMode){
     old.dispose()
     batch.mesh=mesh
     batch.dirty=true
+    if(mesh.instanceColor)batch.colorDirty=true
    }else{
     batch={mesh,size:0,count:0,dirty:false}
     batches.set(key,batch)
@@ -201,8 +202,12 @@ export function structures(scene,shadowMode){
   if(mesh.material!==mat)mesh.material=mat
   mesh.userData.owners[i]=owner
   if(shape.userData.weld){
-   mesh.instanceColor.setXYZ(i,shape.userData.weld.cut,shape.userData.ranges.scale,0)
-   if(!i)mesh.instanceColor.needsUpdate=true
+   const cut=Math.fround(shape.userData.weld.cut),sc=Math.fround(shape.userData.ranges.scale)
+   const ca=mesh.instanceColor.array,ci=i*3
+   if(ca[ci]!==cut||ca[ci+1]!==sc||ca[ci+2]!==0){
+    ca[ci]=cut;ca[ci+1]=sc;ca[ci+2]=0
+    batch.colorDirty=true
+   }
   }
   // Most placements are translation + scale only. Avoid composing
   // quaternions and checking sixteen elements for every stationary tile.
@@ -377,10 +382,14 @@ export function structures(scene,shadowMode){
     structureRanges(batch.mesh,eye,sun,batch.far)
     batch.lastFar=batch.far
    }
+   if(batch.colorDirty&&batch.size){
+    batch.mesh.instanceColor.needsUpdate=true
+    batch.colorDirty=false
+   }
    if(batch.dirty||batch.count!==batch.size){
     if(batch.size<batch.count)batch.mesh.userData.owners.length=batch.size
     batch.mesh.boundingSphere=null;batch.count=batch.size
-    if(batch.dirty)batch.mesh.instanceMatrix.needsUpdate=true
+    if(batch.dirty&&batch.size)batch.mesh.instanceMatrix.needsUpdate=true
    }
    batch.dirty=false;batch.size=0
   }

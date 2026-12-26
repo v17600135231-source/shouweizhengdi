@@ -9,7 +9,7 @@ export function effects(scene){
   mesh.setColorAt(0,new T.Color())
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.instanceColor.setUsage(T.DynamicDrawUsage)
-  mesh.frustumCulled=false;scene.add(mesh)
+  mesh.frustumCulled=mesh.matrixAutoUpdate=false;scene.add(mesh)
   return mesh
  }
  const solid=new T.MeshStandardMaterial({roughness:.8})

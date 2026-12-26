@@ -49,6 +49,7 @@ export function battlefield(field,options){
  const roads=approachLights(stage),portals=portalBatch(stage)
  const shadows=ellipseShadows(stage,sunlight,(x,z)=>updateTerrain.height(x,z))
  const fx=new T.Group()
+ fx.matrixAutoUpdate=false
  stage.add(fx)
  const fires=burningBatch(fx)
  const updateTerrain=terrain(stage,{...options,ellipses:shadows.terrain}),particles=effects(fx),facilities=structures(stage),plots=plotLayer(stage,options.createCanvas,options.font)
@@ -71,7 +72,7 @@ export function battlefield(field,options){
  const tint=new T.BufferAttribute(new Float32Array(buffer.array.length),3)
  lines.setAttribute('position',buffer);lines.setAttribute('color',tint)
  const wakes=new T.LineSegments(lines,new T.LineBasicMaterial({transparent:true,opacity:.68,vertexColors:true,depthWrite:false,blending:T.AdditiveBlending}))
- wakes.frustumCulled=false;fx.add(wakes)
+ wakes.frustumCulled=wakes.matrixAutoUpdate=false;fx.add(wakes)
  buffer.setUsage(T.DynamicDrawUsage);tint.setUsage(T.DynamicDrawUsage)
  let warmed=false
  web.addEventListener?.('webglcontextrestored',()=>{warmed=false})

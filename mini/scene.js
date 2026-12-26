@@ -1,6 +1,6 @@
 import {footBlend} from '../battle/rig.js'
 import {region} from '../battle/region.js'
-import {beginPreview,wander} from './groundPatrol.js'
+import {beginPreview,wander,patrolGrid} from './groundPatrol.js'
 import {dangerOverlay,chargeLine} from './dangerOverlay.js'
 import {hasShock} from './boss.js'
 import {inspection} from './intel/preview.js'
@@ -27,7 +27,10 @@ import {byName} from './library.js'
 export function scene(api,book=byName,groundImage=null,antialias=true,font){
  const createCanvas=()=>api.createLayer?.()||api.createCanvas()
  const canvas=createCanvas()
- const params={alpha:false,antialias,preserveDrawingBuffer:true}
+ // Keep hardware MSAA for crisp 3D hard-surface silhouettes.
+ // Native mini-games composite the offscreen WebGL canvas via 2D drawImage(),
+ // which requires exact {alpha:false, antialias, preserveDrawingBuffer:true}.
+ const params=api.mountField?{alpha:false,antialias,preserveDrawingBuffer:false,powerPreference:'high-performance'}:{alpha:false,antialias,preserveDrawingBuffer:true}
  const gl=canvas.getContext('webgl2',params)||(antialias&&canvas.getContext('webgl2',{...params,antialias:false}))
  if(!gl?.createVertexArray)throw Error('当前设备未提供 WebGL 2')
  if(!canvas.addEventListener)canvas.addEventListener=canvas.removeEventListener=()=>{}
@@ -44,17 +47,19 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  const radar={units,ground:world.ground,revision:0}
  const empty=[],edit={cash:0,plot:null}
  let lastFrame=0,previewTime=0,lastLights=0
- // The offscreen GL canvas preserves its color buffer. When the camera and
- // formation are at rest, drawer animations only need the 2D composite.
+ // The offscreen GL canvas preserves its color buffer on native mini-games.
+ // When the camera and formation are at rest, drawer animations only need the 2D composite.
  let resting=null,shownCount=0
  function invalidate(){resting=null;lastFrame=0;battleLevel.reset();homeLevel.reset();lastLens=null}
  canvas.addEventListener('webglcontextrestored',()=>{inspect=null;invalidate()})
  let cameraOverride=false,currentRun,previousTier,upgradeStart,upgradeFrom
  let motion
  const builds=new Map(),upgrades=new Map(),lifts=[]
- let fort
+ let fort,lastStats
  const camera=fieldCamera(world)
- function sync(r,now){
+ function sync(r,now,stats){
+  if(currentRun===r&&fort&&stats&&stats===lastStats)return
+  lastStats=stats
   if(currentRun!==r){
    if(currentRun?.showcase)camera.reset(true)
    else if(currentRun&&currentRun.zone!==r.zone)camera.reset()
@@ -129,7 +134,8 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    return dx<=fort.radius*.866&&dy+dx/Math.sqrt(3)<=fort.radius
   })
  }
- const hudPoint=[0,0]
+ const hudPoint=[0,0],hudPoint2=[0,0]
+ const unitBars=[],enemyBars=[],targetBars=[]
  const danger=dangerOverlay(world)
  const X=x=>mid+x/.17,Z=y=>y/.15
  // Shot heights are expressed in effect-space units. Air altitude is absolute.
@@ -143,7 +149,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   c.drawImage(canvas,0,0,width,height)
   if(original)c.imageSmoothingQuality=original
  }
- function draw(c,width,height,r,fight,select,density,frameMs,lanes=0,reinforcing=false,cinema=null){
+ function draw(c,width,height,r,fight,select,density,frameMs,lanes=0,reinforcing=false,cinema=null,stats=null){
   const home=cinema?.base===r
   const showcase=home&&cinema.progress==null
   const performanceLevel=showcase?homeLevel:battleLevel
@@ -156,7 +162,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   options.detail=api.mountField?performanceLevel.scale:Math.sqrt(performanceLevel.scale)
   lastFrame=now
   if(!fight)previewTime+=dt
-  sync(r,now)
+  sync(r,now,stats)
   // Defer the expensive close-up buffer upgrade until the pinch ends.
   if(showcase){
    options.close=density<1.5||cinema.distance<(options.close?2650:2450)
@@ -262,7 +268,9 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    fort.core.yaw=.92+Math.sin(cinema.time*.42)*.92
    fort.core.pitch=.09+.07*Math.sin(cinema.time*.57)
   }
-  r.army.forEach((name,i)=>{
+  let grid=fight?null:patrolGrid(motion)
+  for(let i=0;i<r.army.length;i++){
+   const name=r.army[i]
    const g=fight?.units[i]
    const spec=byName[name],k=spec.icon-5
    if(air(k)){
@@ -277,7 +285,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     plane.flightKey=f
     plane.hit=time-(g?.hitAt??-1)<.078
     plane.flash=Math.max(0,.13-time+(g?.fired??-10))
-    return
+    continue
    }
    const exit=exits?.get(i)
    if(exit&&(!g||g.deploying)){
@@ -287,7 +295,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     actor.phase=exit.motionPhase??i
     actor.ready=0;actor.breath=i*2.4
     actor.bankBody=exit.bankBody;actor.pitchBody=exit.pitchBody
-    return
+    continue
    }
    const {x,y}=g??post(r,i)
    if(g){
@@ -314,15 +322,19 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     }else if(g.aim!=null){
      model.direction=g.aim;model.elevation=g.pitch??0
     }
-    return
+    continue
    }
    let m=motion[i]
-   if(!m)m=motion[i]={x,y,tx:x,ty:y,size:r.formation[i].size}
+   if(!m){
+    grid=null
+    m=motion[i]={x,y,tx:x,ty:y,size:r.formation[i].size}
+   }
    if(m.tx!==x||m.ty!==y){
     m=motion[i]={size:r.formation[i].size,x:m.x,y:m.y,fromX:m.x,fromY:m.y,tx:x,ty:y,start:now}
    }
    let yaw=Math.atan2(y/.15,x/.17)
    if(m.start!=null){
+    grid=null
     const t=ease((now-m.start)/moveDuration)
     m.x=m.fromX+(x-m.fromX)*t
     m.y=m.fromY+(y-m.fromY)*t
@@ -333,7 +345,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     }
    }
    if(m.start==null){
-    wander(r,motion,m,i,dt)
+    wander(r,motion,m,i,dt,grid)
     yaw=m.yaw??yaw
    }
    if(m.moving||m.walk?.remaining)transitioning=true
@@ -346,7 +358,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
     actor.gait=1
     actor.phase=i+(now-m.start)*.018
    }
-  })
+  }
   for(const h of fight?.ops?.helpers.active||empty){
    if(h.kind==='mine')continue
    h.renderIndex=units.length
@@ -437,46 +449,64 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   lastLights=now
   edit.opacity=cinema?.plots??1
   world.render(units,fallen,time,combat,fort,fight||reinforcing||home||!edit.opacity?null:edit)
+  if(!api.mountField)gl.flush?.()
   radar.roads=world.roads()
+  radar.boss=!!fight?.boss
   composite(c,width,height)
   if(fight){
+   unitBars.length=enemyBars.length=targetBars.length=0
    for(const u of fight.units){
     if(u.deploying||!(u.hp<u.max))continue
     const [x,y]=screen(u,false,hudPoint)
     if(x< -12||x>width+12||y<0||y>height+30)continue
-    const top=y-(u.flight?19:15)
-    c.fillStyle='#102733';c.fillRect(x-10,top,20,4)
-    c.fillStyle=u.hp<u.max*.3?'#ffc869':'#63e8df';c.fillRect(x-9,top+1,18*u.hp/u.max,2)
+    unitBars.push(x-10,y-(u.flight?19:15),u.hp/u.max)
+   }
+   if(unitBars.length){
+    c.fillStyle='#102733'
+    for(let i=0;i<unitBars.length;i+=3)c.fillRect(unitBars[i],unitBars[i+1],20,4)
+    c.fillStyle='#63e8df'
+    for(let i=0;i<unitBars.length;i+=3)if(unitBars[i+2]>=.3)c.fillRect(unitBars[i]+1,unitBars[i+1]+1,18*unitBars[i+2],2)
+    c.fillStyle='#ffc869'
+    for(let i=0;i<unitBars.length;i+=3)if(unitBars[i+2]<.3)c.fillRect(unitBars[i]+1,unitBars[i+1]+1,18*unitBars[i+2],2)
    }
    for(const e of fight.enemies){
     if(e.boss&&!e.charge)continue
-    const [x,y]=world.project(X(e.x),Z(e.y),(air(e.k)?altitude(e.k)*.85:world.height(X(e.x),Z(e.y)))+(e.finalBoss?335:e.boss?238:air(e.k)?93:133),hudPoint)
+    const ex=X(e.x),ez=Z(e.y)
+    const [x,y]=world.project(ex,ez,(air(e.k)?altitude(e.k)*.85:world.height(ex,ez))+(e.finalBoss?335:e.boss?238:air(e.k)?93:133),hudPoint)
     // Charged attacks can still draw a line into view from off screen.
     if(!e.charge&&(x< -12||x>width+12||y< -8||y>height+26))continue
-    if(!e.boss){
-     c.fillStyle='#5c1816'
-     c.fillRect(x-10,y-1,20,4)
-     c.fillStyle='#ff6350'
-     c.fillRect(x-9,y,18*e.hp/e.max,2)
-    }
-    if(e.affix==='shield'&&e.barrier>0){
-     c.fillStyle='#84edff';c.fillRect(x-9,y-4,18*e.barrier/e.barrierMax,2)
-    }
+    if(!e.boss)enemyBars.push(x-10,y-1,e.hp/e.max,e.affix==='shield'&&e.barrier>0?e.barrier/e.barrierMax:0)
+    else if(e.affix==='shield'&&e.barrier>0)enemyBars.push(x-10,y-1,-1,e.barrier/e.barrierMax)
     if(e.charge>0&&e.target?.hp>0){
      if(hasShock(e))danger(c,e)
      else{
       const aim=e.pierce?.hp>0?e.pierce:e.target
-      const point=aim.army!=null?screen(aim):anchor(aim.site??-2)
+      const point=aim.army!=null?screen(aim,false,hudPoint2):anchor(aim.site??-2,hudPoint2)
       chargeLine(c,x,y,point,e)
      }
     }
+   }
+   if(enemyBars.length){
+    c.fillStyle='#5c1816'
+    for(let i=0;i<enemyBars.length;i+=4)if(enemyBars[i+2]>=0)c.fillRect(enemyBars[i],enemyBars[i+1],20,4)
+    c.fillStyle='#ff6350'
+    for(let i=0;i<enemyBars.length;i+=4)if(enemyBars[i+2]>=0)c.fillRect(enemyBars[i]+1,enemyBars[i+1]+1,18*enemyBars[i+2],2)
+    c.fillStyle='#84edff'
+    for(let i=0;i<enemyBars.length;i+=4)if(enemyBars[i+3]>0)c.fillRect(enemyBars[i]+1,enemyBars[i+1]-3,18*enemyBars[i+3],2)
    }
    for(const t of fight.targets){
     if(!t.hp||t.hp===t.max||t.site==null)continue
     const [x,y]=world.project(X(t.x),Z(t.y),(fort.sites[t.site].unit?.lift||0)+166,hudPoint)
     if(x< -22||x>width+22||y< -5||y>height)continue
-    c.fillStyle='#182229';c.fillRect(x-21,y,42,5)
-    c.fillStyle=t.hp<t.max*.35?'#ff7250':'#67ebce';c.fillRect(x-20,y+1,40*t.hp/t.max,3)
+    targetBars.push(x-21,y,t.hp/t.max)
+   }
+   if(targetBars.length){
+    c.fillStyle='#182229'
+    for(let i=0;i<targetBars.length;i+=3)c.fillRect(targetBars[i],targetBars[i+1],42,5)
+    c.fillStyle='#67ebce'
+    for(let i=0;i<targetBars.length;i+=3)if(targetBars[i+2]>=.35)c.fillRect(targetBars[i]+1,targetBars[i+1]+1,40*targetBars[i+2],3)
+    c.fillStyle='#ff7250'
+    for(let i=0;i<targetBars.length;i+=3)if(targetBars[i+2]<.35)c.fillRect(targetBars[i]+1,targetBars[i+1]+1,40*targetBars[i+2],3)
    }
   }
   if(!fight&&!moving){
@@ -485,10 +515,10 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   }
   return moving||(!fight&&(!!lanes||motion.length>0))
  }
- function anchor(i){
-  if(i===-2)return world.project(mid,0,fort.core.lift+120)
+ function anchor(i,out){
+  if(i===-2)return world.project(mid,0,fort.core.lift+120,out)
   const site=fort.sites[i]
-  return world.project(site.x,site.y,site.unit?.lift||5)
+  return world.project(site.x,site.y,site.unit?.lift||5,out)
  }
  function screen(u,feet=false,out){
   if(u.a!=null&&u.k!=null&&air(u.k)&&!u.flight)return world.project(X(u.x),Z(u.y),altitude(u.k)*.85*1.12,out)
@@ -513,7 +543,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   c.beginPath()
   for(let j=0;j<64;j++){
    const a=j*Math.PI/32
-   const [x,y]=world.project(X(t.x+radius*Math.cos(a)),Z(t.y+radius*Math.sin(a)),3)
+   const [x,y]=world.project(X(t.x+radius*Math.cos(a)),Z(t.y+radius*Math.sin(a)),3,hudPoint)
    if(j)c.lineTo(x,y)
    else c.moveTo(x,y)
   }

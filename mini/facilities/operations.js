@@ -1,3 +1,4 @@
+import {applyUnits} from '../tuning.js'
 import {installBuildings} from '../library.js'
 import {catalog,normalizeSites} from './catalog.js'
 
@@ -13,6 +14,7 @@ export function useBuildingPack(api,run){
   console.warn('建筑扩展包无效，使用随包配置',error.message)
   installBuildings()
  }
+ applyUnits()
  if(run){
   run.buildingPack=catalog.pack
   normalizeSites(run)

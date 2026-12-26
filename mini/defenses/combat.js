@@ -115,7 +115,7 @@ export function defenseCombat(b){
    }
   }else if(m==='rail'){
    const ax=Math.cos(g.yaw),az=Math.sin(g.yaw)
-   const length=g.item.range*g.reach
+   const length=Math.max(p.reach||g.item.range*g.reach,Math.sqrt(distance2(g,e)))
    for(const t of enemies){
     if(t===e||!accepts(g,t))continue
     const dx=t.x-g.x,dz=(t.y-g.y)*aspect,along=dx*ax+dz*az
@@ -202,6 +202,7 @@ export function defenseCombat(b){
    if(!track(g,x,y,end,deck,dt,arc)||g.cd>0)continue
    if(waitForOpening(b,g,d.period,dt))continue
    const p=emit(g,e,x,y,end,arc,duration,d.damage*g.strength*boost,deck)
+   p.reach=r
    if(p.beam){strike(p);p.locked=true}
    if(!g.volley)g.volley=m==='salvo'||m==='particle'?3:1
    g.cd=--g.volley>0 ? .13 : reload(g,d.period/(g.rate*(1+b.support.towerSpeed/100)))

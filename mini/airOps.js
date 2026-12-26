@@ -319,9 +319,13 @@ export function airOps(b,planes){
   const count=carriers.length
   if(!count)return
   const capacity=16-mines
-  for(let i=helpers.active.length-1;i>=0&&count>capacity;i--){
+  let excess=Math.max(0,count-capacity)
+  for(let i=helpers.active.length-1;i>=0&&excess>0;i--){
    const h=helpers.active[i]
-   if(h.kind==='wing'&&b.time-h.start>=8){h.owner.wings--;helpers.release(i)}
+   if(h.kind==='wing'&&b.time-h.start>=8){
+    if(ready(h.owner))h.owner.wings--
+    helpers.release(i);excess--
+   }
   }
   for(let pass=0;pass<2;pass++)for(let i=0;i<count;i++){
    const u=carriers[(wingStart+i)%count]
@@ -330,9 +334,12 @@ export function airOps(b,planes){
     if(pass)return
     const j=helpers.active.findIndex(h=>h.kind==='wing'&&h.index===1)
     if(j<0){wingStart=(wingStart+i)%count;return}
-    helpers.active[j].owner.wings--;helpers.release(j)
+    if(ready(helpers.active[j].owner))helpers.active[j].owner.wings--
+    helpers.release(j)
    }
-   spawn('wing',u,u,Infinity,u.wings++)
+   const has0=helpers.active.some(h=>h.kind==='wing'&&h.owner===u&&h.index===0)
+   u.wings++
+   spawn('wing',u,u,Infinity,has0?1:0)
   }
  }
  function step(dt,tick){
@@ -365,6 +372,10 @@ export function airOps(b,planes){
    if(scan&&role==='mine')layers.push(u)
    if(tick)support(u,role)
    if(scan&&role==='siege'&&u.target?.hp>0&&vehicle(u.target.k)&&dist(u,u.target)<42**2)u.target.breach=b.time+.65
+  }
+  for(let i=helpers.active.length-1;i>=0;i--){
+   const h=helpers.active[i]
+   if(b.time>=h.until||h.kind==='wing'&&!ready(h.owner))helpers.release(i)
   }
   if(scan)allocate()
   if(scan)for(const e of b.enemies){

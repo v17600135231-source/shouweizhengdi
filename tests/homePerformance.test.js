@@ -54,3 +54,27 @@ test('home lens follows automatic orbit and viewport changes without zooming',()
  assert.equal(update(116,246),false)
  assert.equal(s.distance,distance)
 })
+
+test('WeChat profile fits the home atlas and refreshes the portrait without touching shortcuts',()=>{
+ const noop=()=>{},labels=[],portrait={},regions=[]
+ let portraits=0
+ const ctx=new Proxy({measureText:t=>({width:Array.from(t).length*15}),fillText:t=>labels.push(t),
+  drawImage(img){if(img===portrait)portraits++}},{get:(o,k)=>o[k]??noop})
+ const canvas={getContext:()=>ctx}
+ const cache=menuCache(()=>canvas,{},{ready:true,img:{}},noop,noop)
+ const player={name:'守卫基地的指挥官🚀🚀🚀🚀🚀',image:null}
+ const data={player,actions:{intel:()=>1},stage:'关卡',library:'图纸',seen:'0/57',stars:'0',points:'0'}
+ const target={drawImage(src,x,y,w,h){assert.ok(x+w<=src.width&&y+h<=src.height);regions.push([x,y,w,h])}}
+ function render(){
+  const hits=[]
+  assert.ok(cache.paint(target,data,760,homeEdge(760),650,2,noop,true,true,hits))
+  assert.equal(hits.find(b=>b.x<=49&&49<b.x+b.w&&b.y<=110&&110<b.y+b.h)?.action,data.actions.intel)
+ }
+ render()
+ assert.equal(regions.length,5)
+ assert.ok(labels.includes('守卫基地的指挥官…'))
+ assert.equal(portraits,0)
+ player.image=portrait;cache.reset()
+ render();render()
+ assert.equal(portraits,1)
+})

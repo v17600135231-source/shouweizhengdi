@@ -1,5 +1,4 @@
 {
-  "projectname": "valley-front",
   "compileType": "game",
   "setting": {
     "es6": true,
@@ -23,7 +22,8 @@
       "outputPath": ""
     }
   },
-  "appid": "wx18b2cbaa8fd5968b",
+  "projectname": "开局一座基地",
+  "appid": "wx390f11f62e55af6c",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [],

@@ -27,10 +27,16 @@ export function setHome(r,f,index){
  f.x=f.homeX;f.y=t?.y??0;f.alt=f.height
  if(f.gx!=null&&f.gz!=null)f.yaw=Math.atan2(f.gz-f.homeZ,f.gx-f.homeX)
 }
+// Never serialize cache keys into a campaign save.
+const versions=new WeakMap()
+export const baseVersion=r=>versions.get(r)??0
+export function invalidateBase(r){versions.set(r,baseVersion(r)+1)}
+
 export function swapSites(r,from,to){
  const a=r.land[from],b=r.land[to]
  r.land[from]=b
  r.land[to]=a
+ invalidateBase(r)
  if(!r.flights)return
  for(const f of Object.values(r.flights)){
   const old=f.pad??tiles.findIndex(t=>t.x===f.homeX&&t.y*17/15===f.homeZ)

@@ -42,7 +42,7 @@ export function tracerBatch(scene,scale,capacity=300){
   s.fragmentShader='varying vec3 tint;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=tint;')
  }
  const mesh=new T.Mesh(geo,material)
- mesh.frustumCulled=mesh.visible=false
+ mesh.frustumCulled=mesh.visible=mesh.matrixAutoUpdate=false
  scene.add(mesh)
  return shots=>{
   let count=0

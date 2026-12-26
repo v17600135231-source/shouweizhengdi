@@ -82,7 +82,7 @@ export function burningBatch(scene){
    }`
  })
  const mesh=new T.Mesh(geometry,material),sphere=new T.Sphere()
- mesh.frustumCulled=false;mesh.renderOrder=3;mesh.visible=false
+ mesh.frustumCulled=mesh.matrixAutoUpdate=false;mesh.renderOrder=3;mesh.visible=false
  scene.add(mesh)
  let count=0
  function add(x,y,z,r,bounds,soot=false){

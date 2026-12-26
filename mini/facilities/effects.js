@@ -8,7 +8,7 @@ import {facility} from './catalog.js'
 const multiplier=n=>1+(n||0)/100
 export function production(site){
  const d=facility(site)
- if(!d?.effects.income)return 0
+ if(d?.effects.income==null)return 0
  return d.upgradeRates?.[site.level-2]??d.effects.income
 }
 export function unitPrice(item,fx){

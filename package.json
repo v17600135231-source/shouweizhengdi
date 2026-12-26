@@ -6,6 +6,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "admin": "node admin/start.js",
+    "admin:demo": "node admin/start.js --demo",
     "enemies:bench": "node scripts/benchmark-enemies.mjs",
     "campaign:check": "node scripts/check-campaign.mjs",
     "buildings:check": "node scripts/check-buildings.mjs",

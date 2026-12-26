@@ -7,17 +7,22 @@ function harness(t,seed,view={},device={}){
  let now=1000
  t.mock.method(Date,'now',()=>now)
  const noop=()=>{},frames=[],events={},labels=[]
- const ctx=new Proxy({...device.context,measureText:s=>({width:s.length*12}),fillText:s=>labels.push(s),createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
+ const ctx=new Proxy({...device.context,measureText:s=>({width:s.length*12}),fillText(s,x,y){labels.push(s);device.onText?.(s,y,this.fillStyle)},createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
  const store=new Map()
  if(seed)store.set(saveKey,JSON.stringify(seed))
- const api={createCanvas:()=>({getContext:()=>ctx}),createImage:()=>({}),
+ const api={createLayer:device.createLayer,createCanvas:()=>({getContext:()=>ctx}),createImage:()=>({}),
   getWindowInfo:()=>({windowWidth:840,windowHeight:420,pixelRatio:1,...device.window}),
   getMenuButtonBoundingClientRect:()=>device.menu,setViewport:device.setViewport,mountField:device.mountField,
   getStorageSync:k=>store.get(k),setStorageSync:(k,v)=>store.set(k,v),
   onCameraWheel:f=>events.wheel=f,onHide:f=>events.hide=f,onShow:f=>events.show=f}
  for(const name of ['Start','Move','End','Cancel'])api['onTouch'+name]=f=>events[name]=f
  boot(api,f=>frames.push(f),()=>({draw:()=>false,pick:()=>0,screen:()=>[350,205],anchor:()=>[350,205],...view}))
- const flush=()=>{if(!frames.length)return;now+=device.step??300;labels.length=0;frames.shift()?.()}
+ const flush=()=>{
+  if(!frames.length)return
+  now+=device.step??300;labels.length=0
+  // Callbacks already queued share this display frame. Nested requests wait for the next.
+  for(const callback of frames.splice(0))callback()
+ }
  const touch=(name,x,y=295)=>{
   const touches=[{clientX:x,clientY:y,identifier:1}]
   events[name]({touches,changedTouches:touches});flush()
@@ -496,3 +501,83 @@ for(const web of [false,true])for(const rotated of [false,true]){
   if(web)assert.deepEqual(viewport,{x:rotated?460:0,y:0,width:980,height:460,rotated})
  })
 }
+
+test('cached troop cards reuse their artwork while quantity and inline actions stay live',t=>{
+ const painted=[],noop=()=>{}
+ const createLayer=()=>{
+  const ctx=new Proxy({fillText:s=>painted.push(s),measureText:s=>({width:s.length*12}),
+   createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})
+  return {getContext:()=>ctx}
+ }
+ const {flush,touch,tap,labels}=harness(t,null,{}, {createLayer})
+ flush();touch('Start',632,170);tap(696,84);tap(660,386)
+ assert.ok(painted.includes('步枪兵'))
+ painted.length=0
+ touch('Start',560)
+ assert.ok(!painted.includes('步枪兵'))
+ touch('Move',623)
+ assert.ok(painted.some(s=>s.includes('×5')&&s.includes('325')))
+ touch('End',623)
+ tap(70,332)
+ assert.ok(labels.includes('确认部署'))
+})
+
+test('multipage tray gives immediate press feedback, cancels on drag and only deploys on release',t=>{
+ let row,run
+ const {flush,touch,tap}=harness(t,null,{draw(c,w,h,r){run=r;return false}},{
+  onText(label,y,color){if(label==='确认部署')row={y,color}}
+ })
+ flush();tap(632,170);tap(696,84);tap(660,386);tap(70,332)
+ const resting=row
+ assert.ok(resting)
+ touch('Start',70,389)
+ assert.equal(row.y,resting.y+1)
+ assert.notEqual(row.color,resting.color)
+ assert.equal(run.army.length,0)
+ touch('Move',86,389)
+ assert.deepEqual(row,resting)
+ touch('End',86,389)
+ assert.equal(run.army.length,0)
+ touch('Start',70,389);touch('End',70,389)
+ assert.equal(run.army.length,1)
+ assert.deepEqual(row,resting)
+})
+
+test('the first rendered frame after a battle change copies current HUD values, including after resume',t=>{
+ const visible=[],noop=()=>{}
+ let battle
+ const createLayer=()=>{
+  const lines=[]
+  const ctx=new Proxy({clearRect(){lines.length=0},fillText:s=>lines.push(s),
+   measureText:s=>({width:s.length*12}),createLinearGradient:()=>({addColorStop:noop})},
+   {get:(o,k)=>o[k]??noop})
+  return {lines,getContext:()=>ctx}
+ }
+ const {flush,tap,events}=harness(t,null,{draw(c,w,h,r,f){if(f)battle=f;return false}},{
+  createLayer,context:{drawImage(layer){if(layer.lines)visible.push(...layer.lines)}}
+ })
+ flush();tap(632,170);tap(696,84);tap(770,386)
+ assert.ok(battle)
+ const r=battle.r
+ r.sandbox=false
+ function check(cash,hp,timer,population){
+  visible.length=0
+  flush()
+  assert.ok(visible.includes(String(cash)),visible.join(','))
+  assert.ok(visible.some(s=>s.startsWith(hp+' / ')),visible.join(','))
+  assert.ok(visible.includes(timer),visible.join(','))
+  assert.ok(visible.some(s=>s.startsWith(population+' / ')),visible.join(','))
+  assert.ok(visible.includes(battle.wave+' / '+battle.count))
+ }
+ r.cash=4321;r.hp=2345;battle.waveTime=10.1
+ check(4321,2345,'01:20',0)
+ r.sandbox=true
+ tap(795,386);tap(70,332);tap(70,389)
+ assert.equal(r.army.length,1)
+ r.sandbox=false
+ r.cash=3199;r.hp=1789;battle.wave++;battle.intermission=7.8
+ check(3199,1789,'00:08',1)
+ events.hide();events.show()
+ r.cash=4000;r.hp=1357
+ check(4000,1357,'00:08',1)
+})

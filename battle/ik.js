@@ -2,7 +2,7 @@ import {Chain2D,Bone2D,V2} from 'ikts'
 // Solve in the limb's local plane, then rotate the two bones onto the target.
 // A common bend axis keeps knees and elbows from flipping near full extension.
 const bends=new Map()
-export function joint(a,b,length,side){
+export function joint(a,b,length,side,out){
  const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.max(.01,Math.hypot(dx,dy))
  const key=Math.max(4,Math.min(299,Math.round(d*150/length)))
  if(!bends.has(key)){
@@ -17,5 +17,7 @@ export function joint(a,b,length,side){
   bends.set(key,Math.abs(chain.bones[0].end.y)/15)
  }
  const bend=bends.get(key)*side*length/d
- return [a[0]+dx*.5-dy*bend,a[1]+dy*.5+dx*bend]
+ const rx=a[0]+dx*.5-dy*bend,ry=a[1]+dy*.5+dx*bend
+ if(out){out[0]=rx;out[1]=ry;return out}
+ return [rx,ry]
 }

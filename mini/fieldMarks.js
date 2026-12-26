@@ -94,22 +94,23 @@ function footprint(c,x,y,r){
  }
  stroke(c,ice,2.1);c.restore()
 }
+const markPt=[0,0],routePt=[0,0],routeDash=[3,6]
 export function selectedUnit(c,view,u){
- const [x,y,z=.48]=view.screen(u,true)
+ const [x,y,z=.48]=view.screen(u,true,markPt)
  const scale=Math.max(.81,Math.min(1.65,z/.48))
  footprint(c,x,y+(u.flight?15*scale:0),(vehicle(u.item.icon-5)?16:10)*scale)
 }
 export function waypoint(c,view,point,age,routeUnit){
- const [x,y]=view.screen(point)
+ const [x,y]=view.screen(point,false,markPt)
  c.save()
  if(routeUnit?.route?.[0]===point&&age<2){
   c.save();c.globalAlpha=.8*Math.min(1,(2-age)*2)
-  const [sx,sy]=view.screen(routeUnit,true)
+  const [sx,sy]=view.screen(routeUnit,true,routePt)
   c.beginPath();c.moveTo(sx,sy)
   for(let i=routeUnit.route.length-1;i>=0;i--){
-   const [a,b]=view.screen(routeUnit.route[i]);c.lineTo(a,b)
+   const [a,b]=view.screen(routeUnit.route[i],false,routePt);c.lineTo(a,b)
   }
-  c.setLineDash?.([3,6]);c.lineDashOffset=-age*20;stroke(c,ice,1.3);c.restore()
+  c.setLineDash?.(routeDash);c.lineDashOffset=-age*20;stroke(c,ice,1.3);c.restore()
  }
  if(age<.76){
   c.save();c.globalAlpha=1-age/.76;footprint(c,x,y,10+age*22);c.restore()

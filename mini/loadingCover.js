@@ -1,3 +1,38 @@
+import {gameName,gameSubtitle} from './brand.js'
+// Two interlocking lines, drawn at screen resolution before the game font loads.
+function title(c,edge,W){
+ const d=Math.min(1.12,W/800)
+ c.save()
+ c.translate(edge,179)
+ c.scale(d,d)
+ c.transform(1,-.055,-.16,1,0,0)
+ c.textBaseline='middle';c.textAlign='left';c.lineJoin='bevel'
+ const ink='#0b1722'
+ function line(label,x,y,size,light,mid,dark,side){
+  c.font='900 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif'
+  const metal=c.createLinearGradient(0,y-size*.46,0,y+size*.48)
+  metal.addColorStop(0,light);metal.addColorStop(.54,mid)
+  metal.addColorStop(.55,dark);metal.addColorStop(1,mid)
+  c.strokeStyle=ink;c.lineWidth=7
+  c.strokeText(label,x+2,y+7);c.strokeText(label,x,y)
+  c.fillStyle=side;c.fillText(label,x+1,y+4)
+  c.lineWidth=1.2;c.strokeStyle=metal;c.strokeText(label,x,y)
+  c.fillStyle=metal;c.fillText(label,x,y)
+ }
+ const gold='#ffbf39'
+ c.fillStyle=gold
+ for(let i=0;i<3;i++)c.fillRect(3+i*9,-104,5,12)
+ c.font='800 12px sans-serif'
+ c.fillText(gameSubtitle,38,-97)
+ c.fillRect(210,-99,41,2)
+ line(gameName.slice(0,-2),0,-54,63,'#fffdf1','#f6f4e5','#b2bfc7','#536175')
+ line(gameName.slice(-2),0,35,108,'#fff399','#ffc239','#ee8511','#93320b')
+ c.fillStyle=gold
+ for(let i=0;i<3;i++)c.fillRect(222+i*10,3,6,76)
+ c.fillRect(2,102,246,3)
+ c.restore()
+}
+
 // Full-bleed sunset, with titles and progress inside the landscape safe area.
 export function cover(c,canvas,info,art,progress,ms,error,label){
  const w=info.windowWidth||info.screenWidth,h=info.windowHeight||info.screenHeight
@@ -41,12 +76,7 @@ export function cover(c,canvas,info,art,progress,ms,error,label){
  fade.addColorStop(0,'#06152200');fade.addColorStop(1,'#061522')
  box(l,265,r-l,b-265,fade)
  const edge=W*.07
- for(let i=0;i<3;i++)box(edge+i*9,113,5,18,'#ffbe57')
- text('D U S K   V A L L E Y',edge+37,123,14,'#ffcf7c')
- text('暮谷前线',edge+2,185,64,'#081320')
- text('暮谷前线',edge,181,64,'#fff5dc')
- box(edge,234,47,3,'#ffc25c')
- text('坚守阵地   ·   迎击来敌',edge+60,235,15,'#ffdfb4')
+ title(c,edge,W)
  const bar=W-edge*2,fill=bar*progress
  const dots='.'.repeat(1+Math.floor(ms/280)%3)
  text(error?'加载失败，点击屏幕重试':'Loading'+dots,edge,350,16,error?'#ffad86':'#fff3db')

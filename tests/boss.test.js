@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {battle,enter,forecast} from '../mini/campaign.js'
 import {fresh} from '../mini/library.js'
 import {bosses} from '../battle/enemies/catalog.js'
-import {startBoss,bossTick} from '../mini/boss.js'
+import {startBoss,bossTick,bossEscort,bossEscortConfig} from '../mini/boss.js'
 import {chapter} from '../battle/campaign.js'
 import {assault,assaultRange} from '../mini/assault.js'
 import {level,bonus} from '../mini/intel/catalog.js'
@@ -111,4 +111,34 @@ test('boss rigs remove armor and keep transforms finite at both detail levels',(
   assert.ok(frames[0]>frames[1]&&frames[1]>frames[2],frames.join('/'))
   assert.ok(frames[0]<12000)
  }
+})
+test('living bosses continuously maintain bounded summoned escorts and stop on death',()=>{
+ assert.deepEqual(bossEscortConfig(0,false),{cap:5,batch:2,interval:3.6})
+ assert.deepEqual(bossEscortConfig(0,true),{cap:7,batch:2,interval:3.6})
+ assert.deepEqual(bossEscortConfig(10,false),{cap:8,batch:2,interval:2.8})
+ assert.deepEqual(bossEscortConfig(10,true),{cap:12,batch:3,interval:2.8})
+ assert.deepEqual(bossEscortConfig(40,false),{cap:12,batch:3,interval:2.2})
+ assert.deepEqual(bossEscortConfig(40,true),{cap:18,batch:4,interval:2.2})
+ const {b}=arena(1,4)
+ const boss={k:22,hp:5000,max:5000,a:0,d:180,phase:0,x:180,y:0}
+ startBoss(b,boss,true)
+ b.enemies.push(boss)
+ const roster=[6,8,22,10,6]
+ for(let t=3;t<=30;t+=4){
+  b.time=t
+  bossEscort(b,boss,roster,1.2,false,9)
+ }
+ const mobs=b.enemies.filter(q=>!q.boss)
+ assert.equal(mobs.length,7)
+ assert.ok(mobs.every(q=>q.summoned&&q.hp>0&&q.k!==10))
+ // Clearing minions while the boss lives refills up to the cap again.
+ b.enemies.length=1
+ b.time=35
+ bossEscort(b,boss,roster,1.2,false,9)
+ assert.equal(b.enemies.length,3)
+ // Killing the boss stops further reinforcement immediately.
+ boss.hp=0
+ b.time=40
+ bossEscort(b,boss,roster,1.2,false,9)
+ assert.equal(b.enemies.length,3)
 })

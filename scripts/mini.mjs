@@ -1,3 +1,5 @@
+import {gameName} from '../mini/brand.js'
+import {testMode} from '../mini/testing.js'
 import './check-buildings.mjs'
 import {build} from 'esbuild'
 import {cpSync,copyFileSync,mkdirSync,writeFileSync,existsSync,readFileSync,readdirSync,statSync,renameSync} from 'node:fs'
@@ -23,7 +25,7 @@ for(const [folder,api,env] of [['wechat','wx','WX_APPID'],['douyin','tt','TT_APP
  const file=dir+'/project.config.json'
  const config=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{}
  const appid=process.env[env]||config.appid||(wx?'touristappid':'')
- writeFileSync(file,JSON.stringify({projectname:'valley-front',compileType:'game',setting:{es6:true},...config,...(wx?{cloudfunctionRoot:"cloudfunctions/"}:{}),appid},null,2))
+ writeFileSync(file,JSON.stringify({compileType:'game',setting:{es6:true},...config,projectname:gameName,...(wx?{cloudfunctionRoot:"cloudfunctions/"}:{}),appid},null,2))
  const game={deviceOrientation:'landscape'}
  if(wx){
   game.openDataContext='openData'
@@ -53,8 +55,9 @@ for(const [folder,api,env] of [['wechat','wx','WX_APPID'],['douyin','tt','TT_APP
  }
  if(wx)writeFileSync(dir+'/registry.js','module.exports={}\n')
  const modulePath=wx?'./registry.js':'./scene.js'
- const gate=wx?`,(api,done,refresh)=>authenticate(api,done,refresh,${JSON.stringify(process.env.WX_CLOUD_ENV||'')})`:''
- const login=wx?"import {authenticate} from './mini/wechat/account.js';":""
+ const useLogin=wx&&!testMode
+ const gate=useLogin?`,(api,done,refresh)=>authenticate(api,done,refresh,${JSON.stringify(process.env.WX_CLOUD_ENV)},${JSON.stringify(process.env.WX_CLOUD_SERVICE)})`:''
+ const login=useLogin?"import {authenticate} from './mini/wechat/account.js';":""
  await build({stdin:{contents:`${login}import {launch} from './mini/launch.js';launch(${api},cb=>requestAnimationFrame(cb),(...args)=>require("${modulePath}").scene(...args),${JSON.stringify(manifest)}${gate})`,resolveDir:process.cwd()},
   external:[modulePath],minify:true,bundle:true,platform:'neutral',format:'iife',target:'es2018',outfile:dir+'/game.js',legalComments:'none'})
  if(wx){

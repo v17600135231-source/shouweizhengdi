@@ -1,4 +1,4 @@
-# 暮谷前线配乐来源
+# 开局一座基地配乐来源
 
 当前版本采用 Sound 生成的原创配乐与音效。试听母带见 `docs/audio`，游戏使用 `public/sfx` 下 112 kbps 立体声配乐和 80 kbps 单声道短音效。原有三首配乐的 MP3 备份在 `docs/audio/previous`。
 

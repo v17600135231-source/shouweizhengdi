@@ -1,0 +1,53 @@
+CREATE TABLE IF NOT EXISTS players (
+  sandbox TINYINT UNSIGNED NOT NULL,
+  player_id CHAR(24) CHARACTER SET ascii NOT NULL,
+  nickname VARCHAR(96) NOT NULL,
+  avatar VARCHAR(1024) NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 0,
+  payload MEDIUMTEXT NULL,
+  updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (sandbox, player_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS scores (
+  sandbox TINYINT UNSIGNED NOT NULL,
+  season VARCHAR(32) CHARACTER SET ascii NOT NULL,
+  player_id CHAR(24) CHARACTER SET ascii NOT NULL,
+  world INT UNSIGNED NOT NULL,
+  endless BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (sandbox, season, player_id),
+  KEY world_top (sandbox, season, world DESC, player_id),
+  KEY endless_top (sandbox, season, endless DESC, player_id),
+  FOREIGN KEY (sandbox, player_id) REFERENCES players(sandbox, player_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ops_versions (
+ sandbox TINYINT UNSIGNED NOT NULL,
+ version INT UNSIGNED NOT NULL,
+ settings JSON NOT NULL,
+ note VARCHAR(120) NOT NULL,
+ created TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(sandbox,version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ops_daily (
+ sandbox TINYINT UNSIGNED NOT NULL,
+ day DATE NOT NULL,
+ player_id CHAR(24) CHARACTER SET ascii NOT NULL,
+ logins INT UNSIGNED NOT NULL DEFAULT 1,
+ PRIMARY KEY(sandbox,day,player_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS ops_results (
+ sandbox TINYINT UNSIGNED NOT NULL,
+ day DATE NOT NULL,
+ zone SMALLINT NOT NULL,
+ stage TINYINT NOT NULL,
+ games BIGINT UNSIGNED NOT NULL,
+ wins BIGINT UNSIGNED NOT NULL,
+ kills BIGINT UNSIGNED NOT NULL,
+ waves BIGINT UNSIGNED NOT NULL,
+ gold BIGINT UNSIGNED NOT NULL,
+ seconds BIGINT UNSIGNED NOT NULL,
+ PRIMARY KEY(sandbox,day,zone,stage)
+) ENGINE=InnoDB;

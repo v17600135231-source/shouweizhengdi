@@ -32,10 +32,15 @@ function available(u,time){
 }
 function crowd(b,u,infantry){
  if(u.crowdTime===b.time)return infantry?u.footCount:u.crowd
+ const grid=index(b),z=u.y*aspect
+ const left=Math.floor((u.x-40)/cellSize),right=Math.floor((u.x+40)/cellSize)
+ const top=Math.floor((z-40)/cellSize),bottom=Math.floor((z+40)/cellSize)
  let count=0,foot=0
- for(const v of b.units){
-  if(v===u||v.flight||v.deploying||v.hp<=0)continue
-  if((u.x-v.x)**2+((u.y-v.y)*aspect)**2<=40**2){count++;if(v.item.group===2)foot++}
+ for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+  for(let v=grid[key(i,j)];v;v=v.nearNext){
+   if(v===u||v.flight||v.deploying||v.hp<=0)continue
+   if((u.x-v.x)**2+((u.y-v.y)*aspect)**2<=40**2){count++;if(v.item.group===2)foot++}
+  }
  }
  u.crowdTime=b.time;u.footCount=foot;u.crowd=count
  return infantry?foot:count

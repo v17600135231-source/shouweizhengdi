@@ -14,7 +14,7 @@ function paint(c,color){
  c.lineWidth=1.5;c.strokeStyle='#071521c9';c.stroke()
  c.fillStyle=color;c.fill()
 }
-// Bake only static marks. Keep the view and actor positions live every frame.
+// Terrain and unit markers have separate lifetimes. The camera stays live.
 function network(c,roads,scale){
  c.beginPath()
  for(let i=-32;i<=32;i+=16){
@@ -31,13 +31,37 @@ function network(c,roads,scale){
  }
  c.strokeStyle='#bccbc650';c.lineWidth=1.4;c.stroke()
 }
+function markers(c,radar,scale){
+ for(let team=0;team<2;team++){
+  c.beginPath()
+  for(const a of radar.units){
+   if(a.queued||a.t!==team||a.flightKey?.boss)continue
+   const x=(a.x-mid)*scale,y=a.y*scale
+   c.moveTo(x+1.85,y);c.arc(x,y,1.85,0,Math.PI*2)
+  }
+  paint(c,team?'#ff645b':'#53b9ff')
+ }
+ c.beginPath();diamond(c,0,0,5);paint(c,'#ffcd54')
+ c.fillStyle='#784518';c.fillRect(-1.5,-1.5,3,3)
+ for(const a of radar.units)if(a.t&&a.flightKey?.boss){
+  const x=(a.x-mid)*scale,y=a.y*scale
+  c.beginPath();diamond(c,x,y,5);paint(c,'#ff3649')
+  c.lineWidth=1;c.strokeStyle='#fff2db';c.stroke()
+ }
+}
 // North stays fixed. Share the pooled scene actors and project only four ground
 // corners when the camera moves, never the individual models.
-export function minimap(createLayer){
- let layer,roads,mapScale
+export function minimap(createLayer,clock=Date.now){
+ const interval=1000/15
+ let dots,dotsCtx,next=0,lastBoss,lastCount,lastScale,lastRoads,lastRadar
+ let layer,layerCtx,roads,mapScale
  const corners=new Float32Array(8)
  let scale=half/1600,frame,revision=-1,oldW,oldH
  const hit={id:'minimap',y:9,w:size,h:size}
+ function octagon(c){
+  c.beginPath();c.moveTo(-48,-41);c.lineTo(-41,-48);c.lineTo(48,-48)
+  c.lineTo(48,41);c.lineTo(41,48);c.lineTo(-48,48);c.closePath()
+ }
  function draw(c,view,w,h,viewport,position){
   const width=viewport?.width??w,height=viewport?.height??h
   const radar=view.radar
@@ -53,43 +77,60 @@ export function minimap(createLayer){
   hit.x=(position?.right??w-13)-size
   hit.y=position?.top??9
   c.save();c.translate(hit.x+half,hit.y+half)
-  c.beginPath();c.moveTo(-48,-41);c.lineTo(-41,-48);c.lineTo(48,-48)
-  c.lineTo(48,41);c.lineTo(41,48);c.lineTo(-48,48);c.closePath()
-  c.fillStyle='#071f2bc2';c.fill();c.lineWidth=1;c.strokeStyle='#ade2edba';c.stroke();c.clip()
   if(!layer&&createLayer){
    layer=createLayer()
    layer.width=layer.height=size*2
-   const ctx=layer.getContext('2d')
-   ctx.scale(2,2);ctx.translate(half,half)
+   layerCtx=layer.getContext('2d')
+   layerCtx.scale(2,2);layerCtx.translate(half,half)
+   octagon(layerCtx);layerCtx.clip()
   }
-  if(!layer)network(c,radar.roads,scale)
-  else{
+  if(!layer){
+   octagon(c)
+   c.fillStyle='#071f2bc2';c.fill();c.lineWidth=1;c.strokeStyle='#ade2edba';c.stroke();c.clip()
+   network(c,radar.roads,scale)
+  }else{
    if(roads!==radar.roads||mapScale!==scale){
-    const ctx=layer.getContext('2d')
-    ctx.clearRect(-half,-half,size,size)
-    network(ctx,radar.roads,scale)
+    layerCtx.clearRect(-half,-half,size,size)
+    octagon(layerCtx)
+    layerCtx.fillStyle='#071f2bc2';layerCtx.fill()
+    network(layerCtx,radar.roads,scale)
     roads=radar.roads;mapScale=scale
    }
    c.drawImage(layer,-half,-half,size,size)
   }
+  let needClip=false
+  for(let i=0;i<8;i++)if(corners[i]<-41||corners[i]>41){needClip=true;break}
+  if(needClip&&layer){c.save();octagon(c);c.clip()}
   c.beginPath();c.moveTo(corners[0],corners[1])
   for(let i=2;i<8;i+=2)c.lineTo(corners[i],corners[i+1])
   c.closePath();c.fillStyle='#ffffff29';c.fill();c.strokeStyle='#ffffffe0';c.lineWidth=1.1;c.stroke()
-  for(let team=0;team<2;team++){
-   c.beginPath()
-   for(const a of radar.units){
-    if(a.queued||a.t!==team||a.flightKey?.boss)continue
-    const x=(a.x-mid)*scale,y=a.y*scale
-    c.moveTo(x+1.85,y);c.arc(x,y,1.85,0,Math.PI*2)
+  if(needClip&&layer)c.restore()
+  if(layer&&radar.units.length&&!dots){
+   const canvas=createLayer()
+   if(canvas&&canvas!==layer){
+    canvas.width=canvas.height=size*2
+    dotsCtx=canvas.getContext('2d')
+    dotsCtx.scale(2,2);dotsCtx.translate(half,half)
+    octagon(dotsCtx);dotsCtx.clip()
+    dots=canvas
    }
-   paint(c,team?'#ff645b':'#53b9ff')
   }
-  c.beginPath();diamond(c,0,0,5);paint(c,'#ffcd54')
-  c.fillStyle='#784518';c.fillRect(-1.5,-1.5,3,3)
-  for(const a of radar.units)if(a.t&&a.flightKey?.boss){
-   const x=(a.x-mid)*scale,y=a.y*scale
-   c.beginPath();diamond(c,x,y,5);paint(c,'#ff3649')
-   c.lineWidth=1;c.strokeStyle='#fff2db';c.stroke()
+  if(!dots)markers(c,radar,scale)
+  else{
+   const now=clock()
+   const changed=lastCount!==radar.units.length||lastBoss!==radar.boss||
+    lastScale!==scale||lastRoads!==radar.roads||lastRadar!==radar
+   if(changed||now>=next||now<next-interval){
+    dotsCtx.clearRect(-half,-half,size,size)
+    markers(dotsCtx,radar,scale)
+    lastScale=scale;lastRoads=radar.roads;lastRadar=radar
+    lastBoss=radar.boss;lastCount=radar.units.length
+    next=(!changed&&now>=next&&now-next<interval?next:now)+interval
+   }
+   c.drawImage(dots,-half,-half,size,size)
+  }
+  if(layer){
+   octagon(c);c.lineWidth=1;c.strokeStyle='#ade2edba';c.stroke()
   }
   c.restore()
   return hit

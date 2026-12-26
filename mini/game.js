@@ -1,3 +1,4 @@
+import {configure,rates} from './tuning.js'
 import {baseTransition} from './baseTransition.js'
 import {homeBase,homeEdge} from './homeBase.js'
 import {capacity,freeSlots,baseSlots,buildingSlots,battleSlots,waveSlots,capacityRates} from './population.js'
@@ -14,7 +15,8 @@ import {advanceBattle} from './battleTempo.js'
 import {accents} from '../battle/accents.js'
 import {minimap,capsuleMap} from './minimap.js'
 import {typeface,drawDigits,digitWidth} from './type.js'
-import {glyph,brackets,selectedUnit,waypoint,lasso,unlockTag} from './fieldMarks.js'
+import {uiCache} from './uiCache.js'
+import {glyph as drawGlyph,brackets,selectedUnit,waypoint,lasso,unlockTag} from './fieldMarks.js'
 import {approachMask,interference,radarOnline} from './tactical.js'
 import {signal} from './status.js'
 import {iconPainter,attribution,categoryIcons,statIcons} from './icons.js'
@@ -28,7 +30,8 @@ import {air} from '../battle/catalog.js'
 import baseConfig from './buildings/core/core.json' with {type:'json'}
 import {maintenance,restoreSite,removalImpact,dismantle} from './facilities/service.js'
 import {useBuildingPack} from './facilities/operations.js'
-import {layout,preview,canSwap} from './facilities/grid.js'
+import {hudStats} from './hudStats.js'
+import {preview,canSwap} from './facilities/grid.js'
 import {catalog} from './facilities/catalog.js'
 import {arsenal,movesLeft,relocate,undoMove,upgradeCore,orders,chooseOrder,prepareStage,facilityMax} from './strategy.js'
 import {issue,insideLoop} from './command.js'
@@ -39,7 +42,7 @@ import {canvasRatio,frameMeter} from '../battle/performance.js'
 import {towerStats} from './defenses/catalog.js'
 import {regions,perRegion,stageTotal,seasonFor,seasonId} from '../battle/season.js'
 import {migrateCampaign} from './records.js'
-import {slotsFor,population,byName,items,tabs,zones,fresh,condition,rank,upgrade} from './library.js'
+import {slotsFor,byName,items,tabs,zones,fresh,condition,rank,upgrade} from './library.js'
 import {price as totalPrice,balance,quantities,initialSquad,arrange,forecast,reachOf,waveCount,tiles,visible,enter,acquire,deploy,need,improve,income,upgradePrice,battle,settle} from './campaign.js'
 
 const money=r=>r.sandbox?'∞':r.cash
@@ -96,9 +99,20 @@ export function boot(api,frame,createScene,startup){
   c.translate(dx,dy);c.scale(scale,scale)
  }
  resize()
+ const ui=uiCache(()=>api.createLayer?.()||api.createCanvas(),canvas,c,fieldRect)
+ function glyph(key,x,y,color,scale=1){
+  ui.draw('symbols',key+'|'+color+'|'+scale,x-23,y-23,46,46,3,3,
+   surface=>drawGlyph(surface,key,x,y,color,scale))
+ }
+ function armor(b){
+  const {label,tone,w,h,pressed,disabled,icon,fontSize}=b
+  if(w>246||h>35||b.cooldown)return drawArmorButton(c,b)
+  const key=[label,tone,w,h,pressed,disabled,icon,fontSize].join('|')
+  ui.draw('buttons',key,b.x-1,b.y-1,248,38,1,3,ctx=>drawArmorButton(ctx,b))
+ }
  const paintPerk=insigniaCache(()=>api.createLayer?.()||api.createCanvas(),canvas,()=>density,upgrades.length)
  const mapHUD=minimap(()=>api.createLayer?.()||api.createCanvas())
- let account,login,saveKey=startup?.authenticate?null:profileKey()
+ let account,login,player,saveKey=startup?.authenticate?null:profileKey()
  let p=saveKey?loadProfile(api,fresh):fresh()
  const audio=createMixer(api,p.sound!==false)
  const music=battleMusic(api)
@@ -115,9 +129,13 @@ export function boot(api,frame,createScene,startup){
  let generation=0,hits=[],message='',dirty=true,running=false,last=0,alertTime=0
  function save(){
   if(!saveKey)return
-  try{api.setStorageSync(saveKey,JSON.stringify(p))}catch{toast('存档写入失败，请检查空间')}
+  try{
+   const raw=JSON.stringify(p)
+   if(account?.saves)account.saves.queue(raw)
+   else api.setStorageSync(saveKey,raw)
+  }catch{toast('存档写入失败，请检查空间')}
  }
- function prepareProfile(){
+ function prepareProfile(p){
   const updated=migrateCampaign(p,api)
   useBuildingPack(api,p.run)
   p.batch??={}
@@ -126,28 +144,29 @@ export function boot(api,frame,createScene,startup){
    const migrated=migrateFleet(p.run)
    const issued=initialSquad(p.run)
    arrange(p.run)
-   if(issued||migrated||updated)save()
-  }else if(updated)save()
+   return issued||migrated||updated
+  }
+  return updated
  }
- if(saveKey)prepareProfile()
+ if(saveKey&&prepareProfile(p))save()
  function load(src){
   if(startup?.images[src])return {img:startup.images[src],ready:true}
   const img=api.createImage()
   const result={img,ready:false}
-  img.onload=()=>{result.ready=true;invalidate()}
+  img.onload=()=>{result.ready=true;ui.reset();invalidate()}
   img.src=api.assets?.[src]||src
   return result
  }
  const icons=load('game-icons.png'),pict=iconPainter(c,icons)
  const menu=menuCache(()=>api.createLayer?.()||api.createCanvas(),canvas,icons,rect,grad)
- const font=typeface(api,()=>{menu.reset();invalidate()}),digits=load('fonts/digits.png')
+ const font=typeface(api,()=>{menu.reset();ui.reset();invalidate()}),digits=load('fonts/digits.png')
  const atlas=load('atlas.png'),buildings=load('facilities.png'),front=load('front.png'),groundTile=load('ground.jpg')
- function text(value,x,y,size=14,color=white,align='center',bold=false){
-  c.fillStyle=color;c.textAlign=align;c.textBaseline='middle'
+ function text(value,x,y,size=14,color=white,align='center',bold=false,ctx=c){
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle'
   const px=size>=24?Math.round(size*.88):size>14?size-1:size
   const latin=/^[A-Za-z0-9][A-Za-z0-9. /%:+-]*$/.test(value)
-  c.font=font(latin?Math.round(px*1.16):px,bold&&px>=18?600:bold?500:400)
-  c.fillText(String(value),x,y)
+  ctx.font=font(latin?Math.round(px*1.16):px,bold&&px>=18?600:bold?500:400)
+  ctx.fillText(String(value),x,y)
  }
  function rect(x,y,w,h,color,r=10,ctx=c){
   ctx.fillStyle=color
@@ -161,20 +180,20 @@ export function boot(api,frame,createScene,startup){
   g.addColorStop(0,a);g.addColorStop(1,b);return g
  }
  let fleetSheet,defenseSheet,sky=false
- function unitSprite(t,x,y,width){
+ function unitSprite(t,x,y,width,ctx=c){
   if(t.defense){
    defenseSheet??=load('defenses.png')
    const i=t.defenseIndex
    if(defenseSheet.ready){
-    c.drawImage(defenseSheet.img,i%8*240,Math.floor(i/8)*176,240,176,x-width/2,y-width*.367,width,width*.734)
+    ctx.drawImage(defenseSheet.img,i%8*240,Math.floor(i/8)*176,240,176,x-width/2,y-width*.367,width,width*.734)
     return
    }
   }
-  if(t.sheet==null)return sprite(t.icon,x,y,width)
+  if(t.sheet==null)return sprite(t.icon,x,y,width,ctx)
   fleetSheet??=load('fleet.png')
-  if(!fleetSheet.ready)return sprite(t.icon,x,y,width)
+  if(!fleetSheet.ready)return sprite(t.icon,x,y,width,ctx)
   const h=width*152/208
-  c.drawImage(fleetSheet.img,t.sheet%8*208,Math.floor(t.sheet/8)*152,208,152,x-width/2,y-h/2,width,h)
+  ctx.drawImage(fleetSheet.img,t.sheet%8*208,Math.floor(t.sheet/8)*152,208,152,x-width/2,y-h/2,width,h)
  }
  function fleetTabs(x,y,w,h){
   for(let i=0;i<2;i++){
@@ -186,27 +205,27 @@ export function boot(api,frame,createScene,startup){
   }
  }
  const matches=t=>t.group!==3||air(t.icon-5)===sky
- function sprite(i,x,y,width){
+ function sprite(i,x,y,width,ctx=c){
   if(i>=30){
    const k=i-30
-   if(buildings.ready)c.drawImage(buildings.img,k%8*240,Math.floor(k/8)*176,240,176,x-width/2,y-width*.367,width,width*.734)
+   if(buildings.ready)ctx.drawImage(buildings.img,k%8*240,Math.floor(k/8)*176,240,176,x-width/2,y-width*.367,width,width*.734)
    return
   }
-  if(atlas.ready)c.drawImage(atlas.img,i%5*400,Math.floor(i/5)*296,400,296,x-width/2,y-width*.37,width,width*.74)
+  if(atlas.ready)ctx.drawImage(atlas.img,i%5*400,Math.floor(i/5)*296,400,296,x-width/2,y-width*.37,width,width*.74)
  }
  function hit(x,y,w,h,action){hits.push({x,y,w,h,action})}
- function panel(x,y,w,h,accent,shade){
-  rect(x,y+3,w,h,'#06131d',11)
-  rect(x,y,w,h,grad(y,h,accent+'aa','#385267'),11)
-  rect(x+1,y+1,w-2,h-2,grad(y,h,shade,'#112633'),10)
-  rect(x+13,y,26,3,accent,1)
+ function panel(x,y,w,h,accent,shade,ctx=c){
+  rect(x,y+3,w,h,'#06131d',11,ctx)
+  rect(x,y,w,h,grad(y,h,accent+'aa','#385267',ctx),11,ctx)
+  rect(x+1,y+1,w-2,h-2,grad(y,h,shade,'#112633',ctx),10,ctx)
+  rect(x+13,y,26,3,accent,1,ctx)
  }
- function lock(x,y){
-  if(pict('lock',x,y,21))return
-  c.lineWidth=1.8;c.strokeStyle='#b0c3cc'
-  c.beginPath();c.arc(x,y,4,Math.PI,Math.PI*2);c.stroke()
-  rect(x-6,y,12,9,'#b0c3cc',2)
-  rect(x-1,y+3,2,4,ink,1)
+ function lock(x,y,ctx=c,icon=pict){
+  if(icon('lock',x,y,21))return
+  ctx.lineWidth=1.8;ctx.strokeStyle='#b0c3cc'
+  ctx.beginPath();ctx.arc(x,y,4,Math.PI,Math.PI*2);ctx.stroke()
+  rect(x-6,y,12,9,'#b0c3cc',2,ctx)
+  rect(x-1,y+3,2,4,ink,1,ctx)
  }
  let press=null
  function button(label,x,y,w,h,fn,primary=false,size=15,tone='steel',symbol,flat=false){
@@ -222,7 +241,7 @@ export function boot(api,frame,createScene,startup){
    const bh=square?31:Math.min(h-10,primary?34:31)
    const bw=square?bh:Math.min(w-10,fn?196:246)
    const id=label+'@'+x
-   drawArmorButton(c,{font,label,tone,x:Math.round(x+(w-bw)/2),y:Math.round(y+(h-bh)/2),
+   armor({font,label,tone,x:Math.round(x+(w-bw)/2),y:Math.round(y+(h-bh)/2),
     w:bw,h:bh,pressed:press?.id===id&&press.inside,disabled:!fn,
     icon:bw>=120&&!square&&!!fn&&tone!=='steel'?tone:false,fontSize:square?18:Math.min(size,14)})
    hits.push({x,y,w,h,id,disabled:!fn,action:fn})
@@ -271,6 +290,7 @@ export function boot(api,frame,createScene,startup){
  }
  let showcase,homeData,entry,lastHome=0,homeFailed=false
  function go(to,mode='friends'){
+  if(to!=='field')ui.release()
   entry=null
   if(to==='field'&&(page==='home'||page==='zones')&&view?.supportsHome&&!homeFailed){
    entry=baseTransition(page==='home'?showcase:null)
@@ -352,12 +372,19 @@ export function boot(api,frame,createScene,startup){
   animating=!homeFailed
   homeOverlay(edge)
  }
+ let homeGradKey='',homeTopGrad=null,homeBotGrad=null,homeSideGrad=null
  function homeOverlay(edge){
-  rect(-fieldRect.x,-fieldRect.y,fieldRect.width,fieldRect.height,grad(0,134,'#061625ce','#06162500'),0)
-  rect(-fieldRect.x,300,fieldRect.width,fieldRect.height-fieldRect.y-300,grad(300,120,'#06162500','#061625dc'),0)
-  const shadow=c.createLinearGradient(0,0,edge*.54,0)
-  shadow.addColorStop(0,'#061728ad');shadow.addColorStop(1,'#06172800')
-  rect(-fieldRect.x,-fieldRect.y,edge*.54+fieldRect.x,fieldRect.height,shadow,0)
+  const key=edge+'|'+fieldRect.x+'|'+fieldRect.y+'|'+fieldRect.height
+  if(key!==homeGradKey){
+   homeGradKey=key
+   homeTopGrad=grad(0,134,'#061625ce','#06162500')
+   homeBotGrad=grad(300,120,'#06162500','#061625dc')
+   homeSideGrad=c.createLinearGradient(0,0,edge*.54,0)
+   homeSideGrad.addColorStop(0,'#061728ad');homeSideGrad.addColorStop(1,'#06172800')
+  }
+  rect(-fieldRect.x,-fieldRect.y,fieldRect.width,134+fieldRect.y,homeTopGrad,0)
+  rect(-fieldRect.x,300,fieldRect.width,fieldRect.height-fieldRect.y-300,homeBotGrad,0)
+  rect(-fieldRect.x,-fieldRect.y,edge*.54+fieldRect.x,fieldRect.height,homeSideGrad,0)
   homeData??=menuData()
   if(!homeFailed&&menu.paint(c,homeData,W,edge,topWidth,density,font,p.music,audio.enabled,hits))return
   homeMenu(c,{...homeData,W,edge,topWidth,section:()=>{},rect,grad,font,pict,hit,music:p.music,sound:audio.enabled})
@@ -371,7 +398,7 @@ export function boot(api,frame,createScene,startup){
   return {
    stars:stars+' / '+stageTotal*3,points:String(p.points),stage:zones[z]+'  ·  第 '+stage+' 关',
    library:'图纸 '+total+' / '+items.length,best:p.endlessScores?.[seasonId(seasonFor(api))]?.[0]?.waves,
-   seen:discovered(p)+'/'+enemyList.length,sandbox:p.sandbox,resume:!!p.run,online:!!account||!!login,login,
+   seen:discovered(p)+'/'+enemyList.length,sandbox:p.sandbox,resume:!!p.run,online:!!account||!!login,login,player,
    actions:{
     intel:()=>go('intel'),guide:openGuide,credits:()=>go('credits'),sound:switchSound,music:switchMusic,
     points:()=>toast('研究点  ·  '+p.points+'  ·  用于升级基地图纸'),
@@ -387,10 +414,11 @@ export function boot(api,frame,createScene,startup){
   enter(temp,0,api)
   endlessRun=temp.run
   endlessRun.endless=true
-  endlessRun.cash=Math.max(1600,endlessRun.cash)
+  endlessRun.cash=Math.max(rates.endless,endlessRun.cash)
   go('field')
  }
  function finishEndless(){
+  account?.report(fight)
   const battle=fight,score=recordEndless(p,battle)
   music.stop();audio.stop()
   if(battle.lost)audio.play('defeat')
@@ -465,12 +493,14 @@ export function boot(api,frame,createScene,startup){
   hits=[];rect(-dx/scale,-dy/scale,w/scale,h/scale,'rgba(3,10,17,.79)',0)
   rect((W-width)/2,(H-height)/2,width,height,'#1d3747',16)
  }
- function badge(t,state,right,y){
-  const level=t.group===2&&(state.army||state.run)&&rank(state,t.name)?infantryLevel(state.run??state,t):rank(state,t.name)
-  if(!level){lock(right-16,y+13);return}
+ function cardLevel(t,state){
+  return t.group===2&&(state.army||state.run)&&rank(state,t.name)?infantryLevel(state.run??state,t):rank(state,t.name)
+ }
+ function badge(t,state,right,y,ctx=c,icon=pict,level=cardLevel(t,state)){
+  if(!level){lock(right-16,y+13,ctx,icon);return}
   const accent=accents[t.group]
-  rect(right-43,y+5,38,17,'#0b2132',5)
-  text('Lv.'+level,right-24,y+14,12,accent,'center',true)
+  rect(right-43,y+5,38,17,'#0b2132',5,ctx)
+  text('Lv.'+level,right-24,y+14,12,accent,'center',true,ctx)
  }
  let cardArea=null
  function list(){
@@ -598,7 +628,10 @@ export function boot(api,frame,createScene,startup){
  }
  // Dividers and labels have no button fill. The full row accepts touch.
  function cardAction(id,x,y,w,h,label,fee,color,action){
-  const down=press?.id===id&&press.inside,cy=y+h/2+(down?1:0)
+  const down=press?.id==='card-swipe'
+   ?press.btn?.id===id&&press.inside&&!press.dragged&&!!action
+   :press?.id===id&&press.inside
+  const cy=y+h/2+(down?1:0)
   rect(x+9,y,w-18,1,'#94c6d439',0)
   const inset=w<122?7:11
   const left=x+inset,right=x+w-inset
@@ -641,7 +674,8 @@ export function boot(api,frame,createScene,startup){
   rect(span/2-inset-23,y+6,46,4,'#7396a6',2)
   const tabId=drawer.tab
   const start=drawer.group
-  const available=start?freeSlots(r):0
+  const stats=hudStats(r)
+  const available=start?stats.available:0
   const count=start?(press?.id==='quantity'?quantities[press.step]:p.batch[tabId]):1
   const row=y+(compact?6:12)
   for(let i=0;i<2;i++){
@@ -662,7 +696,7 @@ export function boot(api,frame,createScene,startup){
    const left=W-324
    const choice=drawer.choice
    const summary=notice||(choice?.group===2?
-    totalPrice(r,choice,count)+' 金 · '+count*slotsFor(r,choice)+' 人口 / 余额 ':
+    totalPrice(r,choice,count,stats.network)+' 金 · '+count*slotsFor(r,choice)+' 人口 / 余额 ':
     available+' 空位  /  ')+money(r)+' 金'
    if(tabId===3){
     fleetTabs(227,row,67,42)
@@ -705,12 +739,12 @@ export function boot(api,frame,createScene,startup){
   const shift=remaining**3*(drawer.enter||0)*col+(press?.id==='card-swipe'?press.offset:0)
   c.save();c.beginPath();c.rect(0,cardTop-3,W,height);c.clip()
   pool.slice(pageIndex*6,pageIndex*6+6).forEach((t,i)=>{
-   const a=15+col*i+shift,b=cardTop,m=a+(col-8)/2,why=need(r,t,select,count,available)
+   const a=15+col*i+shift,b=cardTop,m=a+(col-8)/2,why=need(r,t,select,count,available,stats.network)
    const width=col-8,h=compact?93:122,chosen=drawer.choice===t
-   const price=(count>1?'×'+count+'  ·  ':'')+totalPrice(r,t,count)+' 金'
+   const price=(count>1?'×'+count+'  ·  ':'')+totalPrice(r,t,count,stats.network)+' 金'
    const markedCard=!drawer.choice&&positions.marked[drawer.slot]===t.name
-   panel(a,b,width,h,chosen||markedCard?gold:why?'#829aa6':accents[t.group],chosen?'#284856':why?'#293b49':'#2b5366')
    if(chosen){
+    panel(a,b,width,h,gold,'#284856')
     const bottom=b+h,training=t.group===2
     const head=training?25:h-39
     hit(a,b,width,head,()=>drawer.choice=null)
@@ -729,14 +763,22 @@ export function boot(api,frame,createScene,startup){
      text(t.name,m,b+head-11,Math.min(13,(width-14)/t.name.length),white)
     }
     cardAction('confirm:'+t.name,a,bottom-(training?35:39),width,training?35:39,
-     compact?'确认部署':'确认建造',totalPrice(r,t,count),why?muted:mint,()=>confirmOrder(r,t,count))
+     compact?'确认部署':'确认建造',totalPrice(r,t,count,stats.network),why?muted:mint,()=>confirmOrder(r,t,count))
+    badge(t,r,a+width,b)
    }else{
-    unitSprite(t,m,b+(compact?29:39),compact?75:95)
-    text(t.name,m,b+(compact?61:82),Math.min(compact?13:14,(width-10)/t.name.length),white)
-    const py=b+(compact?80:105),amount=price.slice(0,-2)
-    const marked=pict('coin',m-6-amount.length*3.7,py,19)
-    text(marked?amount:price,m+(marked?10:0),py,compact?12:13,why?'#ff998d':gold)
-    if(why)lock(a+15,b+13)
+    const level=cardLevel(t,r)
+    const key=t.name+'|'+level+'|'+price+'|'+!!why+'|'+markedCard
+    ui.draw('cards',key,a-1,b-1,width+2,h+5,3,2,ctx=>{
+     const icon=ctx===c?pict:iconPainter(ctx,icons)
+     panel(a,b,width,h,markedCard?gold:why?'#829aa6':accents[t.group],why?'#293b49':'#2b5366',ctx)
+     unitSprite(t,m,b+(compact?29:39),compact?75:95,ctx)
+     text(t.name,m,b+(compact?61:82),Math.min(compact?13:14,(width-10)/t.name.length),white,'center',false,ctx)
+     const py=b+(compact?80:105),amount=price.slice(0,-2)
+     const marked=icon('coin',m-6-amount.length*3.7,py,19)
+     text(marked?amount:price,m+(marked?10:0),py,compact?12:13,why?'#ff998d':gold,'center',false,ctx)
+     if(why)lock(a+15,b+13,ctx,icon)
+     badge(t,r,a+width,b,ctx,icon,level)
+    })
     hits.push({id:'choose:'+t.name,x:a,y:b,w:width,h,action:()=>{
      if(why&&t.group!==2)return notifyOrder(orderError(why,t,count,available),false)
      audio.play(t.facility?.sounds.select??'select')
@@ -744,7 +786,6 @@ export function boot(api,frame,createScene,startup){
      drawer.notice=null;drawer.choice=t
     }})
    }
-   badge(t,r,a+width,b)
   })
   c.restore()
   if(drawer.closing){hits=[];cardArea=null}
@@ -780,15 +821,31 @@ export function boot(api,frame,createScene,startup){
   drawer.closing={before,at:Date.now()}
  }
  // Transparent controls stay readable on both pale roads and dark trees.
- function overlayText(value,x,y,size,color=white,align='center'){
-  c.save()
+ function paintOverlayText(ctx,label,x,y,size,color,align){
+  ctx.save()
+  ctx.font=font(Math.max(11,size-1),500);ctx.textAlign=align;ctx.textBaseline='middle'
+  ctx.lineJoin='round';ctx.lineWidth=1.85;ctx.strokeStyle='rgba(12,24,31,.87)'
+  ctx.strokeText(label,x,y)
+  ctx.fillStyle=color;ctx.fillText(label,x,y)
+  ctx.restore()
+ }
+ function overlayText(value,x,y,size,color=white,align='center',ctx=c){
   const label=String(value)
-  if(align==='left'&&drawDigits(c,digits,label,x,y,size+2,color)){c.restore();return}
-  c.font=font(Math.max(11,size-1),500);c.textAlign=align;c.textBaseline='middle'
-  c.lineJoin='round';c.lineWidth=1.85;c.strokeStyle='rgba(12,24,31,.87)'
-  c.strokeText(String(value),x,y)
-  c.fillStyle=color;c.fillText(String(value),x,y)
-  c.restore()
+  if(align==='left'){
+   ctx.save()
+   if(drawDigits(ctx,digits,label,x,y,size+2,color)){ctx.restore();return}
+   ctx.restore()
+  }
+  if(ctx!==c||!fight||fight.refit||drawer||size>19||label.length>34){
+   paintOverlayText(ctx,label,x,y,size,color,align)
+   return
+  }
+  const small=label.length<=6
+  const boxW=small?90:300,boxH=28
+  const ox=align==='left'?x-4:align==='right'?x-boxW+4:x-boxW/2
+  const oy=y-boxH/2
+  ui.draw(small?'overlay-sm':'overlay-md',label+'|'+size+'|'+color+'|'+align,ox,oy,boxW,boxH,small?4:2,4,
+   surface=>paintOverlayText(surface,label,x,y,size,color,align))
  }
  function orderIcon(kind,x,y,action,cost,px,py){
   const unlock=kind==='unlock',w=unlock?82:48
@@ -796,7 +853,7 @@ export function boot(api,frame,createScene,startup){
   if(unlock){
    unlockTag(c,x,cy,px,py,!!action)
    text(cost,x+13,cy,16,action?gold:muted,'center',true)
-  }else glyph(c,'deploy',x,cy-1,white,1.23)
+  }else glyph('deploy',x,cy-1,white,1.23)
   hits.push({id:kind,x:x-w/2,y:y-22,w,h:44,disabled:!action,action})
  }
  let moving=-1,moveTo=-1,ordersOpen=false,removing=null
@@ -881,10 +938,10 @@ export function boot(api,frame,createScene,startup){
    if(path?.length>1)lasso(c,path)
    if(selected.length){
     const cx=W/2
-    glyph(c,'group',cx-115,footerY,mint,.8)
+    glyph('group',cx-115,footerY,mint,.8)
     overlayText('已选 '+selected.length,cx-98,footerY,15,mint,'left')
     overlayText('点地移动  /  点敌集火',cx+27,footerY,15)
-    glyph(c,'close',cx+121,footerY)
+    glyph('close',cx+121,footerY)
     hit(cx+99,footerY-22,44,44,()=>fight.selected=[])
    }else if(!message&&!bossBelow)overlayText('点选或圈选部队',W/2,footerY,15)
    hits.push({id:'command',x:0,y:0,w:W,h:H})
@@ -929,7 +986,7 @@ export function boot(api,frame,createScene,startup){
  }
  function prepareControls(r){
   if(drawer){tray(r);return}
-  const network=layout(r)
+  const network=hudStats(r).network
   if(r.options&&ordersOpen){directives(r);return}
   if(moving<0){
    if(r.options)button('选择军令',W-146,footerY-23,132,46,()=>{resetSelection();ordersOpen=true},true,15,'attack')
@@ -946,7 +1003,7 @@ export function boot(api,frame,createScene,startup){
   }
   if(r.directive)overlayText(orders[r.directive][0],23,75,14,mint,'left')
   if(r.history?.length&&moving<0)button('撤回迁移',15,91,110,43,()=>{
-   if(undoMove(r)){audio.play('move');resetSelection();save()}
+   if(undoMove(r)){audio.play('move');resetSelection();if(!fight)save()}
   },false,14)
   if(moving>=0){
    const [sx,sy]=view.anchor(moving)
@@ -962,7 +1019,7 @@ export function boot(api,frame,createScene,startup){
     brackets(c,x,y,25)
     c.beginPath();c.moveTo(sx,sy);c.lineTo(x,y);c.lineWidth=2;c.strokeStyle=mint;c.stroke()
     button(r.land[moveTo].name?'确认交换':'确认迁移',W/2-125,H-58,138,46,()=>{
-     if(relocate(r,moving,moveTo)){audio.play(item.facility?.sounds.move??'move');resetSelection();save();toast('迁移完成，剩余 '+movesLeft(r)+' 次')}
+     if(relocate(r,moving,moveTo)){audio.play(item.facility?.sounds.move??'move');resetSelection();if(!fight)save();toast('迁移完成，剩余 '+movesLeft(r)+' 次')}
     },true,14,'build')
    }else if(!message)overlayText(r.land.some(t=>t&&!t.name)?'点选已解锁空地':'点选要交换的建筑',W/2-65,H-35,14,mint)
    button('取消',W/2+20,H-58,84,46,resetSelection,false,14)
@@ -973,7 +1030,7 @@ export function boot(api,frame,createScene,startup){
    text('主基地  Lv.'+(tier+1),107,165,16,gold,'center',true)
    text(arsenal[tier].name+(next?' → '+next.name:''),107,193,13,white)
    cardAction('core-up',18,211,178,46,next?'升级':'已满级',next?.cost,mint,next&&balance(r)>=next.cost?()=>{
-    if(upgradeCore(r)){audio.play(baseConfig.sounds.upgrade);save();toast('主塔已装备 '+next.name+' · 人口上限 '+capacity(r))}
+    if(upgradeCore(r)){audio.play(baseConfig.sounds.upgrade);if(!fight)save();toast('主塔已装备 '+next.name+' · 人口上限 '+capacity(r))}
    }:null)
   }else if(select>=0){
    const site=r.land[select],[x,y,z=.49]=view.anchor(select)
@@ -988,7 +1045,7 @@ export function boot(api,frame,createScene,startup){
       tagX=box.x>W/2?box.x-46:box.x+box.w+46
     }
     orderIcon('unlock',tagX,tagY,balance(r)<price?null:()=>{
-     if(acquire(r,select)){audio.play('coin');resetSelection();save()}
+     if(acquire(r,select)){audio.play('coin');resetSelection();if(!fight)save()}
     },price,x,y)
    }else if(site.name){
     const fee=upgradePrice(r,select),canUpgrade=Number.isFinite(fee)
@@ -1011,7 +1068,7 @@ export function boot(api,frame,createScene,startup){
      text(affected.length?'停运 '+affected.length+' 座 · 返 '+quote.refund+' 金':'拆除返还 '+quote.refund+' 金',103,222,13,gold)
      siteButton('取消',20,yRow,75,44,()=>removing=null,false,13)
      siteButton('确认拆除',95,yRow,90,44,()=>{
-      if(dismantle(r,select,site)){audio.play(d?.sounds.destroy??'collapse');resetSelection();save();toast('已拆除，土地保留')}
+      if(dismantle(r,select,site)){audio.play(d?.sounds.destroy??'collapse');resetSelection();if(!fight)save();toast('已拆除，土地保留')}
      },true,13,'retreat')
     }else{
      siteButton('迁移  ×'+movesLeft(r),21,200,164,44,movesLeft(r)?()=>{
@@ -1020,13 +1077,14 @@ export function boot(api,frame,createScene,startup){
      if(canUpgrade){
       const gain=capacityRates[site.name]?capacity(r,site)-capacity(r):0
       const bonus=gain?'人口+'+gain:tower?'至Lv.'+(site.level+1):d.upgradeHp?'耐久+'+(d.upgradeHp[site.level-1]-max):'产金+'+(d.upgradeRates[site.level-1]-(d.upgradeRates[site.level-2]??d.effects.income))
-      cardAction('site-up',17,244,172,43,'升级  '+bonus,fee,mint,balance(r)<fee?null:()=>{if(improve(r,select)){audio.play(tower?'transform':d?.sounds.upgrade??'upgrade');save()}})
+      cardAction('site-up',17,244,172,43,'升级  '+bonus,fee,mint,balance(r)<fee?null:()=>{if(improve(r,select)){audio.play(tower?'transform':d?.sounds.upgrade??'upgrade');if(!fight)save()}})
      }
      siteButton(quote.fee?'修 '+quote.fee+' 金':'满耐久',20,yRow,92,44,quote.fee&&balance(r)>=quote.fee?()=>{
-      if(restoreSite(r,select)){audio.play(d?.sounds.repair??'repair');save()}
+      if(restoreSite(r,select)){audio.play(d?.sounds.repair??'repair');if(!fight)save()}
      }:null,false,12,'build')
      siteButton('拆除',112,yRow,74,44,()=>{
       if(quote.occupied)return toast('仍有飞机使用这座设施')
+      if(quote.overPop)return toast('拆除后人口上限不足')
       removing=site
      },false,13,'retreat')
     }
@@ -1137,7 +1195,8 @@ export function boot(api,frame,createScene,startup){
   }
   if(grip?.live)flushGrip()
   const r=fight?.r||victory?.battle.r||endlessRun||p.run
-  const radar=radarOnline(r,fight)
+  const stats=hudStats(r)
+  const radar=fight&&!fight.refit?radarOnline(r,fight):stats.radar
   if(!radar&&press?.id==='minimap')cancelPress()
   try{
    view??=loadScene()
@@ -1146,7 +1205,7 @@ export function boot(api,frame,createScene,startup){
     if(fight)lanes=approachMask(fight.intermission?fight.nextAxes:fight.earlyAxes)
     else if(moving<0&&select===-1)lanes=approachMask(forecast(r).axes)
    }
-   animating=view.draw(c,W,H,r,fight?.refit?null:fight??victory?.battle,select,density,frameMs,lanes,drawer?.group===2)
+   animating=view.draw(c,W,H,r,fight?.refit?null:fight??victory?.battle,select,density,frameMs,lanes,drawer?.group===2,null,stats)
   }catch(error){
    console.error(error);music.stop();animating=false;fight=null
    rect(-dx/scale,-dy/scale,w/scale,h/scale,ink,0)
@@ -1156,9 +1215,9 @@ export function boot(api,frame,createScene,startup){
    button('返回主页',W/2-75,H/2+40,150,46,()=>{paused=false;go('home')})
    return
   }
-  fieldHUD(r,radar)
+  fieldHUD(r,radar,stats)
  }
- function fieldHUD(r,radar){
+ function fieldHUD(r,radar,stats=hudStats(r)){
   if(victory){animating=false;if(victory.score)endlessResult();else zoneVictory();return}
   if(fight?.draft||fight?.reviewPerks){
    animating=false
@@ -1168,7 +1227,7 @@ export function boot(api,frame,createScene,startup){
    },resumeAugments,paintPerk,fieldRect)
    return
   }
-  for(const i of (fight&&!fight.refit?fight.network:layout(r)).offline.keys()){
+  for(const i of (fight&&!fight.refit?fight.network:stats.network).offline.keys()){
    const [x,y]=view.anchor(i)
    overlayText('Ⅱ',x,y-17,15,gold)
   }
@@ -1177,7 +1236,7 @@ export function boot(api,frame,createScene,startup){
   const timer=fight?.refit?'整备':String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0')
   if(fight?.finishing)overlayText('胜利',47,28,15,mint)
   else{
-   glyph(c,fight?(paused?'play':'pause'):'back',32,28,white,1.12)
+   glyph(fight?(paused?'play':'pause'):'back',32,28,white,1.12)
    hit(6,3,54,50,()=>fight?pauseBattle():go('home'))
   }
   // Center the visible readouts on the screen. Only shift them when the
@@ -1186,48 +1245,51 @@ export function boot(api,frame,createScene,startup){
   const zone=r.endless?'无尽':(r.zone+1)+'.'+(r.stage+1),cash=String(money(r))
   const waves=r.endless?(fight?.wave||0)+' / ∞':(fight?.wave||0)+' / '+(fight?.count||waveCount(r))
   const extra=!r.sandbox&&remaining&&!waiting&&cash.length<=6?'+'+income(r):''
-  const size=21
-  function width(label,px=size){
-   if(digits.ready&&/^\d[\d :/.]*$/.test(label))return digitWidth(label,px)
-   c.font=font(px-3,500)
-   return c.measureText(label).width
-  }
-  c.save()
-  const extraWidth=extra?6+width(extra,18):0
-  const cashDigits=width(cash,r.sandbox?27:size)
-  const iconSpace=26
-  const zoneWidth=iconSpace+width(zone)
-  const cashWidth=iconSpace+cashDigits+extraWidth
-  const waveWidth=iconSpace+width(waves)
-  const content=zoneWidth+cashWidth+waveWidth+iconSpace+width(timer)
-  const gap=Math.max(14,Math.min(39,(right-64-content)/3))
-  const group=content+3*gap,hudScale=Math.min(1,(right-64)/group)
-  const center=fieldRect.width/2-fieldRect.x
-  const left=Math.max(64,Math.min(center-group*hudScale/2,right-group*hudScale))
-  c.translate(left,28);c.scale(hudScale,hudScale)
-  function stat(key,x,value,color=white,accent=mint){
-   glyph(c,key,x+10,0,accent,.94)
-   overlayText(value,x+iconSpace,0,value==='∞'?25:size-2,color,'left')
-  }
-  const coins=zoneWidth+gap,wave=coins+cashWidth+gap
-  stat('zone',0,zone,white,waiting?gold:mint)
-  stat('coin',coins,cash,'#ffdc79')
-  if(extra)overlayText(extra,coins+iconSpace+cashDigits+6,0,16,mint,'left')
-  stat('waves',wave,waves)
-  stat('timer',wave+waveWidth+gap,timer,waiting?'#ffdc79':mint,waiting?gold:mint)
-  c.restore()
+  const headerKey=zone+'|'+cash+'|'+waves+'|'+timer+'|'+extra+'|'+waiting+'|'+right+'|'+r.sandbox
+  ui.draw('header',headerKey,56,8,W-56,40,1,1,c=>{
+   const size=21
+   function width(label,px=size){
+    if(digits.ready&&/^\d[\d :/.]*$/.test(label))return digitWidth(label,px)
+    c.font=font(px-3,500)
+    return c.measureText(label).width
+   }
+   c.save()
+   const extraWidth=extra?6+width(extra,18):0
+   const cashDigits=width(cash,r.sandbox?27:size)
+   const iconSpace=26
+   const zoneWidth=iconSpace+width(zone)
+   const cashWidth=iconSpace+cashDigits+extraWidth
+   const waveWidth=iconSpace+width(waves)
+   const content=zoneWidth+cashWidth+waveWidth+iconSpace+width(timer)
+   const gap=Math.max(14,Math.min(39,(right-64-content)/3))
+   const group=content+3*gap,hudScale=Math.min(1,(right-64)/group)
+   const center=fieldRect.width/2-fieldRect.x
+   const left=Math.max(64,Math.min(center-group*hudScale/2,right-group*hudScale))
+   c.translate(left,28);c.scale(hudScale,hudScale)
+   function stat(key,x,value,color=white,accent=mint){
+    drawGlyph(c,key,x+10,0,accent,.94)
+    overlayText(value,x+iconSpace,0,value==='∞'?25:size-2,color,'left',c)
+   }
+   const coins=zoneWidth+gap,wave=coins+cashWidth+gap
+   stat('zone',0,zone,white,waiting?gold:mint)
+   stat('coin',coins,cash,'#ffdc79')
+   if(extra)overlayText(extra,coins+iconSpace+cashDigits+6,0,16,mint,'left',c)
+   stat('waves',wave,waves)
+   stat('timer',wave+waveWidth+gap,timer,waiting?'#ffdc79':mint,waiting?gold:mint)
+   c.restore()
+  })
   if(!drawer&&!paused&&!ordersOpen&&!fight?.finishing){
    if(fight&&!fight.refit){
     const x=mapPosition?topWidth-30:W-149
     overlayText(fight.speed+'×',x,28,19,fight.speed===2?gold:white)
     hit(x-26,5,52,46,()=>{fight.speed=fight.speed===1?2:1})
     if(fight.hasPerks){
-     glyph(c,'augments',32,78,mint,1.2)
+     glyph('augments',32,78,mint,1.2)
      hit(8,55,48,46,()=>{fight.reviewPerks=true;meter?.suspend();message='';view.camera?.stop()})
     }
     if(fight.streak>=3&&fight.streakUntil>fight.visualTime){
      const duration=(fight.streakUntil-fight.visualTime)/2.5
-     glyph(c,'streak',28,H-70,gold,.8)
+     glyph('streak',28,H-70,gold,.8)
      overlayText('×'+fight.streak,46,H-70,18,gold,'left')
      rect(20,H-57,60*duration,2,gold,1)
     }
@@ -1235,23 +1297,25 @@ export function boot(api,frame,createScene,startup){
    const mapHit=radar&&mapHUD.draw(c,view,W,H,fieldRect,mapPosition)
    if(mapHit)hits.push(mapHit)
    const locateX=mapPosition?Math.min(W-24,mapPosition.right-48):W-45
-   glyph(c,'locate',locateX,H-103,mint,1.1)
+   glyph('locate',locateX,H-103,mint,1.1)
    hit(locateX-24,H-127,48,48,()=>view.camera?.reset())
   }
   const health=r.hp/baseConfig.hp,tint=health<.25?'#ff967a':mint
   const barWidth=212
-  glyph(c,'shield',29,footerY,tint,.88)
-  overlayText(r.hp+' / '+baseConfig.hp,45,footerY,16,white,'left')
-  glyph(c,'group',161,footerY,mint,.8)
-  const occupied=population(r),limit=capacity(r)
-  overlayText(occupied+' / '+limit,178,footerY,16,occupied>=limit?gold:white,'left')
+  const {occupied,limit}=stats
+  ui.draw('footer',r.hp+'|'+occupied+'|'+limit,8,footerY-20,256,42,1,1,c=>{
+   drawGlyph(c,'shield',29,footerY,tint,.88)
+   overlayText(r.hp+' / '+baseConfig.hp,45,footerY,16,white,'left',c)
+   drawGlyph(c,'group',161,footerY,mint,.8)
+   overlayText(occupied+' / '+limit,178,footerY,16,occupied>=limit?gold:white,'left',c)
+   rect(20,footerY+14,barWidth,4,'#172c38',2,c)
+   rect(20,footerY+14,barWidth*health,3,tint,1,c)
+   for(let i=1;i<5;i++)rect(20+i*barWidth/5,footerY+14,1.5,4,'#172c38',0,c)
+  })
   if(!drawer&&!paused&&!ordersOpen&&moving<0)hit(147,footerY-21,110,42,()=>{
    const extra=r.endless?'  波次 +'+waveSlots(r):''
    toast('基础 '+baseSlots(r.zone)+'  建筑 +'+buildingSlots(r)+'  扩军 +'+battleSlots(r)+extra+'  上限 120')
   })
-  rect(20,footerY+14,barWidth,4,'#172c38',2)
-  rect(20,footerY+14,barWidth*health,3,tint,1)
-  for(let i=1;i<5;i++)rect(20+i*barWidth/5,footerY+14,1.5,4,'#172c38',0)
   if(fight){
    const boss=fight.boss
    const bossBelow=boss?.hp>0&&!drawer&&!message&&!fight.selected?.length&&view.screen?.(boss)?.[1]<H*.5
@@ -1309,6 +1373,7 @@ export function boot(api,frame,createScene,startup){
   prepareControls(r)
  }
  function draw(){
+  ui.beginFrame(density)
   cardArea=null
   hits=[]
   api.showField?.(page==='field'||page==='home'&&!homeFailed)
@@ -1326,6 +1391,8 @@ export function boot(api,frame,createScene,startup){
   else if(page==='zones')zonesView()
   else if(page==='field')field()
   else list()
+  if(!drawer)ui.release('cards')
+  if(!fight||fight.refit){ui.release('overlay-sm');ui.release('overlay-md')}
   if(guide){
    hits=[];cardArea=null
    rect(-dx/scale,-dy/scale,w/scale,h/scale,'rgba(3,10,17,.78)',0)
@@ -1363,9 +1430,12 @@ export function boot(api,frame,createScene,startup){
     const win=fight.won,points=p.points
     const loot=Object.entries(fight.loot||{}).map(([id,n])=>materials[id]+' +'+n).join('  ')
     music.stop();audio.stop();audio.play(win?'victory':'defeat')
+    account?.report(fight)
     const ended=fight
-    if(win){settle(p,ended);account?.sync(p)}
+    if(win)settle(p,ended)
     save()
+    if(win)account?.sync(p)
+    else account?.saves.flush()
     fight=null;go('field');syncMusic()
     const reward=(loot?loot+'  ·  ':'')+'研究点 +'+(p.points-points)
     if(win&&!p.run)victory={battle:ended,reward}
@@ -1405,7 +1475,7 @@ export function boot(api,frame,createScene,startup){
    {left:h-top-height*scale,top:left,width:height*scale,height:width*scale}:
    {left,top,width:width*scale,height:height*scale})
  }
- api.onWindowResize?.(()=>{cancelPress();resize();positionLogin();hits=[];invalidate()})
+ api.onWindowResize?.(()=>{cancelPress();ui.release();resize();positionLogin();hits=[];invalidate()})
  function spacing(touches){
   const a=touches[0],b=touches[1]
   return Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
@@ -1465,7 +1535,8 @@ export function boot(api,frame,createScene,startup){
   if(nativeCanvas&&btn?.action!==switchMusic)syncMusic()
   // Delay card actions until release, including the confirm row and card gaps.
   if(cardArea&&api.onTouchEnd&&y>=cardArea.top&&y<=cardArea.bottom&&x>=cardArea.left&&x<=W){
-   press={id:'card-swipe',source:drawer,page,pages:cardArea.pages,pointer:t.identifier,start:x,top:y,offset:0,btn}
+   press={id:'card-swipe',source:drawer,page,pages:cardArea.pages,pointer:t.identifier,start:x,top:y,offset:0,btn,inside:true}
+   if(btn?.id&&!btn.disabled)invalidate()
    return
   }
   if(!btn)return
@@ -1511,7 +1582,11 @@ export function boot(api,frame,createScene,startup){
   if(press.id==='card-swipe'){
    const [x,y]=point(t),delta=x-press.start
    if(Math.hypot(delta,y-press.top)>9)press.dragged=true
-   if(!press.dragged)return
+   if(!press.dragged){
+    const inside=!!press.btn&&armorHit(press.btn,x,y)
+    if(inside!==press.inside){press.inside=inside;invalidate()}
+    return
+   }
    const current=press.source?.page??index
    const edge=delta>0?current===0:current===press.pages-1
    press.offset=Math.max(-80,Math.min(80,delta*(edge ? .14 : .65)))
@@ -1606,15 +1681,19 @@ export function boot(api,frame,createScene,startup){
   invalidate()
  })
  api.onTouchCancel?.(cancelPress)
+ api.onMemoryWarning?.(ui.suspend)
  api.onHide(()=>{
+  ui.release()
   login?.hide()
   if(page==='rank')account?.close()
   meter?.suspend();music.pause();audio.hide();hidden=true;cancelPress()
   if(fight){paused=!fight.finishing&&!fight.draft&&!fight.reviewPerks;drawer=null;detail=null}
-  save()
+  save();account?.saves.flush()
  })
  api.onShow(()=>{
+  ui.resume()
   if(page==='rank'&&hidden)account?.open(account.mode,p,invalidate)
+  else if(hidden)account?.resume(p)
   view?.invalidate?.();audio.show();hidden=false;syncMusic()
   positionLogin()
   generation++;previousStamp=undefined;last=Date.now();running=false;invalidate()
@@ -1622,18 +1701,26 @@ export function boot(api,frame,createScene,startup){
  if(startup?.authenticate){
   const refresh=()=>{homeData=null;menu.reset();invalidate()}
   login=startup.authenticate(api,session=>{
+   let notice
+   session.saves.restore(reason=>{if(account===session)toast(reason);else notice=reason})
+   const loaded=loadProfile(api,fresh,session)
+   loaded.music=p.music===false?false:(loaded.music??loaded.sound!==false)
+   if(p.sound!==undefined)loaded.sound=p.sound
+   try{configure(session.tuning)}catch{configure();notice="运营配置与当前版本不兼容，使用默认数值"}
+   const changed=prepareProfile(loaded)
+   // Only unlock the menu after the restored data can initialize a campaign.
+   p=loaded
    account=session
    login=null
+   player=session.homeProfile(()=>{menu.reset();if(page==='home')invalidate()})
    saveKey=profileKey(session)
-   const guest=p
-   p=loadProfile(api,fresh,session)
-   p.music=guest.music===false?false:(p.music??p.sound!==false)
-   if(guest.sound!==undefined)p.sound=guest.sound
    if(audio.enabled!==(p.sound!==false))audio.toggle()
-   prepareProfile()
+   if(changed)save()
+   session.resume(p)
    hits=[];message=''
    if(p.run?.land.some(t=>t?.name))showcase=null
    syncMusic();refresh()
+   if(notice)toast(notice)
   },refresh)
   positionLogin()
  }

@@ -1,4 +1,6 @@
 import {clearSpawn} from './terrainRoute.js'
+import {startIngress} from './ingress.js'
+import {unitStats,air} from '../battle/catalog.js'
 import {invader} from '../battle/enemies/catalog.js'
 
 export function startBoss(b,e,final){
@@ -45,6 +47,47 @@ export function bossTick(b,e,dt){
   e.waves++
   e.dropAt=b.time+5
   b.play?.('deploy')
+ }
+}
+const fallbackEscorts=[6,8]
+export function bossEscortConfig(zone,finalBoss,endless=false,wave=0){
+ const tier=endless?Math.max(zone,wave*2):zone
+ if(tier<5)return {cap:finalBoss?7:5,batch:2,interval:3.6}
+ if(tier<30)return {cap:finalBoss?12:8,batch:finalBoss?3:2,interval:2.8}
+ return {cap:finalBoss?18:12,batch:finalBoss?4:3,interval:2.2}
+}
+export function bossEscort(b,e,list,durability,endless,wave,entryPlanes){
+ if(!(e.hp>0)||!e.boss)return
+ if(e.escortAt==null)e.escortAt=b.time+2.2
+ if(b.time<e.escortAt)return
+ const {cap,batch,interval}=bossEscortConfig(b.r.zone,!!e.finalBoss,!!endless,wave)
+ e.escortAt=b.time+interval
+ let live=0
+ for(const q of b.enemies)if(q.hp>0&&!q.boss)live++
+ const room=Math.min(batch,cap-live,28-b.enemies.length)
+ if(room<=0)return
+ if(!e.escortPool){
+  const pool=[]
+  for(const k of list||[]){
+   if(invader[k]?.boss||air(k))continue
+   if(unitStats(k)[2]<=170)pool.push(k)
+  }
+  e.escortPool=pool.length?pool:fallbackEscorts
+ }
+ const pool=e.escortPool
+ const scale=durability*(endless?1+.06*wave+.0015*wave*wave:1)*.55
+ const d=Math.max(b.area?.spawn??220,(e.d||201)+22)
+ e.escortCursor??=0
+ for(let i=0;i<room;i++){
+  const idx=e.escortCursor++
+  const k=pool[idx%pool.length]
+  const spread=((i%2?1:-1)*(Math.floor(i/2)+1))*.14
+  const a=(e.a??0)+spread
+  const hp=Math.max(1,Math.round(unitStats(k)[2]*scale))
+  const minion={phase:(e.phase||0)+idx*1.7,k,summoned:true,hp,max:hp,a,d,x:d*Math.cos(a),y:d*Math.sin(a)*15/17}
+  startIngress(minion,a,entryPlanes)
+  clearSpawn(b,minion)
+  b.enemies.push(minion)
  }
 }
 export const shockRadius=67

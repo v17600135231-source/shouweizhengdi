@@ -48,6 +48,7 @@ function disruption(c,x,y,t,hostile){
  c.restore()
 }
 
+const pt=[0,0]
 export function interference(c,view,b,w,h){
  if(!view?.screen)return
  const {time,visualTime:t}=b
@@ -56,21 +57,21 @@ export function interference(c,view,b,w,h){
   if(!u.flight||u.flight.age<1||u.returning||u.spent)continue
   const disabled=u.disabled>time
   if(!disabled&&u.item.role!=='jam')continue
-  const [x,y]=view.screen(u)
+  const [x,y]=view.screen(u,false,pt)
   if(x< -42||x>w+42||y< -42||y>h+42)continue
   if(disabled)disruption(c,x,y,t,true)
   else if(!u.offline)fieldPulse(c,x,y,t,'#df9aff')
  }
  for(const g of b.targets){
   if(g.hp<=0||g.sleeping||!(g.jamPulse>time))continue
-  const [x,y]=view.anchor(g.site)
+  const [x,y]=view.anchor(g.site,pt)
   fieldPulse(c,x,y-17,t,'#e295ff')
  }
  for(const e of b.enemies){
   if(e.hp<=0||!(e.jam>0||e.scrambledUntil>time||b.support?.delay&&t-e.fired<.42))continue
   const clock=t+(e.phase||0)
   if(e.jam>0&&!(e.scrambledUntil>time)&&clock%.78>.36)continue
-  const [x,y]=view.screen(e)
+  const [x,y]=view.screen(e,false,pt)
   if(x< -20||x>w+20||y< -20||y>h+20)continue
   disruption(c,x,y,clock,false)
   if(!--budget)break

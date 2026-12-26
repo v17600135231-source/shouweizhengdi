@@ -177,5 +177,5 @@ for channel in mix:
 mix = .81*np.tanh(mix*.265)
 out=Path(__file__).resolve().parents[1]/'public/sfx/valley-march.mp3'
 subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(sr),'-ac','2','-i','-',
-    '-metadata','title=暮谷出征','-metadata','album=暮谷前线','-c:a','libmp3lame','-b:a','128k',str(out)],
+    '-metadata','title=暮谷出征','-metadata','album=开局一座基地','-c:a','libmp3lame','-b:a','128k',str(out)],
     input=mix.T.astype('<f4').tobytes(),check=True)

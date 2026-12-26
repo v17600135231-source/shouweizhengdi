@@ -1,3 +1,4 @@
+import {gameName} from './brand.js'
 import {armorHit,drawArmorButton} from './armorButton.js'
 
 const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
@@ -42,7 +43,7 @@ function frame(){
   c.moveTo(x,23);c.lineTo(x+6,23);c.lineTo(x+1,51);c.lineTo(x-5,51);c.fill()
  }
  text('战术按钮',73,36,23,white,'left',true)
- text('暮谷前线    /    '+(field?'战场试用':'样式预览'),196,38,14,light)
+ text(gameName+'    /    '+(field?'战场试用':'样式预览'),196,38,14,light)
  toggle(501,'斜切',cut,()=>cut=!cut)
  toggle(590,'描边',border,()=>border=!border)
  sample('switch',693,12,158,46,loading?'载入中':field?'返回样板':'战场试用','steel',switchView,{icon:false,disabled:loading,fontSize:16})

@@ -37,7 +37,7 @@ export function dangerOverlay(world){
   cx=mid+origin.x/.17;cz=origin.y/.15
   const radius=(shockRadius+(fan?Math.hypot(dx,dz):0))/.17
   const start=fan?Math.atan2(dz,dx)-sweepAngle:-Math.PI/2
-  steps=fan?48:96
+  steps=fan?28:48
   const delta=(fan?2*sweepAngle:tau)/steps
   const co=Math.cos(delta),si=Math.sin(delta)
   let x=Math.cos(start)*radius,z=Math.sin(start)*radius

@@ -1,3 +1,4 @@
+import {liveSeason,stageRules,rates} from './tuning.js'
 import {prepareFall} from '../battle/fall.js'
 import {freeSlots,canIssueJeep,rewardKill} from './population.js'
 import {endlessWaves} from './endless.js'
@@ -10,10 +11,10 @@ import {initAugments,offer,coreExtras} from './augments.js'
 import {spawnGap,tallyKill,spawnAxis,waveDirections} from './battleTempo.js'
 import {obstacles} from '../battle/obstacles.js'
 import {region,bend} from '../battle/region.js'
-import {assign,fireCost,reload,waitForOpening} from './fireControl.js'
+import {assign,fireCost,reload,waitForOpening,stillClear,rememberScan} from './fireControl.js'
 import {equipElite,affixFor,collect,payMaterials,traits} from './intel/research.js'
 import {enemyTick,escort} from './hostiles.js'
-import {startBoss,bossTick} from './boss.js'
+import {startBoss,bossTick,bossEscort} from './boss.js'
 import {invader} from '../battle/enemies/catalog.js'
 import {intelSession} from './intel/catalog.js'
 import {targetHeight} from './mount.js'
@@ -29,7 +30,7 @@ import baseConfig from './buildings/core/core.json' with {type:'json'}
 import {catalog} from './facilities/catalog.js'
 import {layout,placement} from './facilities/grid.js'
 import {unitPrice,production,refreshGrid,tickFacilities} from './facilities/effects.js'
-import {takePosition,wander,patrolIdle} from './groundPatrol.js'
+import {takePosition,wander,patrolIdle,patrolGrid} from './groundPatrol.js'
 import {advance,pursue,rangeFactor,gunReach,canAttack} from './command.js'
 import {balance,spend,refreshOrders,prepareStage,coreWeapon} from './strategy.js'
 export {balance} from './strategy.js'
@@ -40,7 +41,7 @@ import {trackCore} from './mount.js'
 import {airOps} from './airOps.js'
 import {assault,impact,prepareTargets} from './assault.js'
 import {deckHeight} from '../battle/defense.js'
-import {tiles,launchHeight,setHome,padRadius,outerRing} from './board.js'
+import {invalidateBase,tiles,launchHeight,setHome,padRadius,outerRing} from './board.js'
 export {tiles} from './board.js'
 import {chapter} from '../battle/campaign.js'
 import {unitStats,air,vehicle} from '../battle/catalog.js'
@@ -52,7 +53,7 @@ import {recordResult,migrateCampaign} from './records.js'
 export function enter(p,zone,api){
  if(!Number.isInteger(zone)||zone<0||zone>=zones.length||(!p.sandbox&&zone>p.cleared)||p.run)return
  migrateCampaign(p)
- const mission=chapter(zone,seasonFor(api))
+ const mission=chapter(zone,liveSeason()??seasonFor(api))
  p.run={zone,mission,stage:0,hp:baseConfig.hp,cash:mission.cash,land:tiles.map(()=>null),army:[],levels:{...p.levels},cleared:p.cleared}
  p.run.buildingPack=catalog.pack
  if(p.sandbox)p.run.sandbox=true
@@ -62,18 +63,19 @@ export function acquire(r,i){
  if(r.inBattle||!tiles[i]||r.land[i]||!visible(r,i)||balance(r)<tiles[i].price)return false
  spend(r,tiles[i].price)
  r.land[i]={name:'',level:1}
+ invalidateBase(r)
  arrange(r)
  return true
 }
 const has=(r,name)=>r.land.some(s=>s?.name===name)
 export const quantities=[1,3,5,10,20,30]
-export const price=(r,item,count=1)=>count*unitPrice(item,item.group<2?{}:layout(r).fx)
-export function need(r,item,i,count=1,available){
+export const price=(r,item,count=1,network)=>count*unitPrice(item,item.group<2?{}:(network??layout(r)).fx)
+export function need(r,item,i,count=1,available,network){
  if(!item||byName[item.name]!==item)return '图鉴已刷新'
  if(!quantities.includes(count)||item.group<2&&count!==1)return '数量无效'
  if(r.inBattle&&item.group<2)return '战斗中禁止建造'
  if(!rank(r,item.name))return '下次进入战区生效'
- if(!r.sandbox&&item.source&&!layout(r).active.has('lab'))return '需运行中的实验室'
+ if(!r.sandbox&&item.source&&!(network??layout(r)).active.has('lab'))return '需运行中的实验室'
  if(!r.sandbox&&item.factory&&!has(r,item.factory))return '需建'+item.factory
  if(!r.sandbox&&item.factory==='训练中心'&&!r.land.some((s,j)=>s?.name==='训练中心'&&tiles[j].near.some(n=>r.land[n]?.name==='兵工厂')))return '训练中心需紧邻兵工厂'
  if(item.group<2&&(!r.land[i]||r.land[i].name))return '请选择空地'
@@ -82,7 +84,7 @@ export function need(r,item,i,count=1,available){
   const why=placement(r,item,i)
   if(why)return why
  }
- if(balance(r)<price(r,item,count))return '金币不足'
+ if(balance(r)<price(r,item,count,network))return '金币不足'
  return ''
 }
 function addBatch(r,item,count,enemies,visibility){
@@ -103,6 +105,7 @@ export function deploy(r,item,i,count=1,visibility){
  spend(r,price(r,item,count))
  if(item.group<2){
   r.land[i].name=item.name
+  invalidateBase(r)
   r.land[i].paid=r.sandbox?0:item.cost
   if(item.id)r.land[i].id=item.id
   r.history=[]
@@ -132,6 +135,7 @@ export function improve(r,i){
  spend(r,fee)
  s.paid=(s.paid??0)+(r.sandbox?0:fee)
  s.level++
+ invalidateBase(r)
  if(d.id==='mine')r.discount=0
  refreshOrders(r)
  return true
@@ -146,6 +150,7 @@ export function settle(p,b){
  payMaterials(p,b)
  delete b.r.inBattle
  delete b.r.battleSlots
+ const reward=stageRules(b.r)?.bonus??rates.bonus
  const r=b.r,key=r.zone+'-'+r.stage,stars=1+Number(r.hp>=baseConfig.hp*.7)+Number(r.hp>=baseConfig.hp*.9375)
  if(!p.stars[key])p.points+=40
  recordResult(p,key,stars,b.time)
@@ -168,7 +173,7 @@ export function settle(p,b){
   }
   clearDepartures(r)
   prepareStage(r)
-  r.cash+=120+(b.salvage||0);r.hp=Math.min(baseConfig.hp,r.hp+baseConfig.recovery)
+  r.cash+=reward+(b.salvage||0);r.hp=Math.min(baseConfig.hp,r.hp+baseConfig.recovery)
   p.run=r
  }
 }
@@ -281,7 +286,8 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  const endless=r.endless?endlessWaves(data):null
  const attackAt=i=>endless?endless(i).attack:data.attack[i]
  // Apply at spawn so saved missions retain their authored zone difficulty.
- const durability=data.health*(1.15+.04*r.stage)
+ const rules=stageRules(r),killGold=rules?.kill??rates.kill
+ const durability=(rules?.strength??1)*data.health*(1.15+.04*r.stage)
  const guns=[],targets=[]
  function mountBuildings(){
   const weapon=r.tier?coreWeapon(r.tier):{...byName['主基地'],period:baseConfig.period}
@@ -341,7 +347,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  // Cache a wave only once, including when radar is temporarily disabled.
  const directions=[]
  const warningFor=i=>endless?endless(i).directions:(directions[i]??=waveDirections(data.attack[i]))
- const b={area,terrain:obstacles(r.zone),speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:endless?Infinity:end-start,clearedWaves:0,kills:0,wave:1,step}
+ const b={earned:0,area,terrain:obstacles(r.zone),speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:endless?Infinity:end-start,clearedWaves:0,kills:0,wave:1,step}
  initAugments(b)
  const ops=b.ops=airOps(b,aircraft)
  let defense=b.defense=defenseCombat(b)
@@ -391,6 +397,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    if(r.bearings)delete r.bearings[i]
   }
   units.length=r.army.length=r.formation.length=count
+  invalidateBase(r)
   guns.length=base+count
   aircraft.length=planes
   if(b.trial!=null)b.trial=remap[b.trial]<0?null:remap[b.trial]
@@ -489,11 +496,12 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   }
   if(departures(r))travel(r,dt,units,rangeFactor(b),b.support.observer)
   if(b.finishing||b.intermission){
+   let grid=b.finishing?null:patrolGrid(units)
    for(const u of units){
     if(u.focus){u.focus=null;u.route=null}
     if(u.flight||b.finishing||u.deploying||u.arriving)continue
-    if(u.route?.length){u.walk=null;advance(u,dt,b.support.mobility)}
-    else wander(r,units,u,u.army,dt)
+    if(u.route?.length){grid=null;u.walk=null;advance(u,dt,b.support.mobility)}
+    else wander(r,units,u,u.army,dt,grid)
    }
    moveAircraft(dt)
    ops.coast()
@@ -546,11 +554,13 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    slow*=b.mods.slow
   }
   if(paidTime>0){
+   const beforeIncome=r.cash
    r.cash+=credit(r,paidTime,baseConfig.income)
    for(const g of targets)if(g.hp>0&&!g.sleeping&&g.item.facility?.effects.income){
     const mine=r.land[g.site]
     r.cash+=credit(mine,paidTime,production(mine))
    }
+   b.earned+=r.cash-beforeIncome
   }
   if(tick){
    targets[0].hp=r.hp=Math.min(baseConfig.hp,r.hp+repair)
@@ -606,21 +616,32 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     if(turret&&g.lock?.hp>0)traverseGun(g,g.lock,dt)
     continue
    }
-   let target,best=Infinity
    const reach=gunReach(g,radar,team.observer)
-   for(const e of enemies){
-    if(e.hp<=0||!canAttack(w,e))continue
-    const dist=(g.x-e.x)**2+(g.y-e.y)**2
-    if(w.minRange&&dist<w.minRange**2)continue
-    if(w.role==='dive'&&(dist>19**2||g.flight.alt>140)||w.role==='siege'&&dist>42**2)continue
-    if(dist>=reach*reach||g.flight&&!inSector(g,e))continue
-    if(e===(g.focus||g.target)){target=e;break}
-    const score=(e.d??0)-(e.k===40?100:0)+fireCost(g,e,dist)-(w.armor&&vehicle(e.k)||w.antiPersonnel&&!vehicle(e.k)?200:0)
-    if(score<best){
-     target=e;best=score
-    }
+   const automatic=!g.flight&&!g.focus&&!g.target
+   if(automatic&&!g.lock&&stillClear(b,g,reach))continue
+   let target=automatic&&g.aimUntil>b.time&&g.aimEpoch===b.scanEpoch?g.lock:null
+   if(target){
+    const d=(g.x-target.x)**2+(g.y-target.y)**2
+    if(target.hp<=0||d>=reach*reach||w.minRange&&d<w.minRange**2||!canAttack(w,target))target=null
    }
-   assign(g,target)
+   if(!target){
+    let best=Infinity,nearest=Infinity
+    for(const e of enemies){
+     if(e.hp<=0||!canAttack(w,e))continue
+     const dist=(g.x-e.x)**2+(g.y-e.y)**2
+     if(dist<nearest)nearest=dist
+     if(w.minRange&&dist<w.minRange**2)continue
+     if(w.role==='dive'&&(dist>19**2||g.flight.alt>140)||w.role==='siege'&&dist>42**2)continue
+     if(dist>=reach*reach||g.flight&&!inSector(g,e))continue
+     if(e===(g.focus||g.target)){target=e;break}
+     const score=(e.d??0)-(e.k===40?100:0)+fireCost(g,e,dist)-(w.armor&&vehicle(e.k)||w.antiPersonnel&&!vehicle(e.k)?200:0)
+     if(score<best){
+      target=e;best=score
+     }
+    }
+    assign(g,target)
+    if(automatic)rememberScan(b,g,target,nearest)
+   }
    if(!target)continue
    if(g.arriving)g.moving=false
    if(turret&&!traverseGun(g,target,dt))continue
@@ -647,6 +668,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     }
     if(!g.moving&&!w.hull)g.yaw=g.aim
    }
+   g.aimUntil=0
    g.fired=b.visualTime
    const damage=w.damage*boost*g.strength
    const shot=w.role!=='strafe'&&w.role!=='carpet'&&w.role!=='dive'?fire(g,target,w.blast,origin):null
@@ -663,17 +685,20 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    if(e.hp<=0){
     releaseTarget(e)
     if(e.k===53&&!e.summoned)escort(b,e,17,2)
-    if(e===b.boss){b.boss=null;b.bossCleared=true}
+    if(e.boss){
+     b.bossCleared=true
+     if(e===b.boss)b.boss=enemies.find(q=>q!==e&&q.boss&&q.hp>0)??null
+    }
     if(!e.summoned)b.kills++
     tallyKill(b,e)
     rewardKill(b,e)
     intel?.defeat(e)
     if(e.material)collect(b,e)
     if(!e.summoned&&(fx.salvage||team.salvage)){
-     b.scrap=(b.scrap||0)+7*((fx.salvage||0)+team.salvage)
+     b.scrap=(b.scrap||0)+killGold*((fx.salvage||0)+team.salvage)
      b.salvage=Math.min(120,Math.floor(b.scrap/100))
     }
-    if(!e.summoned)r.cash+=7
+    if(!e.summoned){r.cash+=killGold;b.earned+=killGold}
     // Keep only render data, never the target, squad or guardian graph.
     const body=casualties.take()
     body.ally=false;body.k=e.k;body.x=e.x;body.y=e.y;body.age=0
@@ -686,10 +711,14 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
     if(e.regen&&b.visualTime-(e.hitAt??-10)>=2)e.hp=Math.min(e.max,e.hp+dt*e.regen)
     if(e.entryEnd==null){
      if(e.k>=30)enemyTick(b,e)
-     if(e.boss)bossTick(b,e,dt)
-    }else if(e.boss)e.dropAt+=dt
-    assault(e,b,dt,slow*(1-(e.drag||0))*(e.tracked>b.time?.75:1)*(e.pinned>b.time?.65:1)*
-    (air(e.k)?1-team.jamAir/100:1-(fx.slowGround||0)/100))
+     if(e.boss){
+      bossTick(b,e,dt)
+      if(spawn>=list.length)bossEscort(b,e,list,durability,endless,wave,entryPlanes)
+     }
+    }else if(e.boss){e.dropAt+=dt;if(e.escortAt!=null)e.escortAt+=dt}
+    const moveScale=Math.max(.3,slow*(1-(e.drag||0))*(e.tracked>b.time?.75:1)*(e.pinned>b.time?.65:1)*
+     (air(e.k)?1-team.jamAir/100:1-(fx.slowGround||0)/100))
+    assault(e,b,dt,moveScale)
     if(dt>0){e.vx=(e.x-x)/dt;e.vy=(e.y-y)/dt}
    }
   }

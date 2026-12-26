@@ -1,8 +1,8 @@
 {
-  "projectname": "valley-front",
   "compileType": "game",
   "setting": {
     "es6": true
   },
+  "projectname": "开局一座基地",
   "appid": ""
 }

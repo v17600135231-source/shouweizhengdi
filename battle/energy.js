@@ -37,6 +37,7 @@ const vertexShader=`
   gl_Position=projectionMatrix*vec4(p,1.);
  }`
 const fragmentShader=`
+ uniform sampler2D glowLut;
  varying vec2 st;
  varying vec4 light;
  varying float kind;
@@ -48,18 +49,41 @@ const fragmentShader=`
    core=1.-smoothstep(0.,aa+.052,d);
    halo=.82*exp2(-d*d*49.)+.36*exp2(-d*d*6.5);
   }else{
-   float rr=dot(st,st);
-   float radius=sqrt(rr);
-   float rays=exp2(-abs(st.y)*130.-abs(st.x)*4.)+
-              .54*exp2(-abs(st.x)*90.-abs(st.y)*7.);
-   core=exp2(-rr*145.)+.56*rays;
-   halo=exp2(-rr*12.)*.62+exp2(-rr*43.)*.63;
-   if(kind>1.5)halo+=.29*exp2(-abs(radius-.39)*54.);
-   halo*=1.-smoothstep(.68,1.,radius);
+   vec3 lut=texture2D(glowLut,abs(st)).rgb;
+   core=lut.r*1.9;
+   halo=kind>1.5?lut.b*1.6:lut.g*1.4;
   }
   vec3 rgb=light.rgb*halo+vec3(core);
   gl_FragColor=vec4(rgb*light.a,clamp((halo*.49+core*.17)*light.a,0.,.92));
  }`
+
+function buildGlowLut(){
+ const n=128,data=new Uint8Array(n*n*4)
+ const smoothstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+ for(let y=0;y<n;y++){
+  const sy=(y+.5)/n
+  for(let x=0;x<n;x++){
+   const sx=(x+.5)/n
+   const rr=sx*sx+sy*sy,radius=Math.sqrt(rr)
+   const rays=Math.pow(2,-sy*130-sx*4)+.54*Math.pow(2,-sx*90-sy*7)
+   const core=Math.pow(2,-rr*145)+.56*rays
+   const fade=1-smoothstep(.68,1,radius)
+   const base=(Math.pow(2,-rr*12)*.62+Math.pow(2,-rr*43)*.63)*fade
+   const ring=(Math.pow(2,-rr*12)*.62+Math.pow(2,-rr*43)*.63+.29*Math.pow(2,-Math.abs(radius-.39)*54))*fade
+   const i=(y*n+x)*4
+   data[i]=Math.min(255,Math.round(core/1.9*255))
+   data[i+1]=Math.min(255,Math.round(base/1.4*255))
+   data[i+2]=Math.min(255,Math.round(ring/1.6*255))
+   data[i+3]=255
+  }
+ }
+ const tex=new T.DataTexture(data,n,n,T.RGBAFormat)
+ tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearFilter
+ tex.wrapS=T.ClampToEdgeWrapping;tex.wrapT=T.ClampToEdgeWrapping
+ tex.needsUpdate=true
+ return tex
+}
+let sharedGlowLut=null
 
 export function energyBatch(scene,capacity=640){
  const shape=new T.PlaneGeometry(2,2)
@@ -73,11 +97,12 @@ export function energyBatch(scene,capacity=640){
  })
  const [start,end,tint]=streams
  const screenHeight={value:1}
- const mat=new T.ShaderMaterial({uniforms:{screenHeight},vertexShader,fragmentShader,
+ const glowLut={value:sharedGlowLut??=buildGlowLut()}
+ const mat=new T.ShaderMaterial({uniforms:{screenHeight,glowLut},vertexShader,fragmentShader,
   transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,forceSinglePass:true,
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor})
  const mesh=new T.Mesh(geo,mat)
- mesh.frustumCulled=mesh.visible=false
+ mesh.frustumCulled=mesh.visible=mesh.matrixAutoUpdate=false
  mesh.renderOrder=5
  scene.add(mesh)
  let count=0,planes

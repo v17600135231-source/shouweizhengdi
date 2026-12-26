@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>开局一座基地 · 运营中心</title><link rel="stylesheet" href="/style.css">
+<body><aside><header><img src="/logo.png" width="40" height="40">开局一座基地</header><small>运营管理中心</small><nav></nav></aside>
+<main><div class="bar"><h1>数据总览</h1><b id="version"></b><select id="scope"><option value="1">测试区</option><option value="0">正式区</option></select><select id="days"><option value="1">今天</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option></select><button id="refresh">刷新</button><button id="review">检查变更</button></div>
+<p id="state">连接中…</p><div id="view"></div></main>
+<dialog><h2>确认发布</h2><div id="changes"></div><form><input id="note" maxlength="120" required placeholder="填写本次变更说明"><button type="button" id="cancel">取消</button><button id="commit">确认发布</button></form></dialog><script src="/ui.js"></script></body></html>

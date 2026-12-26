@@ -1,3 +1,4 @@
+import {gameName} from './brand.js'
 import selection from '../assets/game-icons/selection.json' with {type:'json'}
 
 const names=Object.keys(selection)
@@ -25,7 +26,7 @@ const sources=[...new Map(names.map(key=>[selection[key][0],key])).values()]
 export function attribution(W,page,{topWidth=W,text,button,icon,back,select}){
  const pages=Math.ceil(sources.length/12),width=(W-48)/3
  button('‹ 返回',14,9,90,44,back)
- text('图标署名   /   暮谷前线',120,31,19,'#eef9ff','left',true)
+ text('图标署名   /   '+gameName,120,31,19,'#eef9ff','left',true)
  button('‹',topWidth-164,9,46,44,page?()=>select(page-1):null)
  text((page+1)+' / '+pages,topWidth-87,31)
  button('›',topWidth-58,9,46,44,page+1<pages?()=>select(page+1):null)

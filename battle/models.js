@@ -136,7 +136,7 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
   mesh.userData.palette=old?.userData.palette??[]
   mesh.userData.tintChanged=true
   mesh.castShadow=mesh.receiveShadow=world&&mat!==light
-  mesh.frustumCulled=false;mesh.count=0;scene.add(mesh)
+  mesh.frustumCulled=mesh.matrixAutoUpdate=false;mesh.count=0;scene.add(mesh)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   if(old){
    mesh.instanceMatrix.array.set(old.instanceMatrix.array)
@@ -260,10 +260,108 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
     const delta=rodDelta.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
     const len=delta.length()
     add(m,type,color,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,rodRotation.setFromUnitVectors(up,delta.normalize()))
+   },
+   rodXYZ:(color,ax,ay,az,bx,by,bz,r,type='tube')=>{
+    const delta=rodDelta.set(bx-ax,by-ay,bz-az)
+    const len=delta.length()
+    add(m,type,color,(ax+bx)/2,(ay+by)/2,(az+bz)/2,r,len,r,rodRotation.setFromUnitVectors(up,delta.normalize()))
    }
   }
   kits.set(m,tools)
   return tools
+ }
+ const rigScratch={hip:0,prone:0,h:0,length:0,brace:0}
+ const legScratch={foot:[0,0,0],knee:[0,0,0],ankle:[0,0,0],roll:0}
+ const shoulderScratch=[0,0,0],neckScratch=[0,0,0],handScratch=[0,0,0],startScratch=[0,0,0],elbowScratch=[0,0,0],bipodScratch=[0,0,0]
+ const armOrigin=[0,0],armTarget=[0,0],armJoint=[0,0]
+ let curU,curK,curLod,curSmall,curKick,curTeam,curMark,curArmor
+ function helmet(parent,x,y,z,scale=1){
+  const head=group(parent,x,y,z)
+  head.scale(size.setScalar(scale))
+  rigid('helmet'+curLod,head,()=>{
+   const {box,ball,tube}=kit(head)
+   ball(dark,0,0,0,22,23,22)
+   if(far){
+    // Helmet and visor stay distinct even on the smallest silhouettes.
+    add(head,'dome',curArmor,-1,5,0,30,26,29)
+    tube(curMark,0,5,0,33,4,31)
+    box(glass,11,0,0,4,7,18)
+    if(!curSmall)box(0x80cee0,13,2,0,1,2,15)
+    return
+   }
+   box(black,8,1,0,7,8,19);box(glass,11,1,0,3,6,17)
+   box(0x80cee0,12.6,2,0,1,1.4,15)
+   add(head,'dome',curArmor,-1,5,0,30,26,29)
+   tube(curTeam,-1,6,0,30,5,29)
+   tube(black,.4,4,0,33,2.6,31)
+   tube(curMark,-1,7,0,30.5,3.4,29.6)
+   tube(curArmor,-1,9,0,29.6,1.3,28.6)
+   if(medium)return
+   box(curArmor,-9,14,0,9,4,14)
+   box(black,1,15,0,11,3,8);box(curMark,3,17,0,6,1,4)
+   box(black,10,-6,0,5,5,12)
+   for(let i=-1;i<=1;i++)box(metal,12.6,-6,i*3,1,3,1.1)
+   box(metal,13,10,0,4,6,6);box(dark,15,10,0,2,3,4)
+   for(const s of [-1,1]){
+    box(curArmor,-4,0,s*11,10,11,5);box(metal,-4,0,s*13,7,8,2)
+    box(curMark,-4,1,s*14,5,2,1)
+    box(dark,-3,10,s*12.6,12,2.8,2)
+    for(let j=0;j<3;j++)box(rim,-7+j*4,10,s*13.7,1.2,1.3,.6)
+   }
+  })
+ }
+ function gun(m,L,heavy=false){
+  const {box,rod,rodXYZ}=kit(m)
+  const k=curK,kick=curKick
+  const end=L-kick*(heavy?11:3)
+  if(curU.world&&k>=11)curU.tip=position.set(end,0,0).applyMatrix4(m).toArray(curU.tipBuffer??=[])
+  if(curSmall){
+   const launcher=k===9||k===15
+   const start=launcher?-19:k<=8?-14:0
+   box(launcher?olive:dark,(start+end)/2,0,0,end-start,launcher?10:heavy?8:5,launcher?10:heavy?8:5)
+   box(launcher?curMark:metal,end-4,0,0,7,launcher?12:heavy?10:6,launcher?12:heavy?10:6)
+  }else if(heavy){
+   rodXYZ(metal,0,0,0,end,0,0,7)
+   rodXYZ(dark,14,0,0,22,0,0,10);rodXYZ(dark,31,0,0,39,0,0,10);rodXYZ(dark,end-9,0,0,end-1,0,0,10)
+   rodXYZ(black,end,0,0,end+.7,0,0,5)
+  }else if(k===9||k===15){
+   if(k===9)rodXYZ(olive,-17,0,0,end-7,0,0,9)
+   rodXYZ(dark,-18,0,0,-14,0,0,11);rodXYZ(dark,7,0,0,11,0,0,11);rodXYZ(dark,end-11,0,0,end-7,0,0,11)
+   if(k===15){
+    rodXYZ(curArmor,-22,0,0,end,0,0,10)
+    rodXYZ(curMark,end-6,0,0,end-3,0,0,10.7)
+    box(dark,7,7,0,10,5,7);box(curMark,12,7,0,1,3,5)
+   }else rodXYZ(0x929451,end-7,0,0,end+3,0,0,11,'cone')
+   if(kick>.15)rodXYZ(amber,-41,0,0,-41-34*kick,0,0,11,'cone')
+  }else{
+   rigid('receiver'+((k>=6&&k<=8)||k===11?k:0)+curLod,m,()=>{
+    if(k>=6&&k<=8){
+     if(far)box(black,-7,0,0,15,7,5)
+     else{
+      box(black,-12,-1,0,3,10,5)
+      box(curArmor,-7,0,0,10,5,4)
+      box(black,0,-5,0,3.5,9,4,0,0,-.2)
+     }
+    }
+    box(black,2,0,0,22,6,5);box(metal,5,2,0,19,2,5.4)
+    if(!far)box(dark,-8,-1,0,8,8,4)
+    box(black,3,-6,0,5,9,4,0,0,.22)
+    if(k===6||k===8){
+     box(metal,17,0,0,13,5,5)
+     if(!far)for(let j=0;j<4;j++)box(black,12+j*3,0,0,1.5,5.4,5.5)
+     box(black,6,5,0,6,4,4);box(glass,9,5,0,1,3,3)
+     if(!far)box(dark,23,2,0,2,6,2)
+    }
+    if(k===7){rod(black,[-1,6,0],[16,6,0],6);rod(0x62bed7,[16,6,0],[17,6,0],5)}
+    if(k===8||k===11){box(olive,6,-5,4,11,10,9);if(!far)for(let i=0;i<5;i++)box(0xd9a24b,i*2+1,1,7,1.4,4,2)}
+   })
+   rodXYZ(dark,8,0,0,end,0,0,3)
+   rodXYZ(black,end-6,0,0,end,0,0,4.6)
+  }
+  if(kick>.12){
+   rodXYZ(amber,end,0,0,end+29*kick,0,0,15*kick,'cone')
+   rodXYZ(ivory,end+1,0,0,end+20*kick,0,0,9*kick,'cone')
+  }
  }
  function model(u,time,root,icon=false){
   groupIndex=0
@@ -283,96 +381,9 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
    (u.bankBody||0)+Math.sin(p*.91)*.012):group(root,0,0,0,-yaw)
   if(u.spec?.hull)return fleetModel(u,time,body,kit,rigid,group,position,yaw,aim,kick)
   if(invaderModels[k])return invaderModels[k](u,time,body,kit,rigid,group,position,small?'Far':lod,kick,icon)
-  const {hip,prone,h,length,brace}=rig(u,icon)
-  const {box,ball,tube,rod,plate}=kit(body)
-  function helmet(parent,x,y,z,scale=1){
-   const head=group(parent,x,y,z)
-   head.scale(size.setScalar(scale))
-   rigid('helmet'+lod,head,()=>{
-    const {box,ball,tube}=kit(head)
-    ball(dark,0,0,0,22,23,22)
-    if(far){
-     // Helmet and visor stay distinct even on the smallest silhouettes.
-     add(head,'dome',armor,-1,5,0,30,26,29)
-     tube(mark,0,5,0,33,4,31)
-     box(glass,11,0,0,4,7,18)
-     if(!small)box(0x80cee0,13,2,0,1,2,15)
-     return
-    }
-    box(black,8,1,0,7,8,19);box(glass,11,1,0,3,6,17)
-    box(0x80cee0,12.6,2,0,1,1.4,15)
-    add(head,'dome',armor,-1,5,0,30,26,29)
-    tube(team,-1,6,0,30,5,29)
-    tube(black,.4,4,0,33,2.6,31)
-    tube(mark,-1,7,0,30.5,3.4,29.6)
-    tube(armor,-1,9,0,29.6,1.3,28.6)
-    if(medium)return
-    box(armor,-9,14,0,9,4,14)
-    box(black,1,15,0,11,3,8);box(mark,3,17,0,6,1,4)
-    box(black,10,-6,0,5,5,12)
-    for(let i=-1;i<=1;i++)box(metal,12.6,-6,i*3,1,3,1.1)
-    box(metal,13,10,0,4,6,6);box(dark,15,10,0,2,3,4)
-    for(const s of [-1,1]){
-     box(armor,-4,0,s*11,10,11,5);box(metal,-4,0,s*13,7,8,2)
-     box(mark,-4,1,s*14,5,2,1)
-     box(dark,-3,10,s*12.6,12,2.8,2)
-     for(let j=0;j<3;j++)box(rim,-7+j*4,10,s*13.7,1.2,1.3,.6)
-    }
-   })
-  }
-  function gun(m,L,heavy=false){
-   const {box,rod}=kit(m)
-   const end=L-kick*(heavy?11:3)
-   if(u.world&&k>=11)u.tip=position.set(end,0,0).applyMatrix4(m).toArray(u.tipBuffer??=[])
-   function stock(){
-    box(black,-12,-1,0,3,10,5)
-    box(armor,-7,0,0,10,5,4)
-    box(black,0,-5,0,3.5,9,4,0,0,-.2)
-   }
-   if(small){
-    const launcher=k===9||k===15
-    const start=launcher?-19:k<=8?-14:0
-    box(launcher?olive:dark,(start+end)/2,0,0,end-start,launcher?10:heavy?8:5,launcher?10:heavy?8:5)
-    box(launcher?mark:metal,end-4,0,0,7,launcher?12:heavy?10:6,launcher?12:heavy?10:6)
-   }else if(heavy){
-    rod(metal,[0,0,0],[end,0,0],7)
-    for(const i of [18,35,end-5])rod(dark,[i-4,0,0],[i+4,0,0],10)
-    rod(black,[end,0,0],[end+.7,0,0],5)
-   }else if(k===9||k===15){
-    if(k===9)rod(olive,[-17,0,0],[end-7,0,0],9)
-    for(const i of [-16,9,end-9])rod(dark,[i-2,0,0],[i+2,0,0],11)
-    if(k===15){
-     rod(armor,[-22,0,0],[end,0,0],10)
-     rod(mark,[end-6,0,0],[end-3,0,0],10.7)
-     box(dark,7,7,0,10,5,7);box(mark,12,7,0,1,3,5)
-    }else rod(0x929451,[end-7,0,0],[end+3,0,0],11,'cone')
-    if(kick>.15)rod(amber,[-41,0,0],[-41-34*kick,0,0],11,'cone')
-   }else{
-    rigid('receiver'+((k>=6&&k<=8)||k===11?k:0)+lod,m,()=>{
-     if(k>=6&&k<=8){
-      if(far)box(black,-7,0,0,15,7,5)
-      else stock()
-     }
-     box(black,2,0,0,22,6,5);box(metal,5,2,0,19,2,5.4)
-     if(!far)box(dark,-8,-1,0,8,8,4)
-     box(black,3,-6,0,5,9,4,0,0,.22)
-     if(k===6||k===8){
-      box(metal,17,0,0,13,5,5)
-      if(!far)for(let j=0;j<4;j++)box(black,12+j*3,0,0,1.5,5.4,5.5)
-      box(black,6,5,0,6,4,4);box(glass,9,5,0,1,3,3)
-      if(!far)box(dark,23,2,0,2,6,2)
-     }
-     if(k===7){rod(black,[-1,6,0],[16,6,0],6);rod(0x62bed7,[16,6,0],[17,6,0],5)}
-     if(k===8||k===11){box(olive,6,-5,4,11,10,9);if(!far)for(let i=0;i<5;i++)box(0xd9a24b,i*2+1,1,7,1.4,4,2)}
-    })
-    rod(dark,[8,0,0],[end,0,0],3)
-    rod(black,[end-6,0,0],[end,0,0],4.6)
-   }
-   if(kick>.12){
-    rod(amber,[end,0,0],[end+29*kick,0,0],15*kick,'cone')
-    rod(ivory,[end+1,0,0],[end+20*kick,0,0],9*kick,'cone')
-   }
-  }
+  const {hip,prone,h,length,brace}=rig(u,icon,rigScratch)
+  const {box,ball,tube,rod,rodXYZ,plate}=kit(body)
+  curU=u;curK=k;curLod=lod;curSmall=small;curKick=kick;curTeam=team;curMark=mark;curArmor=armor
   if(k<11||k===15){
    const rocket=k===9||k===15,shield=k===10
    const ready=u.ready??1,carry=(1-ready)*(1-prone)
@@ -383,7 +394,8 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
    const twist=step*.09-(shield?.18:rocket?.055:.14)*(1-prone)+Math.max(-.1,Math.min(.1,(u.turn||0)*.018))
    const reachX=9*Math.sin(twist),reachZ=9*Math.cos(twist)
    const sy=level+Math.sqrt(Math.max(1,23*23-lean*lean))-prone*14
-   const shoulder=[lean+reachX,sy,reachZ+sway]
+   const shoulder=shoulderScratch
+   shoulder[0]=lean+reachX;shoulder[1]=sy;shoulder[2]=reachZ+sway
    const torso=group(body,0,level,sway,twist,-Math.atan2(lean,sy-level),-.035*step)
    const vest=kit(torso)
    rigid('vest'+lod,torso,()=>{
@@ -411,9 +423,10 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
    const weapon=group(stock,offset,rocket?7.4:1,0)
    const gunKit=kit(weapon)
    const local=localGrip.copy(body).invert().multiply(weapon)
-   const grip=(x,y,z)=>position.set(x,y,z).applyMatrix4(local).toArray()
-   const neck=[lean+2+prone*5+brace,sy+5,sway+(rocket?-2:brace*1.8)]
-   rod(dark,[lean-1,sy-3,sway],neck,8.1,'limb')
+   const grip=(x,y,z,out=handScratch)=>{position.set(x,y,z).applyMatrix4(local);out[0]=position.x;out[1]=position.y;out[2]=position.z;return out}
+   const neck=neckScratch
+   neck[0]=lean+2+prone*5+brace;neck[1]=sy+5;neck[2]=sway+(rocket?-2:brace*1.8)
+   rodXYZ(dark,lean-1,sy-3,sway,neck[0],neck[1],neck[2],8.1,'limb')
    if(!far)ball(armor,lean,sy-1,sway,12,7,17)
    if(!far)ball(dark,lean+1,sy+1,sway,10,5.4,11)
    const head=group(body,neck[0]+1,sy+(rocket?12:10.7)-brace*1.5,neck[2],yaw-aim,tilt*.28-brace*.08,rocket?-.08:.09*ready)
@@ -438,39 +451,52 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
     mesh.userData.tintChanged=true
     mesh.setMatrixAt(mesh.count++,body)
    }
-   for(const s of [-1,1]){
+   for(let si=0;si<2;si++){
+    const s=si?1:-1
     if(!walking){
-     const {foot,knee,ankle,roll}=legPose(s,p,g,prone,level,brace,u.kneel)
-     rod(armor,[0,level,s*5],knee,8.8,'limb')
-     rod(dark,knee,ankle,7.25,'limb')
+     const {foot,knee,ankle,roll}=legPose(s,p,g,prone,level,brace,u.kneel,legScratch)
+     rodXYZ(armor,0,level,s*5,knee[0],knee[1],knee[2],8.8,'limb')
+     rodXYZ(dark,knee[0],knee[1],knee[2],ankle[0],ankle[1],ankle[2],7.25,'limb')
      if(!small)ball(armor,0,level,s*5,9,9,8)
      if(!small){
       // Align the kneecap with the angle bisector of the thigh and shin.
       const flex=(Math.atan2(knee[0],level-knee[1])+Math.atan2(ankle[0]-knee[0],knee[1]-ankle[1]))*.5
-      const pad=kit(group(body,...knee,0,flex))
+      const pad=kit(group(body,knee[0],knee[1],knee[2],0,flex))
       pad.ball(dark,0,0,0,6.9,7,6.3)
       pad.ball(0x394758,2.3,.05,0,3.8,6.6,5.9)
      }
-     const shoe=group(body,...foot,0,roll)
+     const shoe=group(body,foot[0],foot[1],foot[2],0,roll)
      add(shoe,'boot',far?dark:0xffffff,0,0,0,1,1,1)
     }
-    const hand=shield&&s<0?[21,sy-13,-7]:s>0?grip(1,rocket?-10:-6,0):grip(rocket?12:(k===7?13:10)-reload*9,(rocket?-6:-3)-reload*6,-2)
-    const start=s>0?shoulder:[lean-reachX,sy,sway-reachZ]
+    let hand
+    if(shield&&s<0){hand=handScratch;hand[0]=21;hand[1]=sy-13;hand[2]=-7}
+    else if(s>0)hand=grip(1,rocket?-10:-6,0)
+    else hand=grip(rocket?12:(k===7?13:10)-reload*9,(rocket?-6:-3)-reload*6,-2)
+    let start
+    if(s>0)start=shoulder
+    else{start=startScratch;start[0]=lean-reachX;start[1]=sy;start[2]=sway-reachZ}
     const dx=hand[0]-start[0],dz=hand[2]-start[2]
     const span=Math.hypot(dx,dz)||1
-    const [reach,drop]=joint([0,0],[span,hand[1]-sy],15,-1)
-    const elbow=[start[0]+dx*reach/span,sy+drop,start[2]+dz*reach/span+s*(1.6+brace*1.2)]
-    if(!small)ball(dark,...elbow,7.6,7.6,7.6)
-    rod(armor,start,elbow,7.2,'limb');rod(dark,elbow,hand,6.5,'limb')
-    ball(team,...start,8.4,8.7,8.4)
-    if(!small)ball(black,...hand,6.8,7.6,6.8)
+    armTarget[0]=span;armTarget[1]=hand[1]-sy
+    joint(armOrigin,armTarget,15,-1,armJoint)
+    const reach=armJoint[0],drop=armJoint[1]
+    const elbow=elbowScratch
+    elbow[0]=start[0]+dx*reach/span;elbow[1]=sy+drop;elbow[2]=start[2]+dz*reach/span+s*(1.6+brace*1.2)
+    if(!small)ball(dark,elbow[0],elbow[1],elbow[2],7.6,7.6,7.6)
+    rodXYZ(armor,start[0],start[1],start[2],elbow[0],elbow[1],elbow[2],7.2,'limb')
+    rodXYZ(dark,elbow[0],elbow[1],elbow[2],hand[0],hand[1],hand[2],6.5,'limb')
+    ball(team,start[0],start[1],start[2],8.4,8.7,8.4)
+    if(!small)ball(black,hand[0],hand[1],hand[2],6.8,7.6,6.8)
     if(!u.distant&&(!shield||s>0)){
      const fingers=group(body,hand[0],hand[1]+1,hand[2]+s*2.8)
      rigid('fingers',fingers,()=>{
       for(let j=-1;j<=1;j++)add(fingers,'box',metal,j*1.45,0,0,1.2,3,1.4)
      })
     }
-    if(k===8&&u.stance>.5)rod(metal,grip(14,0,0),[lean+30,1,s*9],2)
+    if(k===8&&u.stance>.5){
+     const bp=grip(14,0,0,bipodScratch)
+     rodXYZ(metal,bp[0],bp[1],bp[2],lean+30,1,s*9,2)
+    }
    }
    if(shield){
     rigid('shield'+lod,body,()=>{

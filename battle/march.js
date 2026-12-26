@@ -5,22 +5,33 @@ import {joint} from './ik.js'
 import {rig} from './rig.js'
 import {blue,red,coloredPart} from './rigid.js'
 
+const hipOrigin=[0,0],knee2d=[0,0]
 // Use the same planted feet and knee solver for close-up IK and distant strides.
-export function legPose(side,phase,gait,prone,level,brace=0,kneel=0){
+export function legPose(side,phase,gait,prone,level,brace=0,kneel=0,out){
  const step=stepPose(phase+(side<0?Math.PI:0))
- const foot=[gait*step.x-side*(8.5+brace*2)*(1-gait)-prone*31,3.1+gait*step.lift,side*(6.6+brace-gait*(2.5+brace))]
+ const res=out??{foot:[0,0,0],knee:[0,0,0],ankle:[0,0,0],roll:0}
+ const {foot,knee,ankle}=res
+ foot[0]=gait*step.x-side*(8.5+brace*2)*(1-gait)-prone*31
+ foot[1]=3.1+gait*step.lift
+ foot[2]=side*(6.6+brace-gait*(2.5+brace))
  if(kneel){
   foot[0]+=(side>0?-13:6)*kneel
   foot[1]+=(side>0?2.5:0)*kneel
  }
- const knee=[...joint([0,level],foot,19,1),side*5.6]
- knee[0]+=(-14-knee[0])*prone;knee[1]+=(7-knee[1])*prone
+ hipOrigin[1]=level
+ joint(hipOrigin,foot,19,1,knee2d)
+ knee[0]=knee2d[0]+(-14-knee2d[0])*prone
+ knee[1]=knee2d[1]+(7-knee2d[1])*prone
+ knee[2]=side*5.6
  if(kneel&&side>0){
   knee[0]+=(-4-knee[0])*kneel
   knee[1]+=(5-knee[1])*kneel
  }
- const ankle=[foot[0]+(knee[0]-foot[0])*.12,foot[1]+2.4,foot[2]]
- return {foot,knee,ankle,roll:step.roll*gait-(side>0?kneel*.55:0)}
+ ankle[0]=foot[0]+(knee[0]-foot[0])*.12
+ ankle[1]=foot[1]+2.4
+ ankle[2]=foot[2]
+ res.roll=step.roll*gait-(side>0?kneel*.55:0)
+ return res
 }
 
 // The wider stride atlas includes the hip, knee and kneecap. Adjacent rows are

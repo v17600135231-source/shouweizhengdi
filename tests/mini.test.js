@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {items,fresh,rank,upgrade,byName} from '../mini/library.js'
 import {enter,acquire,deploy,improve,battle,settle,income} from '../mini/campaign.js'
+import {testMode} from '../mini/testing.js'
 
 test('four libraries and permanent lab unlocks are locked per zone',()=>{
  const p=fresh()
@@ -91,8 +92,8 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
   createUserInfoButton:({style})=>({destroy:()=>loginStyle=null,onTap:f=>{loginStyle=style;grant=f}}),
   login:o=>o.success({code:'test'}),
   getOpenDataContext:()=>({canvas:{},postMessage:m=>posted.push(m.type)}),
-  cloud:{init:noop,callFunction:async({data})=>({result:data.action==='login'?
-   {...data.profile,sandbox:true,user:'test',season:'v2.7'}:data.action==='list'?[]:{world:0}})}
+  cloud:{init:noop,callContainer:({data,success})=>success({statusCode:200,data:data.action==='login'?
+   {...data.profile,sandbox:true,user:'test',season:'v2.7',revision:0,payload:null}:data.action==='list'?[]:data.action==='save'?{revision:data.revision+1}:{world:0}})}
  })
  const flush=()=>{now+=40;labels.length=0;frames.shift()()}
  vm.runInNewContext(code,{[id]:api,setTimeout,clearTimeout,setInterval,clearInterval,Date:class extends Date{static now(){return now}},require:path=>{
@@ -103,7 +104,7 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
  assert.ok(labels.some(s=>s.startsWith('Loading')))
  for(let i=0;i<100&&!labels.includes('100%');i++)flush()
  assert.ok(labels.includes('100%'))
- if(id==='wx'){
+ if(id==='wx'&&!testMode){
   flush();flush()
   assert.ok(labels.includes('微信登录')&&labels.includes('排行榜'))
   assert.equal(loginStyle.left,18);assert.equal(loginStyle.top,369)
@@ -122,12 +123,17 @@ for(const [dir,id] of [['wechat','wx'],['douyin','tt']])test(dir+' native canvas
   assert.equal(loginStyle,null)
   flush()
   assert.ok(!labels.includes('微信登录'))
- }else{flush();flush()}
+  assert.ok(labels.includes('测试'))
+  assert.equal(paths.pop(),'https://wx.qlogo.cn/test')
+ }else{
+  flush();flush()
+  if(id==='wx')assert.ok(!labels.includes('微信登录'))
+ }
  assert.deepEqual(loaded,id==='wx'?['battle','army','structures','intel','sfx']:[])
  assert.equal(paths.length,9)
  for(const path of paths)assert.ok(readFileSync('minigames/'+dir+'/'+path).length)
  function tap(x,y){down({touches:[{clientX:x,clientY:y}]});flush()}
- if(id==='wx'){
+ if(id==='wx'&&!testMode){
   tap(760,286)
   await new Promise(resolve=>setImmediate(resolve));flush()
   assert.ok(['好友排行','世界排行','无尽排行'].every(s=>labels.includes(s)))

@@ -35,7 +35,7 @@ export function ellipseShadows(scene,sun,elevation){
  function batch(capacity,dynamic){
   let count=0,centers,shapes
   const mesh=new Mesh(geometry(capacity),material)
-  mesh.frustumCulled=false;mesh.renderOrder=-2;mesh.visible=false
+  mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.renderOrder=-2;mesh.visible=false
   scene.add(mesh)
   function geometry(n){
    const g=new InstancedBufferGeometry()

@@ -1,0 +1,8 @@
+{
+  "name": "base-defense-api",
+  "private": true,
+  "type": "module",
+  "scripts": {"start":"node index.js","test":"node --test test/*.test.js"},
+  "engines": {"node": ">=22"},
+  "dependencies": {"koa":"^3.0.0","mysql2":"^3.14.0"}
+}

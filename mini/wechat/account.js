@@ -1,8 +1,9 @@
+import {cloudSave} from './cloudSave.js'
 import {online} from './online.js'
 import {seasonFor,seasonId} from '../../battle/season.js'
 
 // The native hit area exactly matches the small Canvas button inside the home HUD.
-export function authenticate(wx,done,refresh,env){
+export function authenticate(wx,done,refresh,env='prod-d2g81mnqded27db03',service='koa-6dte'){
  let button,style,busy=false,complete=false,cloudReady=false
  const state={status:'正在检查授权…',ready:false,place,hide}
  function remove(){button?.destroy();button=null}
@@ -36,9 +37,17 @@ export function authenticate(wx,done,refresh,env){
  function call(data){
   return new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>reject(Error('云服务超时')),15000)
-   wx.cloud.callFunction({name:'valleyRank',data}).then(r=>{
-    clearTimeout(timer);resolve(r.result)
-   },e=>{clearTimeout(timer);reject(e)})
+   const fail=e=>{clearTimeout(timer);reject(e)}
+   function success(r){
+    clearTimeout(timer)
+    if(r?.statusCode===200&&r.data)resolve(r.data)
+    else reject(Object.assign(Error('cloud response'),{status:r?.statusCode}))
+   }
+   try{
+    const task=wx.cloud.callContainer({config:{env},path:'/api/game',method:'POST',
+     header:{'X-WX-SERVICE':service,'content-type':'application/json'},data,success,fail})
+    task?.then?.(success,fail)
+   }catch(e){fail(e)}
   })
  }
  async function login(info){
@@ -54,17 +63,19 @@ export function authenticate(wx,done,refresh,env){
    }
    const profile={name:info.nickName,avatar:info.avatarUrl}
    const session=await call({action:'login',profile})
-   if(!session?.user||typeof session.sandbox!=='boolean')throw Error('session')
+   if(!session?.user||typeof session.sandbox!=='boolean'||!Number.isSafeInteger(session.revision)||session.revision<0||
+     (session.revision>0?typeof session.payload!=='string':session.payload!==null))throw Error('session')
    if(session.season!==seasonId(seasonFor(wx)))return retry('赛季版本不匹配，请更新游戏后重试')
+   const account=online(wx,session,call,cloudSave(wx,session,call))
+   done(account)
    complete=true
    hide()
-   done(online(wx,session,call))
   }catch(e){
    console.warn('微信登录失败',e?.errCode??'')
    retry('微信登录失败，请检查网络或云服务后重试')
   }
  }
- if(!wx.createUserInfoButton||!wx.cloud){
+ if(!wx.createUserInfoButton||!wx.cloud?.callContainer){
   state.unavailable=true
   state.status='当前微信版本不支持登录'
   return state
