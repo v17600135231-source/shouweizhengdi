@@ -102,7 +102,7 @@ export function tutorial({c,text,rect,panel,button,hit,unitSprite,close,web}){
    c.save();c.translate(u,192);c.rotate(a);unit('主基地',0,0,mode===1?90+t*80:126);c.restore()
    for(const sign of [-1,1])finger(u+sign*r*Math.cos(a),192+sign*r*Math.sin(a))
    hint(['双指平移','双指缩放','双指旋转'][mode])
-   if(web)note('鼠标中键拖动平移，滚轮缩放。','按住右键左右拖动旋转。')
+   if(web)note('中键或 WASD 平移，滚轮缩放，H 回基地。','按住右键拖动旋转，短按右键或 Esc 取消。')
    else note('看金色触点，试着记住三种手势。','移动视角不会给部队下达命令。')
   }else if(page===3){
    const path=press?.id==='practice'?press.path:null
@@ -165,7 +165,8 @@ export function tutorial({c,text,rect,panel,button,hit,unitSprite,close,web}){
     unit('步枪兵',mid,193,156)
     hint('增援已到达  ·  点击人口查看扩军加成')
    }
-   note('开战后不能建造，仍可点头盔增援。','点左上角暂停，点倍速切换战斗速度。')
+   if(web)note('开战后可点 B 键开增援，空格暂停。','按 1 / 2 切换战斗倍速，Esc 返回或取消。')
+   else note('开战后不能建造，仍可点头盔增援。','点左上角暂停，点倍速切换战斗速度。')
   }
   text('可从主页或战斗暂停菜单重看',x+25,340,13,muted,'left')
   if(page)button('上一步',x+398,317,110,46,()=>turn(page-1))

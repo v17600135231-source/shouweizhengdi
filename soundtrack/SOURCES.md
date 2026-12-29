@@ -1,15 +1,11 @@
-# 开局一座基地配乐来源
+# 开局一座基地配乐与音效说明
 
-当前版本采用 Sound 生成的原创配乐与音效。试听母带见 `docs/audio`，游戏使用 `public/sfx` 下 112 kbps 立体声配乐和 80 kbps 单声道短音效。原有三首配乐的 MP3 备份在 `docs/audio/previous`。
+当前版本采用项目内置脚本确定性合成的原创军工/科幻混合配乐与全套 32 项音效（均统一为 D 小调体系，主界面、战斗、Boss 与战局号角切歌自然衔接）：
 
-战役与无尽模式共用原创纯音乐《阵地告急》（48 秒）。母带增益 4 dB，首尾分别做 4 和 15 毫秒淡化。上一版《暮谷冲锋》保存在 `docs/audio/previous/charge.*`。早期 32 秒战斗配乐保存在 `docs/audio/previous/battle-32s.*`。
+- **配乐生成脚本**：`scripts/make-soundtrack.py`（44.1 kHz 立体声循环卷积混响无缝循环母带，压制为 112 kbps MP3 输出至 `public/sfx/`）
+  - `home.mp3`：《暮谷前线 · 战术整备》（108 BPM，24 小节，53.33 秒）
+  - `battle.mp3`：《铁壁冲锋 · 阵地交火》（142 BPM，32 小节，54.08 秒）
+  - `boss.mp3`：《终局压境 · 首领决战》（156 BPM，24 小节，36.92 秒）
+- **音效生成脚本**：`scripts/make-sfx.py`（32 kHz 单声道 80 kbps MP3，覆盖全部 39 个战斗单位、防御塔、异兽、建造、UI 与 Boss 红警 `warning.mp3` 音效）
 
-## 旧版配乐
-
-三个原作页面均标注 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。音频经片段选取、响度调整和循环接缝淡化，游戏使用 128 kbps 立体声 MP3。
-
-| 游戏音轨 | 原曲与作者 | 选段 |
-| --- | --- | --- |
-| home | [Echoes of a Space Age (Slow Sci-Fi Music)](https://opengameart.org/content/echoes-of-a-space-age-slow-sci-fi-music) · Sorth | 从开头取 58 秒 |
-| battle | [Infiltration](https://opengameart.org/content/infiltration) · Adiutorium | 从约 54.86 秒开始，140 BPM，48 小节 |
-| boss | [Massive Battle](https://opengameart.org/content/massive-battle) · Eldritch Grim | 使用作者上传的 massive_hunt.mp3 前 30 秒 |
+历史旧版音频备份保留在 `docs/audio/previous/`。

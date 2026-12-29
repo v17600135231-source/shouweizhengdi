@@ -538,14 +538,12 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   b.earlyAxes=preview?warningFor(wave+1):null
   if(tick)for(const t of targets)if(t.burning>b.time&&t.hp>0)impact(b,t,6)
   if(!r.hp){b.lost=true;return}
-  supportTick(b,tick)
+  supportTick(b)
   const fx=b.network.fx,team=b.support
   let repair=fx.heal||0,slow=1,boost=1,radar=rangeFactor(b)
   for(const g of guns){
    if(g.offline||g.deploying||g.sleeping||g.hp===0||g.flight?.age<1)continue
    const stats=growth[g.level??1]
-   if(g.item.rescue)repair+=Math.round(g.item.rescue*g.strength)
-   if(g.item.heal)repair+=stats.heal
    if(g.item.boost)boost=Math.max(boost,1+stats.boost/100)
    if(g.item.slow)slow=Math.min(slow,1-stats.slow/100)
   }
@@ -562,7 +560,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
    }
    b.earned+=r.cash-beforeIncome
   }
-  if(tick){
+  if(tick&&repair>0){
    targets[0].hp=r.hp=Math.min(baseConfig.hp,r.hp+repair)
   }
   delay-=dt

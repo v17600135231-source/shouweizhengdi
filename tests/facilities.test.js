@@ -25,10 +25,13 @@ const build=(r,i,name)=>assert.ok(deploy(r,byName[name],i),name+' '+need(r,byNam
 const example={id:'fireControl',name:'火控终端',model:'radar',info:'提升主塔射速',cost:178,hp:816,limit:1,unlock:{clearZone:0},effects:{coreRate:10}}
 const pack={version:1,revision:42,buildings:[example]}
 
-test('all 31 planned entries match costs and health and can be built in regular mode',()=>{
+test('all 27 active built-in entries match costs and health and can be built in regular mode',()=>{
  const data=JSON.parse(readFileSync('docs/game-design/buildings.json','utf8'))
- assert.equal(data.buildings.length,31)
- for(const d of data.buildings){
+ const retired=new Set(['repair','hospital','fire','nano'])
+ const active=data.buildings.filter(d=>!retired.has(d.id))
+ assert.equal(active.length,27)
+ for(const d of data.buildings)if(retired.has(d.id))assert.equal(byName[d.name],undefined)
+ for(const d of active){
   const item=byName[d.name]
   assert.ok(item.facility)
   for(const key of ['id','cost','hp','limit','unlock'])assert.deepEqual(item.facility[key],d[key])
@@ -87,17 +90,28 @@ test('lab and advanced support run independently of other utility buildings',()=
  assert.equal(b.targets[2].sleeping,false)
  assert.equal(b.network.fx.towerRate,25)
 })
-test('adjacent repair does not heal distant structures and nano repairs once per wave',()=>{
+test('repair tower heals buildings in range and operator repair packs still honor adjacency and per-wave caps',t=>{
+ t.after(()=>installBuildings())
  const r=setup()
- build(r,0,'维修站');build(r,1,'矿场');build(r,5,'兵工厂')
- const b=battle(r),mine=b.targets[2],far=b.targets[3]
- far.hp=100;mine.hp=500
- tickFacilities(b,true)
- assert.equal(mine.hp,506);assert.equal(far.hp,100)
- build(r,3,'科技实验室')
- const j=tiles[1].near.find(k=>!r.land[k].name)
- build(r,j,'纳米修复厂')
- const n=battle(r)
+ build(r,0,'维修塔');build(r,1,'矿场')
+ const b=battle(r),mine=b.targets[2]
+ mine.hp=500
+ for(let i=0;i<30;i++)b.step(.04)
+ assert.ok(mine.hp>500)
+ const repairPack={version:1,buildings:[
+  {id:'opsRepair',name:'扩展抢修站',model:'repair',info:'邻接维修',cost:160,hp:800,limit:1,unlock:{clearZone:0},effects:{repair:6}},
+  {id:'opsNano',name:'扩展纳米厂',model:'nano',info:'单波次急救',cost:300,hp:900,limit:1,unlock:{clearZone:0},effects:{nano:25}}
+ ]}
+ installBuildings(repairPack)
+ const r2=setup()
+ build(r2,0,'扩展抢修站');build(r2,1,'矿场');build(r2,5,'兵工厂')
+ const b2=battle(r2),mine2=b2.targets[2],far=b2.targets[3]
+ far.hp=100;mine2.hp=500
+ tickFacilities(b2,true)
+ assert.equal(mine2.hp,506);assert.equal(far.hp,100)
+ const j=tiles[1].near.find(k=>!r2.land[k].name)
+ build(r2,j,'扩展纳米厂')
+ const n=battle(r2)
  n.targets[2].hp=200;tickFacilities(n,true)
  assert.equal(n.targets[2].hp,500)
  tickFacilities(n,false)
@@ -176,18 +190,19 @@ test('repairs never inflate resale, mine rebates use actual spend and a stale re
 test('retired structures refund recorded spend once without closing an owned tile',async()=>{
  const {migrateBuildings}=await import('../mini/records.js')
  const mine={id:'mine',name:'矿场',level:2,hp:611}
- const run={land:[{name:'发电站',paid:230},{id:'fusion',paid:360},mine,null],cash:42,levels:{发电站:2},history:[[0,1]]}
+ const tower={name:'维修塔',level:1,hp:1050}
+ const run={land:[{name:'发电站',paid:230},{id:'fusion',paid:360},{id:'repair',paid:140},{name:'战地医院',paid:180},{name:'消防站',paid:150},{id:'nano',paid:320},mine,tower,null],cash:42,levels:{发电站:2,维修站:1},history:[[0,1]]}
  run.buildingPack={version:1,buildings:[{...example,power:2},{...example,id:'legacyCell',name:'旧设备',model:'battery'}]}
- const p={levels:{变电站:1},run}
+ const p={levels:{变电站:1,纳米修复厂:1},run}
  assert.ok(migrateBuildings(p))
- assert.equal(run.cash,632)
+ assert.equal(run.cash,1422)
  assert.deepEqual(run.buildingPack.buildings,[example])
- assert.deepEqual(run.land,[{name:'',level:1},{name:'',level:1},mine,null])
+ assert.deepEqual(run.land,[{name:'',level:1},{name:'',level:1},{name:'',level:1},{name:'',level:1},{name:'',level:1},{name:'',level:1},mine,tower,null])
  assert.deepEqual(run.history,[])
  assert.deepEqual(p.levels,{})
  assert.deepEqual(run.levels,{})
  assert.equal(migrateBuildings(p),false)
- assert.equal(run.cash,632)
+ assert.equal(run.cash,1422)
 })
 
 test('unique facilities reject duplicates even in sandbox and can be rebuilt after loss',()=>{

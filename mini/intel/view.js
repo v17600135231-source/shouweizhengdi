@@ -5,6 +5,7 @@ import {blueprints} from './blueprints.js'
 import {materials} from './research.js'
 import {zones} from '../library.js'
 import {assaultRange,assaultSpeed} from '../assault.js'
+import {scroller,scrollTo,stepScroll} from '../scroll.js'
 
 const cyan='#73e9dc',gold='#ffcd73',red='#ff9581',white='#eff7fa',dim='#a5bdce'
 const groupIcons=['intel','infantry','vehicle','air','beast','boss']
@@ -15,8 +16,9 @@ const basicPoses=[0,1,2,4],bossPoses=[0,1,2,3,4]
 export function intelligence(p,ui){
  const {c,text,rect,panel,hit,button,sprite,lock,save,toast,icon=()=>false}=ui
  const archiveState={index:0,boss:0}
+ const strip=scroller(0)
  let tab=0,group=0,index=0,yaw=.57,zoom=1,pose=0
- let started=0,playing=false,hint=null
+ let started=0,playing=false,stripAnimating=false,hint=null
  function pinch(ratio){zoom=Math.min(1.6,Math.max(.8,zoom*ratio))}
  function select(n){hint=null;index=n;yaw=.57;zoom=1;pose=0}
  function rotate(dx){yaw+=dx*.016}
@@ -24,7 +26,6 @@ export function intelligence(p,ui){
   const list=pools[group],d=list[index],record=p.intel?.records?.[d.id]
   const thresholds=goals(d),rank=level(record),known=!!record||p.sandbox
   const left=144,right=W-299,width=right-left-10
-  const start=5*Math.floor(index/5)
   for(let i=0;i<classes.length;i++){
    const count=pools[i].filter(e=>p.intel?.records?.[e.id]).length
    const y=64+i*42,active=group===i
@@ -33,7 +34,7 @@ export function intelligence(p,ui){
    const marked=icon(groupIcons[i],33,y+21,24)
    text(classes[i],marked?51:26,y+21,14,active?cyan:white,'left',true)
    text(count+'/'+pools[i].length,122,y+21,13,dim,'right')
-   if(pools[i].length)hit(14,y,119,41,()=>{group=i;select(0)})
+   if(pools[i].length)hit(14,y,119,41,()=>{group=i;select(0);scrollTo(strip,0,0,true)})
   }
   panel(left,65,width,212,cyan,'#153847')
   const cx=left+width/2
@@ -90,11 +91,18 @@ export function intelligence(p,ui){
   const progress=rank<0?'首次遭遇解锁':rank===4?'已精通':thresholds[rank+1]+' 次击杀 → '+stages[rank+1]
   text(progress,x,300,12,dim,'left')
   text('增伤 +'+bonus(record)+'%',W-29,300,12,cyan,'right')
-  const cell=(W-124)/5
-  button('‹',9,335,45,62,start?()=>select(start-5):null)
-  button('›',W-54,335,45,62,start+5<list.length?()=>select(start+5):null)
-  for(let i=start;i<Math.min(start+5,list.length);i++){
-   const item=list[i],x=62+(i-start)*cell,mid=x+cell/2,seen=p.intel?.records?.[item.id]
+  const cell=(W-124)/5,maxScroll=Math.max(0,(list.length-5)*cell)
+  stripAnimating=stepScroll(strip,maxScroll,Date.now())
+  if(!strip.dragging&&strip.target==null&&strip.vel===0&&strip.pos>maxScroll)strip.pos=maxScroll
+  const scrollX=strip.pos
+  const pageStart=Math.max(0,Math.min(list.length-1,Math.round(scrollX/cell)))
+  button('‹',9,335,45,62,scrollX>1?()=>{const target=Math.max(0,pageStart-5);scrollTo(strip,target*cell,maxScroll)}:null)
+  button('›',W-54,335,45,62,scrollX<maxScroll-1?()=>{const target=Math.min(Math.max(0,list.length-5),pageStart+5);scrollTo(strip,target*cell,maxScroll)}:null)
+  const first=Math.max(0,Math.floor(scrollX/cell))
+  const last=Math.min(list.length-1,Math.ceil((scrollX+cell*5)/cell))
+  if(c){c.save();c.beginPath();c.rect(62,325,W-124,86);c.clip()}
+  for(let i=first;i<=last;i++){
+   const item=list[i],x=62+i*cell-scrollX,mid=x+cell/2,seen=p.intel?.records?.[item.id]
    panel(x+3,327,cell-6,81,i===index?gold:'#496575',i===index?'#514532':'#203d4c')
    if(seen||p.sandbox){
     sprite(item.k,mid,354,79)
@@ -102,11 +110,14 @@ export function intelligence(p,ui){
    }else{
     lock(mid,353);text('未发现',mid,391,13,dim)
    }
-   hit(x,327,cell,81,()=>select(i))
+   const hx=Math.max(62,x),hw=Math.min(W-62,x+cell)-hx
+   if(hw>8)hit(hx,327,hw,81,()=>select(i))
   }
+  if(c)c.restore()
+  if(maxScroll>0)ui.scrollZone?.({left:62,right:W-62,top:325,bottom:412,axis:'x',scroll:strip,maxScroll,source:null})
  }
  function draw(W,topWidth=W){
-  playing=false
+  playing=false;stripAnimating=false
   const count=discovered(p)
   button('‹ 返回',12,9,86,44,()=>{hint=null;pose=0;ui.back()})
   text('情报中心',114,31,19,white,'left',true)
@@ -119,5 +130,5 @@ export function intelligence(p,ui){
   else if(tab===2)rewards(p,ui,W,count)
   else blueprints(p,ui,W)
  }
- return {draw,rotate,pinch,get playing(){return playing},get defeating(){return playing&&pose===4}}
+ return {draw,rotate,pinch,get playing(){return playing},get animating(){return stripAnimating},get defeating(){return playing&&pose===4}}
 }

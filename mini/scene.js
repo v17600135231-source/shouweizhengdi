@@ -6,6 +6,7 @@ import {hasShock} from './boss.js'
 import {inspection} from './intel/preview.js'
 import {fieldCamera} from './fieldCamera.js'
 import {fieldDensity,qualityController} from '../battle/performance.js'
+import {isDesktop} from './desktop.js'
 import {replan,perimeter,departures,travel} from './egress.js'
 import coreConfig from './buildings/core/core.json' with {type:'json'}
 import {layout} from './facilities/grid.js'
@@ -39,7 +40,8 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  const field={}
  const battleLevel=qualityController(),homeLevel=qualityController()
  let lastLens
- const options={renderer,createCanvas,font,groundImage,sharpTerrain:!api.mountField&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096,mobile:true,enemyDetail:true,detail:1}
+ const desktop=isDesktop(api)
+ const options={renderer,createCanvas,font,groundImage,sharpTerrain:(desktop||!api.mountField)&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096,mobile:true,enemyDetail:true,detail:1}
  const world=battlefield(field,options)
  api.mountField?.(canvas)
  const queue=renderQueues()
@@ -144,10 +146,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  }
  function composite(c,width,height){
   if(api.mountField){c.clearRect(0,0,width,height);return}
-  const original=c.imageSmoothingQuality
-  if(original)c.imageSmoothingQuality='high'
   c.drawImage(canvas,0,0,width,height)
-  if(original)c.imageSmoothingQuality=original
  }
  function draw(c,width,height,r,fight,select,density,frameMs,lanes=0,reinforcing=false,cinema=null,stats=null){
   const home=cinema?.base===r
@@ -168,7 +167,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    options.close=density<1.5||cinema.distance<(options.close?2650:2450)
   }else if(cinema)options.close=cinema.distance<2500||home&&density<1.5
   else if(!camera.touching||camera.range>2600)options.close=camera.range<=(options.close?2600:2500)
-  const normalScale=fieldDensity(width,height,density,performanceLevel.scale,options.close,!api.mountField)
+  const normalScale=fieldDensity(width,height,density,performanceLevel.scale,options.close,!api.mountField,desktop)
   const bufferScale=performanceLevel.limited?Math.min(normalScale,options.close?1.55:1.2):normalScale
   const resized=field.clientWidth!==width||field.clientHeight!==height||options.bufferScale!==bufferScale
   const tier=r.tier??0,cash=balance(r),plot=fort.sites[select]

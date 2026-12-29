@@ -59,7 +59,7 @@ function choose(e,targets,radius,flying,large){
   const priority=!t.sleeping&&t.item.defense?.mode==='decoy'&&d<=t.item.range*t.reach?120:
    flying&&t.item.target==='空中'?48:
    siege&&t.item.group===1?35:
-   e.k===11&&t.item.name==='矿场'?32:t.item.name==='维修站'?18:0
+   e.k===11&&t.item.name==='矿场'?32:t.item.name==='维修塔'?18:0
   const focus=e.squad?.focus===t?20:0
   const support=raider&&(t.item.name==='兵工厂'||t.item.name==='机场'||t.item.name==='战车工厂')?30:0
   const score=d-priority-focus-support-25*(1-t.hp/t.max)-(e.target===t?14:0)

@@ -78,8 +78,8 @@ export function zoneMap(c,w,p,focus,text,hit,choose,launch,viewport){
   const selected=focus===i,active=p.run?.zone===i,open=available(i)
   const tint=selected?gold:active||i<p.cleared?mint:open?'#add2dc':'#577280'
   if(selected){
-   c.save();c.shadowBlur=14;c.shadowColor='#ffb74080'
-   hex(c,x,y,26,'#c98a3438',gold,1.4);c.restore()
+   hex(c,x,y,31,'#ffb74018','#ffb7402a',1)
+   hex(c,x,y,26,'#c98a3438',gold,1.4)
   }
   hex(c,x,y,20,selected?'#f5bd62':open?'#204451':'#142730',tint,1.6)
   text(String(i+1).padStart(2,'0'),x,y+1,15,selected?'#3c2b19':tint,'center',true)

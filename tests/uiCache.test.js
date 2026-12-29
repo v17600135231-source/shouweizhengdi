@@ -69,3 +69,26 @@ test('UI cache never resizes the main canvas or paints into a shared context',()
   if(surface)assert.equal(surface.width,840)
  }
 })
+
+test('UI cache primes offscreen cards without evicting active slots and resets selectively',()=>{
+ const {ui,draw,paints,copies}=setup()
+ ui.beginFrame(2)
+ draw('a',0,'cards')
+ draw('h',0,'header')
+ assert.equal(ui.has('cards','a'),true)
+ assert.equal(ui.has('cards','b'),false)
+ assert.equal(ui.prime('cards','b',0,0,10,10,2,1,()=>paints.push('prime-b')),true)
+ assert.equal(ui.has('cards','b'),true)
+ assert.equal(copies.length,2)
+ // Both slots are active/primed this frame, so priming a third must not evict them.
+ assert.equal(ui.prime('cards','c',0,0,10,10,2,1,()=>paints.push('prime-c')),false)
+ // Drawing the primed card hits cache immediately with zero extra paint.
+ ui.beginFrame(2)
+ draw('b',5,'cards')
+ assert.deepEqual(paints,['a','h','prime-b'])
+ assert.equal(copies.length,3)
+ // Selective reset clears only cards, preserving header.
+ ui.reset(['cards'])
+ assert.equal(ui.has('cards','b'),false)
+ assert.equal(ui.has('header','h'),true)
+})

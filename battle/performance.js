@@ -1,6 +1,7 @@
 // Screen density is independent from the 3D workload and touch coordinates.
-export function canvasRatio(width,height,dpr,native=false){
- return Math.min(dpr||1,3,Math.sqrt((native?3200000:2350000)/(width*height)))
+export function canvasRatio(width,height,dpr,native=false,desktop=false){
+ const budget=desktop?(native?6200000:5200000):(native?3200000:2350000)
+ return Math.min(dpr||1,desktop?2.5:3,Math.sqrt(budget/Math.max(1,width*height)))
 }
 export function renderScale(deviceRatio,width,height,quality=1){
  const limit=Math.sqrt(1450000/Math.max(1,width*height))
@@ -8,16 +9,18 @@ export function renderScale(deviceRatio,width,height,quality=1){
 }
 
 // Keep thin outlines legible. Spread all tiers over the usable density range.
-export function fieldDensity(width,height,density,quality,close=false,native=false){
+export function fieldDensity(width,height,density,quality,close=false,native=false,desktop=false){
+ const closeBudget=desktop?5400000:(native?3100000:2350000)
+ const normalBudget=desktop?4600000:(native?2600000:1700000)
  if(close){
-  const limit=Math.sqrt((native?3100000:2350000)/(width*height))
+  const limit=Math.sqrt(closeBudget/Math.max(1,width*height))
   const high=Math.min(limit,Math.max(1.55,density*1.18))
   // Avoid fractional upscaling on common 2x displays. Retain a cheaper
   // fallback tier when the native image already fills the pixel budget.
   const low=Math.min(high,Math.max(1.35,Math.min(density,limit*.90)))
   return high-(high-low)*Math.min(1,Math.max(0,(1-quality)/.36))
  }
- const ceiling=Math.min(density,Math.sqrt((native?2600000:1700000)/(width*height)))
+ const ceiling=Math.min(density,Math.sqrt(normalBudget/Math.max(1,width*height)))
  const floor=Math.min(ceiling,Math.max(ceiling>=1.95?1.6:1.35,ceiling*.64))
  return ceiling-(ceiling-floor)*Math.min(1,Math.max(0,(1-quality)/.36))
 }

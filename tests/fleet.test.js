@@ -12,15 +12,17 @@ import {supportTick,supportState} from '../mini/specialists.js'
 
 const vehicles=items.filter(t=>t.group===3)
 const flying=t=>air(t.icon-5)
-test('fleet catalog covers 32 ground and 22 air with stable old save keys',()=>{
- assert.equal(vehicles.length,54)
- assert.equal(vehicles.filter(flying).length,22)
- assert.equal(fleet.length,49)
- assert.equal(new Set(fleet.map(t=>t.hull+':'+t.payload)).size,49)
- assert.equal(new Set(fleet.map(t=>t.sheet)).size,49)
+test('fleet catalog covers 28 ground and 15 air with stable old save keys',()=>{
+ assert.equal(vehicles.length,43)
+ assert.equal(vehicles.filter(flying).length,15)
+ assert.equal(fleet.length,38)
+ assert.equal(new Set(fleet.map(t=>t.hull+':'+t.payload)).size,38)
+ assert.equal(new Set(fleet.map(t=>t.sheet)).size,38)
+ assert.equal(byName.装甲回收车.salvage,45)
+ assert.equal(byName.装甲回收车.mechanic,undefined)
  for(const name of ['武装吉普','坦克','装甲车','直升机','战斗机'])assert.ok(vehicles.includes(byName[name]))
  for(const t of fleet){
-  assert.ok(t.sheet>=0&&t.sheet<fleet.length&&t.info&&t.cost>0)
+  assert.ok(t.sheet>=0&&t.sheet<49&&t.info&&t.cost>0)
   assert.ok(!t.damage||t.period>0&&t.range>0,t.name)
   assert.equal(slotsFor({},t),t.population)
   assert.equal(slotsFor({sandbox:true},t),t.population)
@@ -112,11 +114,18 @@ test('rocket salvo hits ground four times, respects blind zone and never splashe
  assert.ok(g.cd>3)
 })
 
-test('retired aircraft release slots once while retaining flight state and blueprint gates',()=>{
- const retired=['预警机','重型吊运直升机','运输直升机','战术运输机','折跃运输机','空中加油机']
+test('retired units release slots once while retaining flight state, training cleanup and blueprint gates',()=>{
+ const retired=['预警机','重型吊运直升机','运输直升机','战术运输机','折跃运输机','空中加油机','侦察无人机','电子战机','侦察机','通信中继机',
+  '医疗兵','工兵','救护兵','维修兵','战地消防组','搜救组','纳米医疗兵','抢修车','轮式救护车','消防车','重型运输车','救援直升机','消防直升机','维修蜂群']
  for(const name of retired)assert.equal(byName[name],undefined)
  assert.equal(byName.航空浮台.level,4)
  assert.equal(byName.空中母舰.level,5)
+ assert.equal(byName.诱饵机群.level,2)
+ assert.equal(byName.拦截蜂群.level,3)
+ assert.equal(byName.攻城蜂群.level,4)
+ assert.equal(byName.护盾卫士.level,2)
+ assert.equal(byName.重力控制兵.level,3)
+ assert.equal(byName.蜂群指挥官.level,4)
  assert.equal(byName.无人运输机.zone,2)
  assert.equal(byName.倾转旋翼机.zone,1)
  const p=fresh();enter(p,0)
@@ -125,18 +134,24 @@ test('retired aircraft release slots once while retaining flight state and bluep
  arrange(r)
  const cash=r.cash
  r.army=[...retired,'战斗机','坦克','无人运输机','步枪兵']
- r.squadStart=9;r.bearings={0:1,7:0,8:1.2}
- r.flights={0:{},6:r.flights[0],8:{...r.flights[2],age:19}}
+ r.training={医疗兵:3,步枪兵:2}
+ r.squadStart=27;r.bearings={0:1,25:0,26:1.2}
+ r.flights={0:{},24:r.flights[0],26:{...r.flights[2],age:19}}
  assert.ok(migrateFleet(r))
- assert.equal(r.cash,cash+1790)
+ assert.equal(r.cash,cash+4490)
  assert.deepEqual(r.army,['战斗机','坦克','无人运输机','步枪兵'])
+ assert.deepEqual(r.training,{步枪兵:2})
  assert.equal(r.squadStart,3)
  assert.deepEqual(r.bearings,{1:0,2:1.2})
  assert.equal(r.flights[2].age,19)
  assert.deepEqual(Object.values(r.flights).map(f=>f.slot),[0,2])
  assert.equal(migrateFleet(r),false)
- assert.equal(r.cash,cash+1790)
+ assert.equal(r.cash,cash+4490)
  battle(r).step(.04)
+ const trainingOnly={army:['步枪兵'],training:{工兵:2,步枪兵:2}}
+ assert.ok(migrateFleet(trainingOnly))
+ assert.deepEqual(trainingOnly.training,{步枪兵:2})
+ assert.equal(migrateFleet(trainingOnly),false)
  const sandbox={army:retired,flights:{1:{}},sandbox:true,cash:0}
  assert.ok(migrateFleet(sandbox))
  assert.deepEqual(sandbox.army,[])

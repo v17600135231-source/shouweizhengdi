@@ -17,10 +17,10 @@ function setup(...names){
  return {p,b,ops:b.ops,units:b.units}
 }
 const foe=(k,x=0,y=0)=>({k,x,y,d:100,hp:1000,max:1000,phase:0,assigned:0})
-test('22 aviation entries have unique roles and no stale generic support traits',()=>{
+test('15 aviation entries have unique roles and no stale generic support traits',()=>{
  const fleet=items.filter(t=>t.group===3&&air(t.icon-5))
- assert.equal(fleet.length,22)
- assert.equal(new Set(fleet.map(t=>t.role)).size,22)
+ assert.equal(fleet.length,15)
+ assert.equal(new Set(fleet.map(t=>t.role)).size,15)
  for(const w of fleet)assert.ok(w.role&&w.info&&!w.mobility&&!w.airRate&&!w.reload,w.name)
 })
 test('fighter, interceptor, siege and gunship use different priority and effects',()=>{
@@ -99,8 +99,8 @@ test('a missile damages only on arrival, interception prevents damage, cooldown 
  ops.step(.3,false);assert.equal(t.hp,hp)
  ops.step(.3,false);assert.ok(t.hp<hp)
 })
-test('stealth avoids radar until exposed, jammer prevents radar and decoys draw ordinary shots',()=>{
- for(const name of ['隐形轰炸机','电子战机','诱饵机群']){
+test('stealth avoids radar until exposed and decoys draw ordinary shots',()=>{
+ for(const name of ['隐形轰炸机','诱饵机群']){
   const {b,ops,units:[u]}=setup(name)
   const e=foe(15,70)
   if(name==='诱饵机群'){
@@ -110,10 +110,8 @@ test('stealth avoids radar until exposed, jammer prevents radar and decoys draw 
   }else{
    b.enemies.push(e);ops.step(.04,false)
    assert.ok(!u.offline)
-   if(name==='隐形轰炸机'){
-    b.fire(u,foe(6),true);assert.equal(u.exposed,2);b.time=.4;ops.step(.04,false)
-    assert.ok(u.offline)
-   }else assert.ok(ops.deflect(e,true))
+   b.fire(u,foe(6),true);assert.equal(u.exposed,2);b.time=.4;ops.step(.04,false)
+   assert.ok(u.offline)
   }
  }
 })
@@ -123,28 +121,17 @@ test('empty aircraft still return and refuel at base',()=>{
  for(let i=0;i<80&&u.returning;i++)ops.move(u,.04)
  assert.equal(u.fuel,42);assert.equal(u.flight.age,0);assert.ok(!u.offline)
 })
-test('designation, relay and local surveillance affect different targets',()=>{
- const {b,ops,units}=setup('侦察机','通信中继机','侦察无人机')
- const tank=foe(12,40),light=foe(6,168)
- b.enemies.push(tank,light)
- assert.ok(issue(b,[2],{x:20,y:0}))
- b.step(.04);assert.equal(b.earlyAxes,null)
- assert.ok(ops.relay(tank));assert.ok(!ops.relay(light))
- assert.ok(tank.tracked&&!light.tracked)
+test('supply drone reloads up to two cooling ground attackers and respects cooldown',()=>{
+ const {b,ops,units}=setup('无人运输机','步枪兵','坦克','火箭兵')
+ const [supply,soldier,tank,rocket]=units
+ soldier.cd=1;tank.cd=4;rocket.cd=2
  ops.step(.04,true)
- ops.hit(tank,100);assert.equal(tank.hp,865)
- assert.ok(units[2].watch)
-})
-test('rescue, ammo supply, firefighting and nearby group repairs',()=>{
- const {b,ops,units}=setup('救援直升机','无人运输机','消防直升机','维修蜂群','步枪兵','坦克')
- const [,mine]=b.targets
- mine.hp-=150;mine.burning=5
- const [, , , ,soldier,tank]=units
- soldier.guard=0;tank.guard=10;tank.cd=4
+ assert.equal(tank.cd,0)
+ assert.equal(rocket.cd,0)
+ assert.equal(soldier.cd,1)
+ assert.ok(supply.readyAt>b.time)
  ops.step(.04,true)
- assert.ok(soldier.guard>=soldier.guardMax*.65)
- assert.equal(tank.cd,0);assert.equal(tank.guard,34)
- assert.ok(mine.hp>mine.max-150);assert.equal(mine.burning,0)
+ assert.equal(soldier.cd,1)
 })
 test('tilt rotor transitions to hover near an assigned target',()=>{
  const {units:[u]}=setup('倾转旋翼机')
@@ -195,7 +182,7 @@ test('an interceptor skips repeated empty scans until a new enemy arrives',async
 test('lost airport cancels launch queue and crashes active and returning planes once',()=>{
  const p=fresh();p.sandbox=true;enter(p,0)
  p.run.land[0]={name:'机场',level:1}
- p.run.army=['战斗机','坦克','直升机','战斗机','维修蜂群']
+ p.run.army=['战斗机','坦克','直升机','战斗机','诱饵机群']
  const b=battle(p.run),[fighter,,heli]=b.units
  Object.assign(fighter.flight,{age:4,x:124,y:45,alt:460,yaw:0})
  Object.assign(heli.flight,{age:2,x:-150,y:45,alt:260})
@@ -203,7 +190,7 @@ test('lost airport cancels launch queue and crashes active and returning planes 
  b.impact(b.targets[1],99999)
  b.impact(b.targets[1],99999)
  b.step(.04)
- assert.deepEqual(b.r.army,['坦克','维修蜂群'])
+ assert.deepEqual(b.r.army,['坦克','诱饵机群'])
  assert.deepEqual(Object.keys(b.r.flights),['1'])
  assert.equal(b.fallen.length,2)
  const body=b.fallen.find(v=>v.spec===fighter.item)

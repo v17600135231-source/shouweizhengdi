@@ -44,13 +44,15 @@ import {regions,perRegion,stageTotal,seasonFor,seasonId} from '../battle/season.
 import {migrateCampaign} from './records.js'
 import {slotsFor,byName,items,tabs,zones,fresh,condition,rank,upgrade} from './library.js'
 import {price as totalPrice,balance,quantities,initialSquad,arrange,forecast,reachOf,waveCount,tiles,visible,enter,acquire,deploy,need,improve,income,upgradePrice,battle,settle} from './campaign.js'
+import {scroller,startDrag,moveDrag,endDrag,scrollTo,wheelScroll,stepScroll,pageScroll,pageFromScroll,cardAtlasGrid} from './scroll.js'
+import {isDesktop,desktopBridge} from './desktop.js'
 
 const money=r=>r.sandbox?'∞':r.cash
 const gold='#ffcb68',mint='#75ebd3',white='#f6f4e7',muted='#a4bac8',ink='#0c1b25'
 export function boot(api,frame,createScene,startup){
  const canvas=startup?.canvas??api.createCanvas(),c=canvas.getContext('2d')
  const H=420,footerY=H-35
- const nativeCanvas=!api.mountField
+ const nativeCanvas=!api.mountField,desktop=isDesktop(api)
  const fieldRect={x:0,y:0,width:0,height:0}
  function loadScene(){
   const scene=createScene(api,byName,groundTile.ready?groundTile.img:null,true,font)
@@ -70,7 +72,7 @@ export function boot(api,frame,createScene,startup){
   const capsule=!rotated&&menu?.left>w/2&&menu.right>menu.left&&menu.right<=w&&menu.bottom>0&&menu.bottom<h/3
   const top=rotated?rawW-(safe.right??rawW):safe.top||0
   let bottom=rotated?safe.left||0:h-(safe.bottom??h)
-  const ratio=canvasRatio(rawW,rawH,env.pixelRatio,nativeCanvas)
+  const ratio=canvasRatio(rawW,rawH,env.pixelRatio,nativeCanvas,desktop)
   const width=Math.round(rawW*ratio),height=Math.round(rawH*ratio)
   // Reassigning canvas dimensions clears the displayed frame, even at the same size.
   if(canvas.width!==width||canvas.height!==height||!c.setTransform){
@@ -149,18 +151,19 @@ export function boot(api,frame,createScene,startup){
   return updated
  }
  if(saveKey&&prepareProfile(p))save()
- function load(src){
+ function load(src,resetSheets){
   if(startup?.images[src])return {img:startup.images[src],ready:true}
   const img=api.createImage()
   const result={img,ready:false}
-  img.onload=()=>{result.ready=true;ui.reset();invalidate()}
+  img.onload=()=>{result.ready=true;ui.reset(resetSheets);invalidate()}
   img.src=api.assets?.[src]||src
   return result
  }
+ const cardSheets=['cards','archive']
  const icons=load('game-icons.png'),pict=iconPainter(c,icons)
  const menu=menuCache(()=>api.createLayer?.()||api.createCanvas(),canvas,icons,rect,grad)
- const font=typeface(api,()=>{menu.reset();ui.reset();invalidate()}),digits=load('fonts/digits.png')
- const atlas=load('atlas.png'),buildings=load('facilities.png'),front=load('front.png'),groundTile=load('ground.jpg')
+ const font=typeface(api,()=>{menu.reset();ui.reset();invalidate()}),digits=load('fonts/digits.png',['header'])
+ const atlas=load('atlas.png',cardSheets),buildings=load('facilities.png',cardSheets),front=load('front.png',[]),groundTile=load('ground.jpg',[])
  function text(value,x,y,size=14,color=white,align='center',bold=false,ctx=c){
   ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle'
   const px=size>=24?Math.round(size*.88):size>14?size-1:size
@@ -179,10 +182,9 @@ export function boot(api,frame,createScene,startup){
   const g=ctx.createLinearGradient(0,y,0,y+h)
   g.addColorStop(0,a);g.addColorStop(1,b);return g
  }
- let fleetSheet,defenseSheet,sky=false
+ let fleetSheet=load('fleet.png',cardSheets),defenseSheet=load('defenses.png',cardSheets),sky=false
  function unitSprite(t,x,y,width,ctx=c){
   if(t.defense){
-   defenseSheet??=load('defenses.png')
    const i=t.defenseIndex
    if(defenseSheet.ready){
     ctx.drawImage(defenseSheet.img,i%8*240,Math.floor(i/8)*176,240,176,x-width/2,y-width*.367,width,width*.734)
@@ -190,7 +192,6 @@ export function boot(api,frame,createScene,startup){
    }
   }
   if(t.sheet==null)return sprite(t.icon,x,y,width,ctx)
-  fleetSheet??=load('fleet.png')
   if(!fleetSheet.ready)return sprite(t.icon,x,y,width,ctx)
   const h=width*152/208
   ctx.drawImage(fleetSheet.img,t.sheet%8*208,Math.floor(t.sheet/8)*152,208,152,x-width/2,y-h/2,width,h)
@@ -200,7 +201,7 @@ export function boot(api,frame,createScene,startup){
    const active=(drawer?drawer.air:sky)===!!i
    button(i?'航空':'战车',x+i*w,y,w,h,()=>{
     if(drawer)setTrayTab(3,!!i)
-    else{sky=!!i;index=0}
+    else{sky=!!i;index=0;scrollTo(archiveScroll,0,0,true)}
    },active,14,active?'build':'steel')
   }
  }
@@ -273,7 +274,7 @@ export function boot(api,frame,createScene,startup){
  let guide=null
  function openGuide(){
   cancelPress()
-  guide=tutorial({c,text,rect,panel,button,hit,unitSprite,web:!nativeCanvas,close(){
+  guide=tutorial({c,text,rect,panel,button,hit,unitSprite,web:!nativeCanvas||desktop,close(){
    guide=null
    p.tutorialSeen=true
    save()
@@ -314,6 +315,7 @@ export function boot(api,frame,createScene,startup){
   board=!account&&to==='rank'?ranking(p.rankings,seasonId(seasonFor(api))):null
   ordersOpen=to==='field'&&!endlessRun&&!!p.run?.options
   victory=drawer=focus=detail=null
+  scrollTo(archiveScroll,0,0,true)
   page=to;index=0;message=''
   invalidate()
  }
@@ -335,6 +337,7 @@ export function boot(api,frame,createScene,startup){
  function intelligencePage(){
   intel??=intelligence(p,{c,icon:pict,text,rect,panel,hit,button,sprite:enemyIcon,facility:unitSprite,lock,save,toast,back:()=>go('home'),
    drag(x,y,w,h){hits.push({id:'inspect',x,y,w,h,action:()=>{}})},
+   scrollZone(zone){cardArea=zone},
    preview(x,y,w,h,k,yaw,zoom,pose,elapsed){
     try{
      view??=loadScene()
@@ -346,6 +349,7 @@ export function boot(api,frame,createScene,startup){
    }
   })
   intel.draw(W,topWidth)
+  if(intel.animating)animating=true
  }
  function poseBase(edge,now){
   showcase??=homeBase(p.run)
@@ -503,39 +507,81 @@ export function boot(api,frame,createScene,startup){
   text('Lv.'+level,right-24,y+14,12,accent,'center',true,ctx)
  }
  let cardArea=null
+ const archiveScroll=scroller(0)
  function list(){
   title('基地档案')
-  tabs.forEach((name,i)=>button(name,14,68+i*75,126,65,()=>{group=i;index=0},i===group,17,'steel',categoryIcons[i]))
+  tabs.forEach((name,i)=>button(name,14,68+i*75,126,65,()=>{group=i;index=0;scrollTo(archiveScroll,0,0,true)},i===group,17,'steel',categoryIcons[i]))
   if(group===3)fleetTabs(230,9,80,44)
   const pool=items.filter(t=>t.group===group&&matches(t))
-  const col=(W-162)/5
-  const shift=press?.id==='card-swipe'?press.offset:0
-  c.save();c.beginPath();c.rect(147,62,W-147,302);c.clip()
-  pool.slice(index*10,index*10+10).forEach((t,i)=>{
-   const x=155+i%5*col+shift,y=68+Math.floor(i/5)*150,locked=condition(p,t)
-   const accent=locked?'#758b98':accents[group],mid=x+col/2-4
-   panel(x,y,col-8,140,accent,locked?'#253744':['#305767','#604836','#385847','#344f73'][group])
-   for(let n=1;n<=4;n++)rect(x+9,y+16*n,col-26,1,'#ffffff0a',0)
-   c.globalAlpha=locked?.55:1
-   unitSprite(t,mid,y+46,Math.min(119,col-11))
-   c.globalAlpha=1
-   badge(t,p,x+col-8,y)
-   rect(x+9,y+85,col-26,1,accent+'55',0)
-   text(t.name,mid,y+102,Math.min(15,(col-15)/t.name.length),locked?'#c0cfd6':white,'center',true)
-   const marked=(locked||t.cost)&&pict(locked?'lock':'coin',mid-20,y+124,17)
-   text(locked?'未解锁':t.cost?t.cost+(marked?'':' 金'):'初始设施',mid+(marked?9:0),y+124,13,locked?muted:gold)
-   hit(x,y,col-8,140,()=>{audio.play(t.facility?.sounds.select??'select');detail=t})
-  })
-  c.restore()
-  const pages=Math.ceil(pool.length/10)
-  if(!detail&&pages>1)cardArea={left:148,top:65,bottom:363,pages}
-  text('点击查看详情',78,390,14,muted)
-  if(pages>1){
-   const mid=(W+140)/2
-   button('上一页',mid-166,367,108,45,index?()=>index--:null)
-   text((index+1)+' / '+pages,mid,390)
-   button('下一页',mid+58,367,108,45,index+1<pages?()=>index++:null)
+  const top=62,bottom=412,viewH=bottom-top
+  const col=(W-170)/5,cardW=col-8,cardH=140,rowH=150,padTop=6,padBottom=10
+  const rows=Math.ceil(pool.length/5)
+  const contentH=rows?padTop+rows*rowH-10+padBottom:0
+  const maxScroll=Math.max(0,contentH-viewH)
+  if(stepScroll(archiveScroll,maxScroll,Date.now()))animating=true
+  if(!archiveScroll.dragging&&archiveScroll.target==null&&archiveScroll.vel===0&&archiveScroll.pos>maxScroll){
+   archiveScroll.pos=maxScroll
   }
+  const scrollY=archiveScroll.pos
+  const firstRow=Math.max(0,Math.floor((scrollY-padTop)/rowH))
+  const lastRow=Math.min(rows-1,Math.floor((scrollY+viewH-padTop)/rowH))
+  const grid=cardAtlasGrid(cardW+2,cardH+5,density,20)
+  function paintArchiveCard(t,x,y,locked,accent,level,ctx){
+   const mid=x+cardW/2,icon=ctx===c?pict:iconPainter(ctx,icons)
+   panel(x,y,cardW,cardH,accent,locked?'#253744':['#305767','#604836','#385847','#344f73'][group],ctx)
+   for(let n=1;n<=4;n++)rect(x+9,y+16*n,cardW-18,1,'#ffffff0a',0,ctx)
+   ctx.globalAlpha=locked?.55:1
+   unitSprite(t,mid,y+46,Math.min(119,col-11),ctx)
+   ctx.globalAlpha=1
+   badge(t,p,x+cardW,y,ctx,icon,level)
+   rect(x+9,y+85,cardW-18,1,accent+'55',0,ctx)
+   text(t.name,mid,y+102,Math.min(15,(col-15)/t.name.length),locked?'#c0cfd6':white,'center',true,ctx)
+   const marked=(locked||t.cost)&&icon(locked?'lock':'coin',mid-20,y+124,17)
+   text(locked?'未解锁':t.cost?t.cost+(marked?'':' 金'):'初始设施',mid+(marked?9:0),y+124,13,locked?muted:gold,'center',false,ctx)
+  }
+  c.save();c.beginPath();c.rect(147,top,W-159,viewH);c.clip()
+  for(let row=firstRow;row<=lastRow;row++){
+   for(let ci=0;ci<5;ci++){
+    const idx=row*5+ci
+    if(idx>=pool.length)break
+    const t=pool[idx]
+    const x=155+ci*col,y=top+padTop+row*rowH-scrollY,locked=condition(p,t)
+    const accent=locked?'#758b98':accents[group],level=cardLevel(t,p)
+    const key=t.name+'|'+level+'|'+!!locked
+    ui.draw('archive',key,x-1,y-1,cardW+2,cardH+5,grid.cols,grid.rows,ctx=>paintArchiveCard(t,x,y,locked,accent,level,ctx))
+    const hy=Math.max(top,y),hh=Math.min(bottom,y+cardH)-hy
+    if(hh>8)hits.push({id:'archive:'+t.name,x,y:hy,w:cardW,h:hh,action:()=>{audio.play(t.facility?.sounds.select??'select');detail=t}})
+   }
+  }
+  c.restore()
+  // Silently pre-warm at most one offscreen card from the adjacent rows per frame.
+  if(!detail&&maxScroll>0){
+   let primed=false
+   for(const row of [lastRow+1,firstRow-1]){
+    if(primed||row<0||row>=rows)continue
+    for(let ci=0;ci<5;ci++){
+     const idx=row*5+ci
+     if(idx>=pool.length)break
+     const t=pool[idx],locked=condition(p,t),level=cardLevel(t,p)
+     const key=t.name+'|'+level+'|'+!!locked
+     if(ui.has('archive',key))continue
+     const accent=locked?'#758b98':accents[group]
+     if(ui.prime('archive',key,0,0,cardW+2,cardH+5,grid.cols,grid.rows,ctx=>paintArchiveCard(t,1,1,locked,accent,level,ctx))){
+      primed=true;animating=true;break
+     }
+    }
+   }
+  }
+  if(maxScroll>0){
+   const trackX=W-8,trackY=top+6,trackH=viewH-12
+   const ratio=Math.max(0,Math.min(1,scrollY/maxScroll))
+   const over=scrollY<0?-scrollY:scrollY>maxScroll?scrollY-maxScroll:0
+   const thumbH=Math.max(36,trackH*(viewH/contentH)*Math.max(.55,1-over/180))
+   rect(trackX,trackY,4,trackH,'#142c3c',2)
+   rect(trackX,trackY+(trackH-thumbH)*ratio,4,thumbH,accents[group]+'cc',2)
+  }
+  if(!detail&&maxScroll>0)cardArea={left:147,right:W,top,bottom,axis:'y',scroll:archiveScroll,maxScroll,source:null}
+  text(maxScroll>0?'上下滑动 · 点击详情':'点击查看详情',78,390,13,muted)
   if(detail)archiveCard(detail)
  }
  function archiveCard(t){
@@ -619,7 +665,7 @@ export function boot(api,frame,createScene,startup){
   if(positions.tabs[key]!==tab||positions.air!==airborne)drawer.dirty=true
   positions.tabs[key]=tab;positions.air=airborne
   Object.assign(drawer,{tab,air:airborne,slot,page:Number.isSafeInteger(page)&&page>0?page:0,
-   pool:null,choice:null,notice:null,enter:0})
+   pool:null,choice:null,notice:null,scroll:scroller(0),scrollReady:false,maxScroll:0,pageSpan:0})
  }
  function closeTray(){
   if(drawer.dirty)save()
@@ -644,15 +690,17 @@ export function boot(api,frame,createScene,startup){
    text(label,left,cy,Math.min(12,(iconX-left-9)/label.length),tint,'left')
    text(tag+(coin?'':'金'),right,cy,12,gold,'right')
   }
-  hits.push({id,x,y,w,h,action,disabled:!action})
+  const hx=Math.max(0,x),hw=Math.min(W,x+w)-hx
+  if(hw>8)hits.push({id,x:hx,y,w:hw,h,action,disabled:!action})
  }
  function turnTray(direction){
   const next=drawer.page+direction
   if(next<0||next>=drawer.pages)return
   positions.pages[drawer.slot]=drawer.page=next
   drawer.dirty=true;drawer.choice=drawer.notice=null
-  drawer.enter=direction;drawer.changed=Date.now()
+  scrollTo(drawer.scroll,pageScroll(next,drawer.pages,drawer.maxScroll,drawer.pageSpan),drawer.maxScroll)
  }
+ let trayGradKey='',trayGrad=null
  function tray(r){
   const now=Date.now()
   const exit=drawer.closing?Math.min(1,(now-drawer.closing.at)/closeDuration):0
@@ -670,7 +718,9 @@ export function boot(api,frame,createScene,startup){
   rect(-inset,-top,span,screenHeight,'rgba(4,14,22,'+.36*progress*(1-slide)+')',0)
   hit(-inset,-top,span,y+top,closeTray)
   // Keep the lower rounded corners beyond the physical screen even mid-slide.
-  rect(-inset,y,span,bottom-y+30,grad(y,height,'#213e50','#091924'),15)
+  const gKey=Math.round(y*2)+'|'+height
+  if(gKey!==trayGradKey){trayGradKey=gKey;trayGrad=grad(y,height,'#213e50','#091924')}
+  rect(-inset,y,span,bottom-y+30,trayGrad,15)
   rect(span/2-inset-23,y+6,46,4,'#7396a6',2)
   const tabId=drawer.tab
   const start=drawer.group
@@ -728,26 +778,55 @@ export function boot(api,frame,createScene,startup){
    text(content,(W+10)/2,row+22,Math.min(15,(W-458)/content.length),notice?drawer.color:gold)
   }
   const cardTop=y+(compact?51:65)
-  if(pages>1)cardArea={left:0,top:cardTop,bottom:H,pages}
-  button('‹',W-215,row,45,42,pageIndex?()=>turnTray(-1):null,false,23)
-  text((pageIndex+1)+' / '+pages,W-140,row+21)
-  button('›',W-111,row,45,42,pageIndex+1<pages?()=>turnTray(1):null,false,23)
+  const col=(W-22)/6,pageSpan=col*6
+  const maxScroll=Math.max(0,(pool.length-6)*col)
+  drawer.maxScroll=maxScroll;drawer.pageSpan=pageSpan
+  if(!drawer.scrollReady){
+   scrollTo(drawer.scroll,pageScroll(drawer.page,pages,maxScroll,pageSpan),maxScroll,true,now)
+   drawer.scrollReady=true
+  }
+  if(stepScroll(drawer.scroll,maxScroll,now))animating=true
+  if(drawer.scroll.target==null&&(drawer.scroll.dragging||drawer.scroll.vel!==0)){
+   const nextPage=pageFromScroll(drawer.scroll.pos,pages,maxScroll)
+   if(nextPage!==drawer.page){
+    positions.pages[drawer.slot]=drawer.page=nextPage
+    drawer.dirty=true
+   }
+  }
+  const activePage=drawer.page
+  const scrollX=drawer.scroll.pos
+  if(maxScroll>0)cardArea={left:0,right:W,top:cardTop,bottom:H,axis:'x',scroll:drawer.scroll,maxScroll,source:drawer}
+  button('‹',W-215,row,45,42,activePage?()=>turnTray(-1):null,false,23)
+  text((activePage+1)+' / '+pages,W-140,row+21)
+  button('›',W-111,row,45,42,activePage+1<pages?()=>turnTray(1):null,false,23)
   button('×',W-57,row,44,42,closeTray,false,22)
-  const col=(W-22)/6
-  const remaining=drawer.enter?Math.max(0,1-(Date.now()-drawer.changed)/165):0
-  if(remaining)animating=true
-  const shift=remaining**3*(drawer.enter||0)*col+(press?.id==='card-swipe'?press.offset:0)
+  const width=col-8,h=compact?93:122
+  const grid=cardAtlasGrid(width+2,h+5,density,18)
+  const first=Math.max(0,Math.floor((scrollX-16)/col))
+  const last=Math.min(pool.length-1,Math.ceil((scrollX+W)/col))
+  function paintTrayCard(t,a,b,why,price,markedCard,level,ctx){
+   const m=a+width/2,icon=ctx===c?pict:iconPainter(ctx,icons)
+   panel(a,b,width,h,markedCard?gold:why?'#829aa6':accents[t.group],why?'#293b49':'#2b5366',ctx)
+   unitSprite(t,m,b+(compact?29:39),compact?75:95,ctx)
+   text(t.name,m,b+(compact?61:82),Math.min(compact?13:14,(width-10)/t.name.length),white,'center',false,ctx)
+   const py=b+(compact?80:105),amount=price.slice(0,-2)
+   const marked=icon('coin',m-6-amount.length*3.7,py,19)
+   text(marked?amount:price,m+(marked?10:0),py,compact?12:13,why?'#ff998d':gold,'center',false,ctx)
+   if(why)lock(a+15,b+13,ctx,icon)
+   badge(t,r,a+width,b,ctx,icon,level)
+  }
   c.save();c.beginPath();c.rect(0,cardTop-3,W,height);c.clip()
-  pool.slice(pageIndex*6,pageIndex*6+6).forEach((t,i)=>{
-   const a=15+col*i+shift,b=cardTop,m=a+(col-8)/2,why=need(r,t,select,count,available,stats.network)
-   const width=col-8,h=compact?93:122,chosen=drawer.choice===t
+  for(let i=first;i<=last;i++){
+   const t=pool[i]
+   const a=15+col*i-scrollX,b=cardTop,m=a+width/2,why=need(r,t,select,count,available,stats.network)
    const price=(count>1?'×'+count+'  ·  ':'')+totalPrice(r,t,count,stats.network)+' 金'
    const markedCard=!drawer.choice&&positions.marked[drawer.slot]===t.name
-   if(chosen){
+   if(drawer.choice===t){
     panel(a,b,width,h,gold,'#284856')
     const bottom=b+h,training=t.group===2
     const head=training?25:h-39
-    hit(a,b,width,head,()=>drawer.choice=null)
+    const hx=Math.max(0,a),hw=Math.min(W,a+width)-hx
+    if(hw>8)hit(hx,b,hw,head,()=>drawer.choice=null)
     text('×',a+12,b+13,16,muted)
     if(training){
      const fee=trainingCost(r,t),max=!Number.isFinite(fee)
@@ -768,26 +847,45 @@ export function boot(api,frame,createScene,startup){
    }else{
     const level=cardLevel(t,r)
     const key=t.name+'|'+level+'|'+price+'|'+!!why+'|'+markedCard
-    ui.draw('cards',key,a-1,b-1,width+2,h+5,3,2,ctx=>{
-     const icon=ctx===c?pict:iconPainter(ctx,icons)
-     panel(a,b,width,h,markedCard?gold:why?'#829aa6':accents[t.group],why?'#293b49':'#2b5366',ctx)
-     unitSprite(t,m,b+(compact?29:39),compact?75:95,ctx)
-     text(t.name,m,b+(compact?61:82),Math.min(compact?13:14,(width-10)/t.name.length),white,'center',false,ctx)
-     const py=b+(compact?80:105),amount=price.slice(0,-2)
-     const marked=icon('coin',m-6-amount.length*3.7,py,19)
-     text(marked?amount:price,m+(marked?10:0),py,compact?12:13,why?'#ff998d':gold,'center',false,ctx)
-     if(why)lock(a+15,b+13,ctx,icon)
-     badge(t,r,a+width,b,ctx,icon,level)
-    })
-    hits.push({id:'choose:'+t.name,x:a,y:b,w:width,h,action:()=>{
+    ui.draw('cards',key,a-1,b-1,width+2,h+5,grid.cols,grid.rows,ctx=>paintTrayCard(t,a,b,why,price,markedCard,level,ctx))
+    const hx=Math.max(0,a),hw=Math.min(W,a+width)-hx
+    if(hw>8)hits.push({id:'choose:'+t.name,x:hx,y:b,w:hw,h,action:()=>{
      if(why&&t.group!==2)return notifyOrder(orderError(why,t,count,available),false)
      audio.play(t.facility?.sounds.select??'select')
      positions.marked[drawer.slot]=t.name;drawer.dirty=true
      drawer.notice=null;drawer.choice=t
     }})
    }
-  })
+  }
   c.restore()
+  // Pre-warm at most one adjacent offscreen card per frame so swipes hit 100% cache.
+  if(!drawer.closing&&maxScroll>0&&progress>=1){
+   for(let d=1;d<=6;d++){
+    let done=false
+    for(const idx of [last+d,first-d]){
+     if(idx<0||idx>=pool.length)continue
+     const t=pool[idx],why=need(r,t,select,count,available,stats.network)
+     const price=(count>1?'×'+count+'  ·  ':'')+totalPrice(r,t,count,stats.network)+' 金'
+     const markedCard=!drawer.choice&&positions.marked[drawer.slot]===t.name
+     const level=cardLevel(t,r)
+     const key=t.name+'|'+level+'|'+price+'|'+!!why+'|'+markedCard
+     if(ui.has('cards',key))continue
+     if(ui.prime('cards',key,0,0,width+2,h+5,grid.cols,grid.rows,ctx=>paintTrayCard(t,1,1,why,price,markedCard,level,ctx))){
+      animating=true;done=true;break
+     }
+    }
+    if(done)break
+   }
+  }
+  if(maxScroll>0){
+   const trackX=15,trackW=W-30,trackY=cardTop+h+4
+   const contentW=pool.length*col
+   const ratio=Math.max(0,Math.min(1,scrollX/maxScroll))
+   const over=scrollX<0?-scrollX:scrollX>maxScroll?scrollX-maxScroll:0
+   const thumbW=Math.max(32,trackW*(pageSpan/contentW)*Math.max(.55,1-over/180))
+   rect(trackX,trackY,trackW,2.5,'#142c3c',1.5)
+   rect(trackX+(trackW-thumbW)*ratio,trackY,thumbW,2.5,accents[tabId]+'bb',1.5)
+  }
   if(drawer.closing){hits=[];cardArea=null}
  }
  function notifyOrder(value,ok){
@@ -1374,6 +1472,7 @@ export function boot(api,frame,createScene,startup){
  }
  function draw(){
   ui.beginFrame(density)
+  animating=false
   cardArea=null
   hits=[]
   api.showField?.(page==='field'||page==='home'&&!homeFailed)
@@ -1392,6 +1491,7 @@ export function boot(api,frame,createScene,startup){
   else if(page==='field')field()
   else list()
   if(!drawer)ui.release('cards')
+  if(page!=='library')ui.release('archive')
   if(!fight||fight.refit){ui.release('overlay-sm');ui.release('overlay-md')}
   if(guide){
    hits=[];cardArea=null
@@ -1442,6 +1542,10 @@ export function boot(api,frame,createScene,startup){
     else toast(win?'第 '+p.run.stage+' 关已通过  ·  '+reward:'防守失败，已恢复战前布防')
    }
   }
+  if(pc.active&&cameraReady()){
+   const {right,forward,turn,zoom,active}=pc.axes()
+   if(active&&view.camera.nudge?.(right,forward,turn,zoom,(frameMs??16.6)/1000))dirty=true
+  }
   // Follow 60/90 Hz displays directly. On high-refresh displays divide
   // by two at rest, without the old 32 ms wall-clock rounding jitter.
   if(!entry&&page==='home'&&animating&&!guide&&frameMs<10&&now>=lastHome&&now-lastHome<11&&!message){
@@ -1449,7 +1553,7 @@ export function boot(api,frame,createScene,startup){
   }
   if(dirty||fight||message){dirty=false;draw()}
   if(guide){if(guide.animated)invalidate();return}
-  if((fight&&!paused&&!fight.draft&&!fight.reviewPerks)||message||(page==='field'||page==='home')&&animating)invalidate()
+  if((fight&&!paused&&!fight.draft&&!fight.reviewPerks)||message||(pc.active&&cameraReady())||(page==='field'||page==='home'||page==='library'||page==='intel')&&animating)invalidate()
   else if(page==='intel'&&intel?.defeating)invalidate()
   else if(page==='intel'&&intel?.playing&&!previewTimer){
    previewTimer=setTimeout(()=>{previewTimer=null;if(page==='intel'&&intel.playing)invalidate()},42)
@@ -1465,7 +1569,16 @@ export function boot(api,frame,createScene,startup){
  let grip=null
  function cancelPress(){
   if(grip){view?.camera?.stop();grip=null;invalidate()}
-  if(press){press=null;invalidate()}
+  if(press){
+   if(press.id==='card-swipe'&&press.dragged){
+    scrollTo(press.scroll,press.scroll.anchor,press.maxScroll,true)
+    if(press.source&&press.source===drawer){
+     const prevPage=pageFromScroll(press.scroll.pos,drawer.pages,press.maxScroll)
+     positions.pages[drawer.slot]=drawer.page=prevPage
+    }
+   }
+   press=null;invalidate()
+  }
  }
  function positionLogin(){
   if(!login||hidden)return
@@ -1475,7 +1588,11 @@ export function boot(api,frame,createScene,startup){
    {left:h-top-height*scale,top:left,width:height*scale,height:width*scale}:
    {left,top,width:width*scale,height:height*scale})
  }
- api.onWindowResize?.(()=>{cancelPress();ui.release();resize();positionLogin();hits=[];invalidate()})
+ api.onWindowResize?.(()=>{
+  cancelPress();pc.clear();ui.release();resize()
+  if(drawer)drawer.scrollReady=false
+  positionLogin();hits=[];invalidate()
+ })
  function spacing(touches){
   const a=touches[0],b=touches[1]
   return Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
@@ -1502,11 +1619,97 @@ export function boot(api,frame,createScene,startup){
  function cameraReady(){
   return !entry&&!guide&&page==='field'&&view?.camera&&!fight?.draft&&!fight?.reviewPerks&&!hidden&&!paused&&!drawer&&!ordersOpen&&!victory&&!fight?.finishing
  }
- api.onCameraWheel?.((event,delta)=>{
+ function handleWheel(event,delta){
+  if(hidden||login||entry||guide)return
+  if(cardArea&&!grip&&!press){
+   const [x,y]=point(event)
+   if(x>=cardArea.left&&x<=cardArea.right&&y>=cardArea.top&&y<=cardArea.bottom){
+    wheelScroll(cardArea.scroll,delta*(cardArea.axis==='x'?.85:1),cardArea.maxScroll)
+    invalidate();return
+   }
+  }
+  if(page==='intel'&&intel&&!grip&&!press){
+   const [x,y]=point(event)
+   const inspect=hits.find(a=>a.id==='inspect')
+   if(inspect&&x>=inspect.x&&x<inspect.x+inspect.w&&y>=inspect.y&&y<inspect.y+inspect.h){
+    intel.pinch(Math.exp(-Math.max(-300,Math.min(300,delta))*.0012))
+    invalidate();return
+   }
+  }
   if(!cameraReady()||grip||press)return
   const [x,y]=point(event)
   view.camera.wheel(x+fieldRect.x,y+fieldRect.y,delta);invalidate()
+ }
+ function handleCancel(allowPageExit){
+  if(hidden||login||entry)return
+  if(guide){guide=null;p.tutorialSeen=true;save();invalidate();return}
+  if(detail){detail=null;invalidate();return}
+  if(fight?.reviewPerks){resumeAugments();invalidate();return}
+  if(ordersOpen){ordersOpen=false;invalidate();return}
+  if(drawer){closeTray();invalidate();return}
+  if(moving>=0||removing){resetSelection();invalidate();return}
+  if(fight?.selected?.length){fight.selected=[];invalidate();return}
+  if(select!==-1){select=-1;invalidate();return}
+  if(!allowPageExit)return
+  if(page==='field'&&fight&&!fight.refit&&!fight.draft&&!fight.finishing&&!victory){pauseBattle();invalidate();return}
+  if(page!=='home'&&page!=='field'){go('home')}
+ }
+ const pc=desktopBridge(api,{
+  windowSize:()=>({w:rotated?h:w,h:rotated?w:h}),
+  onWheel:handleWheel,
+  onDragStart(touches){
+   if(!cameraReady()||grip||press&&press.id!=='command'&&press.id!=='plot'&&press.id!=='minimap')return
+   press=null
+   grip={first:touches[0].identifier,live:true}
+   steer(touches,true)
+  },
+  onDragMove(touches){
+   if(grip?.live&&cameraReady())steer(touches,false)
+  },
+  onDragEnd(){
+   if(!grip)return
+   if(grip.live){flushGrip();view.camera.end(Date.now())}
+   grip=null;invalidate()
+  },
+  onCancel:()=>handleCancel(false),
+  onHoldStart(key){
+   if(hidden||login||entry||guide)return
+   if(drawer&&(key==='left'||key==='right')){
+    turnTray(key==='right'?1:-1);invalidate();return
+   }
+   if(cameraReady()){audio.resume();invalidate()}
+  },
+  onKey(key){
+   if(hidden||login||entry)return
+   if(key==='escape'){handleCancel(true);return}
+   if(guide)return
+   if(key==='space'){
+    if(page==='field'&&fight&&!fight.refit&&!fight.draft&&!fight.reviewPerks&&!fight.finishing&&!victory&&!drawer){
+     pauseBattle();invalidate()
+    }
+    return
+   }
+   if(key==='1'||key==='2'){
+    if(page==='field'&&fight&&!fight.refit&&!paused&&!fight.draft&&!fight.reviewPerks&&!fight.finishing){
+     fight.speed=key==='2'?2:1;invalidate()
+    }
+    return
+   }
+   if(key==='r'||key==='h'||key==='home'){
+    if(cameraReady()){view.camera.reset();invalidate()}
+    return
+   }
+   if(key==='b'){
+    if(page==='field'&&!paused&&!victory&&!ordersOpen&&!fight?.draft&&!fight?.reviewPerks&&!fight?.finishing){
+     if(drawer)closeTray()
+     else{resetSelection();openDrawer(2)}
+     invalidate()
+    }
+   }
+  }
  })
+ api.onCameraWheel?.(handleWheel)
+ api.onBlur?.(()=>pc.clear())
  api.onTouchStart(e=>{
   if(hidden)return
   if(grip){
@@ -1521,6 +1724,7 @@ export function boot(api,frame,createScene,startup){
   if(press?.id==='inspect'&&e.touches.length===2){press.distance=spacing(e.touches);return}
   if(e.touches.length>1)return
   const t=e.touches[0]
+  if(t)pc.trackTouch(t)
   if(press||!t||hidden||!guide&&dirty&&!fight&&!message&&!animating&&!(page==='intel'&&intel?.playing))return
   const [x,y]=point(t)
   const btn=hits.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h)
@@ -1534,9 +1738,12 @@ export function boot(api,frame,createScene,startup){
   audio.resume()
   if(nativeCanvas&&btn?.action!==switchMusic)syncMusic()
   // Delay card actions until release, including the confirm row and card gaps.
-  if(cardArea&&api.onTouchEnd&&y>=cardArea.top&&y<=cardArea.bottom&&x>=cardArea.left&&x<=W){
-   press={id:'card-swipe',source:drawer,page,pages:cardArea.pages,pointer:t.identifier,start:x,top:y,offset:0,btn,inside:true}
-   if(btn?.id&&!btn.disabled)invalidate()
+  if(cardArea&&api.onTouchEnd&&y>=cardArea.top&&y<=cardArea.bottom&&x>=cardArea.left&&x<=cardArea.right){
+   const wasCoasting=Math.abs(cardArea.scroll.vel)>80
+   cardArea.scroll.vel=0;cardArea.scroll.target=null
+   press={id:'card-swipe',axis:cardArea.axis,scroll:cardArea.scroll,maxScroll:cardArea.maxScroll,
+    source:cardArea.source,page,pointer:t.identifier,startX:x,startY:y,btn:wasCoasting?null:btn,inside:true,dragged:false}
+   if(!wasCoasting&&btn?.id&&!btn.disabled)invalidate()
    return
   }
   if(!btn)return
@@ -1580,16 +1787,18 @@ export function boot(api,frame,createScene,startup){
   const t=tracked(e)
   if(!t)return
   if(press.id==='card-swipe'){
-   const [x,y]=point(t),delta=x-press.start
-   if(Math.hypot(delta,y-press.top)>9)press.dragged=true
+   const [x,y]=point(t),dx=x-press.startX,dy=y-press.startY
    if(!press.dragged){
-    const inside=!!press.btn&&armorHit(press.btn,x,y)
-    if(inside!==press.inside){press.inside=inside;invalidate()}
-    return
+    if(Math.hypot(dx,dy)>8){
+     press.dragged=true
+     startDrag(press.scroll,press.axis==='y'?press.startY:press.startX)
+    }else{
+     const inside=!!press.btn&&armorHit(press.btn,x,y)
+     if(inside!==press.inside){press.inside=inside;invalidate()}
+     return
+    }
    }
-   const current=press.source?.page??index
-   const edge=delta>0?current===0:current===press.pages-1
-   press.offset=Math.max(-80,Math.min(80,delta*(edge ? .14 : .65)))
+   moveDrag(press.scroll,press.axis==='y'?dy:dx,press.axis==='y'?y:x,press.maxScroll)
    invalidate();return
   }
   if(press.id==='inspect'){
@@ -1628,17 +1837,19 @@ export function boot(api,frame,createScene,startup){
   const t=tracked(e)
   if(!t)return
   if(press.id==='card-swipe'){
-   const {source,page:origin,start,top,dragged,btn,pages}=press
+   const {source,page:origin,startX,startY,dragged,btn,scroll,maxScroll,axis}=press
    press=null
-   const [x,y]=point(t),dx=x-start,dy=y-top
-   if(page===origin&&cardArea&&drawer===source){
-    if(Math.abs(dx)>=32&&Math.abs(dx)>Math.abs(dy)*1.25){
-     const dir=dx<0?1:-1
-     if(drawer)turnTray(dir)
-     else index=Math.max(0,Math.min(pages-1,index+dir))
-    }else if(!dragged&&Math.hypot(dx,dy)<=9&&btn&&armorHit(btn,x,y)){
-     audio.play('tap');btn.action(x,y)
-    }
+   const [x,y]=point(t),dx=x-startX,dy=y-startY
+   const primary=axis==='y'?dy:dx,cross=axis==='y'?dx:dy
+   if(dragged){
+    moveDrag(scroll,primary,axis==='y'?y:x,maxScroll)
+    endDrag(scroll,maxScroll)
+    if(drawer&&drawer===source&&Math.abs(primary)>=48)drawer.choice=null
+   }else if(page===origin&&drawer===source&&Math.abs(primary)>=24&&Math.abs(primary)>Math.abs(cross)*1.2){
+    if(drawer)turnTray(primary<0?1:-1)
+    else scrollTo(scroll,scroll.pos-Math.sign(primary)*260,maxScroll)
+   }else if(page===origin&&drawer===source&&Math.hypot(dx,dy)<=9&&btn&&armorHit(btn,x,y)){
+    audio.play('tap');btn.action(x,y)
    }
    invalidate();return
   }
@@ -1680,9 +1891,10 @@ export function boot(api,frame,createScene,startup){
   }
   invalidate()
  })
- api.onTouchCancel?.(cancelPress)
+ api.onTouchCancel?.(()=>{pc.clear();cancelPress()})
  api.onMemoryWarning?.(ui.suspend)
  api.onHide(()=>{
+  pc.clear()
   ui.release()
   login?.hide()
   if(page==='rank')account?.close()
@@ -1694,9 +1906,15 @@ export function boot(api,frame,createScene,startup){
   ui.resume()
   if(page==='rank'&&hidden)account?.open(account.mode,p,invalidate)
   else if(hidden)account?.resume(p)
-  view?.invalidate?.();audio.show();hidden=false;syncMusic()
+  view?.invalidate?.();audio.show();hidden=false
+  if(nativeCanvas)audio.resume()
+  syncMusic()
   positionLogin()
   generation++;previousStamp=undefined;last=Date.now();running=false;invalidate()
+ })
+ api.onAudioInterruptionEnd?.(()=>{
+  if(hidden)return
+  audio.show();audio.resume();syncMusic()
  })
  if(startup?.authenticate){
   const refresh=()=>{homeData=null;menu.reset();invalidate()}
@@ -1723,6 +1941,11 @@ export function boot(api,frame,createScene,startup){
    if(notice)toast(notice)
   },refresh)
   positionLogin()
+ }
+ if(startup){
+  // Paint the first home frame synchronously on handoff so WeChat/Web never swaps a blank buffer.
+  dirty=false;draw()
+  if(nativeCanvas&&!login){audio.resume();syncMusic()}
  }
  invalidate()
 }

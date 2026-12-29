@@ -15,7 +15,7 @@ const ground=[
  ['自行迫击炮','wheel','mortar',225,2,80,1.6,145,'机动范围火力，近身有盲区',{splash:175,minRange:30}],
  ['无人机发射车','truck','drone',245,3,52,1.2,194,'发射巡飞弹，优先攻击装甲',{armor:true}],
  ['防空导弹车','truck','missile',280,3,138,2.3,225,'远程导弹拦截密集机群',{target:'空中',splash:200}],
- ['装甲回收车','track','crane',185,3,0,0,0,'回收残骸，修复载具并增加战后缴获',{salvage:45,mechanic:15}],
+ ['装甲回收车','track','crane',185,3,0,0,0,'回收残骸，战后缴获提高 45%',{salvage:45}],
  ['电子战车','wheel','jammer',210,2,0,0,0,'敌军攻击间隔延长 18%',{delay:18}],
  ['架桥车','truck','bridge',190,3,0,0,0,'铺设通道，地面部队行军加速 18%',{mobility:18}],
  ['轻型侦察车','scout','sensor',120,2,11,.25,121,'高速侦察，全军射程提高 8%',{sight:8,pace:1.55}],
@@ -51,13 +51,15 @@ const future=[
  ['隐形轰炸机','stealth','bomb',420,2,285,3.45,128,'隐形避开雷达，投弹后暴露 2 秒',{level:3,role:'stealth',splash:345}],
  ['空中母舰','carrier','ion',650,4,90,.69,183,'自动释放两架舰载机独立索敌',{level:5,health:410,role:'carrier',target:'全域',splash:154}],
  ['维修蜂群','swarm','medical',120,1,0,0,0,'每秒修复附近最多三个受损目标',{level:2,role:'repair'}],
- ['诱饵机群','swarm','jammer',155,1,0,0,0,'吸引附近敌军火力，诱偏导弹',{level:3,role:'decoy'}],
- ['拦截蜂群','swarm','ion',220,1,0,0,0,'拦截飞行中的火箭和导弹，冷却 1.2 秒',{level:4,role:'shield'}],
- ['攻城蜂群','swarm','bomb',350,2,114,1.34,135,'附着地面装甲目标，令其承伤提高 30%',{level:5,role:'siege',armor:true}]
+ ['诱饵机群','swarm','jammer',155,1,0,0,0,'吸引附近敌军火力，诱偏导弹',{level:2,role:'decoy'}],
+ ['拦截蜂群','swarm','ion',220,1,0,0,0,'拦截飞行中的火箭和导弹，冷却 1.2 秒',{level:3,role:'shield'}],
+ ['攻城蜂群','swarm','bomb',350,2,114,1.34,135,'附着地面装甲目标，令其承伤提高 30%',{level:4,role:'siege',armor:true}]
 ]
+const retired=new Set(['侦察无人机','电子战机','侦察机','通信中继机','抢修车','轮式救护车','消防车','重型运输车','救援直升机','消防直升机','维修蜂群'])
 const chassis={track:12,wheel:14,amphib:14,truck:14,scout:11,hover:14,mech:12}
 const rotor=new Set(['heli','tilt','swarm'])
 export const fleet=[...ground,...aviation,...future].map(([name,hull,payload,cost,population,damage,period,range,info,traits],i)=>{
+ if(retired.has(name))return null
  const k=chassis[hull]??(rotor.has(hull)?13:16),flying=k===13||k===16
  const factory=hull==='swarm'?'无人机巢':flying?'机场':'战车工厂'
  const source=traits.level?factory:undefined
@@ -65,4 +67,4 @@ export const fleet=[...ground,...aviation,...future].map(([name,hull,payload,cos
   icon:k+5,sheet:i,zone:source||flying?0:Math.floor(i/6),
   target:damage?'地面':'支援',blast:!!traits.splash,health:180+population*115,
   pace:flying?1:k===12?.77:1,...traits}
-})
+}).filter(Boolean)

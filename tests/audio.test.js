@@ -120,10 +120,11 @@ test('home, battle and boss share one audible channel and resume the battle phra
  assert.deepEqual(log,['+home','-home','+battle','-battle','+boss','!boss','+battle'])
 })
 
-test('shared infantry rigs retain distinct weapon sounds',()=>{
- for(const [name,key] of Object.entries({机枪兵:'machine',步枪兵:'rifle',磁轨射手:'electric',迫击炮兵:'cannon',脉冲步兵:'laser',重装外骨骼兵:'plasma'})){
-  assert.equal(weaponCue({army:0,item:byName[name]}),key)
+test('shared infantry rigs and specialized weapons retain distinct weapon sounds',()=>{
+ for(const [name,key] of Object.entries({机枪兵:'machine',步枪兵:'rifle',磁轨射手:'electric',迫击炮兵:'mortar',脉冲步兵:'laser',重装外骨骼兵:'plasma',轰炸机:'bomb',自行高炮:'flak',战斗机:'gatling',火焰喷射塔:'flame',加特林炮塔:'gatling',轨道标定塔:'orbital'})){
+  assert.equal(weaponCue({army:0,item:byName[name]}),key,name)
  }
+ assert.equal(weaponCue({k:17}),'beast')
 })
 
 test('boss warning fires once before each boss, even when skipping the break',()=>{
@@ -183,4 +184,34 @@ test('overlapping gunfire softens while isolated shots retain full volume',()=>{
  for(time of [0,115,230,700])mixer.play('rifle')
  assert.ok(levels[0]>levels[1]&&levels[1]>levels[2])
  assert.equal(levels[3],levels[0])
+})
+
+test('WeChat audio disables mute-switch suppression, enables WebAudio SFX and retries on canplay',async()=>{
+ const {battleMusic}=await import('../mini/audio/music.js')
+ const options=[],created=[]
+ const api={
+  setInnerAudioOption:o=>options.push(o),
+  createInnerAudioContext(cfg){
+   const node={cfg,plays:0,paused:true,onEnded(f){this.ended=f},onError(f){this.err=f},
+    onPlay(f){this.played=f},onCanplay(f){this.canplay=f},
+    play(){this.plays++},pause(){this.paused=true},stop(){this.paused=true}}
+   created.push(node)
+   return node
+  }
+ }
+ const music=battleMusic(api)
+ music.play('home')
+ assert.equal(created[0].obeyMuteSwitch,false)
+ assert.equal(created[0].plays,1)
+ created[0].canplay()
+ assert.equal(created[0].plays,2)
+ const mixer=createMixer(api,true,()=>1000)
+ mixer.resume()
+ mixer.play('tap')
+ assert.deepEqual(created[1].cfg,{useWebAudioImplement:true})
+ assert.equal(created[1].obeyMuteSwitch,false)
+ assert.equal(created[1].plays,1)
+ created[1].canplay()
+ assert.equal(created[1].plays,2)
+ assert.ok(options.some(o=>o.obeyMuteSwitch===false&&o.mixWithOther===true))
 })

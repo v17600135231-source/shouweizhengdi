@@ -15,7 +15,7 @@ function valid(m,zone){
   list(w[0],x=>Number.isInteger(x)&&x>=0&&x<8)&&list(w[1],k=>Number.isInteger(k)&&([6,8,9,10,11,12,13,14,16].includes(k)||invader[k])))
 }
 // Legacy ids are only used here, before any facility lookup or roster rebuild.
-const retired=new Set(['generator','battery','backup','substation','fusion','发电站','蓄能站','备用机房','变电站','聚变电站'])
+const retired=new Set(['generator','battery','backup','substation','fusion','发电站','蓄能站','备用机房','变电站','聚变电站','repair','hospital','fire','nano','维修站','战地医院','消防站','纳米修复厂'])
 export function migrateBuildings(p){
  const r=p.run
  let changed=false

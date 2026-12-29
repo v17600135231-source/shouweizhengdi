@@ -12,8 +12,8 @@ export const lines={
  兵工厂:'脉冲步兵 磁轨射手 相位突击兵 重装外骨骼兵',
  战车工厂:'悬浮侦察车 磁轨坦克 棱镜战车 堡垒机甲',
  机场:'离子截击机 隐形轰炸机 航空浮台 空中母舰',
- 训练中心:'护盾卫士 纳米医疗兵 重力控制兵 蜂群指挥官',
- 无人机巢:'维修蜂群 诱饵机群 拦截蜂群 攻城蜂群',
+ 训练中心:'护盾卫士 重力控制兵 蜂群指挥官',
+ 无人机巢:'诱饵机群 拦截蜂群 攻城蜂群',
  雷达站:defenses.filter(d=>d.level).map(d=>d.name).join(' ')
 }
 const lab='科技实验室'
@@ -67,13 +67,12 @@ const advancedInfantry={
  相位突击兵:{damage:42,period:.55,range:111,health:205,target:'地面',blast:true,splash:132,pace:1.25,info:'高速突进 · 近距小范围压制'},
  重装外骨骼兵:{damage:144,period:1.6,range:138,health:355,target:'地面',blast:true,pace:.8,info:'重甲慢行 · 范围轰击'},
  护盾卫士:{damage:28,period:.62,range:101,guard:395,target:'地面',info:'高防护 · 分担附近设施受到的伤害'},
- 纳米医疗兵:{heal:true,info:'每秒修复基地 14 点'},
  重力控制兵:{slow:true,info:'来敌减速 25% · 不叠加'},
  蜂群指挥官:{boost:true,info:'全军伤害增加 20% · 不叠加'}
 }
 for(const [source,icons,costs] of [
  ['兵工厂',[11,12,13,15],[110,160,210,330]],
- ['训练中心',[15,11,14,13],[135,170,230,310]],
+ ['训练中心',[15,14,13],[135,230,310]],
 ]){
  lines[source].split(' ').forEach((name,j)=>{
   const stats=advancedInfantry[name]

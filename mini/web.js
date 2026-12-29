@@ -17,9 +17,10 @@ document.body.append(screen)
 const safe=document.body
 safe.style.cssText='position:fixed;margin:0;background:#0c1b25;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
 
-const pointers=new Map()
+const pointers=new Map(),callbacks={}
 // Reuse the two-finger controller for mouse drags without emitting a left click.
-let drag=null
+// Quick right-click (no drag) triggers contextual cancel instead of rotating.
+let drag=null,rightClick=null
 function pair(event){
  const turn=drag.rotate?(event.clientX-drag.x)*.007:0
  const x=drag.rotate?drag.x:event.clientX,y=drag.rotate?drag.y:event.clientY
@@ -27,16 +28,33 @@ function pair(event){
 }
 screen.addEventListener('contextmenu',e=>e.preventDefault())
 function pointer(type,cb){
+ callbacks[type]=cb
  screen.addEventListener(type,event=>{
   if(type==='pointerdown')screen.setPointerCapture(event.pointerId)
   else if(!pointers.has(event.pointerId))return
   if(event.pointerType==='mouse'&&(drag||type==='pointerdown'&&event.button!==0)){
    event.preventDefault()
-   if(type==='pointerdown')drag={x:event.clientX,y:event.clientY,rotate:event.button===2}
-   if(type==='pointerup'||type==='pointercancel')drag=null
-   else pointers.set(event.pointerId,event)
-   if(!drag)pointers.delete(event.pointerId)
-   cb({touches:drag?pair(event):[],changedTouches:[]})
+   if(type==='pointerdown'){
+    drag={x:event.clientX,y:event.clientY,rotate:event.button===2,moved:event.button!==2}
+    pointers.set(event.pointerId,event)
+    if(drag.moved)cb({touches:pair(event),changedTouches:[]})
+    return
+   }
+   if(type==='pointermove'){
+    pointers.set(event.pointerId,event)
+    if(!drag.moved){
+     if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<=5)return
+     drag.moved=true
+     callbacks.pointerdown?.({touches:pair({clientX:drag.x,clientY:drag.y}),changedTouches:[]})
+    }
+    cb({touches:pair(event),changedTouches:[]})
+    return
+   }
+   const active=drag
+   drag=null
+   pointers.delete(event.pointerId)
+   if(active.moved)cb({touches:[],changedTouches:[]})
+   else if(active.rotate&&type==='pointerup')rightClick?.()
    return
   }
   const touch={clientX:event.clientX,clientY:event.clientY,identifier:event.pointerId}
@@ -61,6 +79,14 @@ launch({
  offWindowResize:cb=>window.removeEventListener('resize',cb),
  onRetry:cb=>screen.addEventListener('pointerdown',cb),
  offRetry:cb=>screen.removeEventListener('pointerdown',cb),
+ isDesktop:!window.matchMedia?.('(pointer: coarse)')?.matches,
+ onRightClick:cb=>{rightClick=cb},
+ onKeyDown:cb=>window.addEventListener('keydown',event=>{
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code))event.preventDefault()
+  cb(event)
+ }),
+ onKeyUp:cb=>window.addEventListener('keyup',cb),
+ onBlur:cb=>window.addEventListener('blur',cb),
  onCameraWheel:cb=>screen.addEventListener('wheel',event=>{
   event.preventDefault()
   cb(event,event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?innerHeight:1))

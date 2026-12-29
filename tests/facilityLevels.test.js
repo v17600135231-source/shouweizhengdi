@@ -10,7 +10,7 @@ import {outpost} from '../battle/defense.js'
 import {map} from '../battle/map.js'
 
 test('all built-ins retain damage, paid costs and local levels through save and battle',()=>{
- for(const id of models){
+ for(const id of catalog.ids.keys()){
   const d=catalog.ids.get(id),p=fresh()
   enter(p,0)
   const r=p.run

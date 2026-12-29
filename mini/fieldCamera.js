@@ -74,6 +74,29 @@ export function fieldCamera(world){
   stop()
   x=tx;z=tz;dirty=true
  }
+ // Smooth keyboard pan/rotate/zoom in screen-aligned coordinates for PC play.
+ function nudge(right,forward,turn,zoom,dt){
+  if(!right&&!forward&&!turn&&!zoom)return false
+  dt=clamp(dt>0?dt:1/60,.001,.065)
+  stop()
+  if(right||forward){
+   const len=Math.hypot(right,forward)
+   const rx=right/len,fz=forward/len
+   const step=distance*.62*dt
+   const sin=Math.sin(angle),cos=Math.cos(angle)
+   let nx=x+(cos*rx-sin*fz)*step,nz=z+(-sin*rx-cos*fz)*step
+   const radius=Math.hypot(nx-mid,nz)
+   if(radius>limit){
+    const factor=limit/radius
+    nx=mid+(nx-mid)*factor;nz*=factor
+   }
+   x=nx;z=nz
+  }
+  if(turn)angle=heading=wrap(angle+turn*1.45*dt)
+  if(zoom)distance=range=clamp(distance*Math.exp(zoom*1.15*dt),near,far)
+  dirty=true
+  return true
+ }
  function update(ms,resized){
   if(!dirty&&!resized)return false
   const dt=clamp(ms>0?ms/1000:1/60,.001,.065)
@@ -124,5 +147,5 @@ export function fieldCamera(world){
   return dirty
  }
  function bounds(radius){pin.limit=limit=radius;dirty=true}
- return {bounds,begin,move,end,wheel,reset,focus,stop,update,pose:()=>({x,z,angle,distance,pitch:elevation(distance)}),get x(){return x},get z(){return z},get range(){return range},get moving(){return dirty},get touching(){return active}}
+ return {bounds,begin,move,end,wheel,nudge,reset,focus,stop,update,pose:()=>({x,z,angle,distance,pitch:elevation(distance)}),get x(){return x},get z(){return z},get range(){return range},get moving(){return dirty},get touching(){return active}}
 }

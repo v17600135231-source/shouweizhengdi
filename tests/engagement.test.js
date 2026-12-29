@@ -67,14 +67,15 @@ test('ground casualty releases population and keeps following flight and selecti
  assert.deepEqual(b.r.army,['坦克'])
  assert.equal(b.fallen.find(v=>v.ally&&v.k===16).spec,byName['战斗机'])
 })
-test('medical support restores wounds, never revives casualties',()=>{
- const b=setup('医疗兵','步枪兵','维修兵','坦克')
- const [,u,,v]=b.units
- b.impact(u,40);b.impact(v,50)
- supportTick(b,true)
- assert.equal(u.hp,u.max-26)
- assert.equal(v.hp,v.max-24)
- b.impact(u,500);supportTick(b,true)
+test('support auras stay active only while alive and never revive casualties',()=>{
+ const b=setup('弹药兵','步枪兵','坦克')
+ const [ammo,u]=b.units
+ supportTick(b)
+ assert.equal(b.support.reload,12)
+ b.impact(ammo,500);supportTick(b)
+ assert.equal(ammo.hp,0)
+ assert.equal(b.support.reload,0)
+ b.impact(u,500);supportTick(b)
  assert.equal(u.hp,0)
 })
 test('destroyed loaner does not remove the next reinforcement on settlement',()=>{

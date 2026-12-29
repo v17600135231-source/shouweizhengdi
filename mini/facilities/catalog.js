@@ -5,6 +5,7 @@ import operations from './operations.json' with {type:'json'}
 
 // Model slots double as indexes in the baked sprite sheet. Append, never reorder.
 export const models=buildings.map(d=>d.model)
+const retired=new Set(['repair','hospital','fire','nano'])
 const effects=new Set('income repair range flightRate coreRate supply salvage heal infantry infantryDiscount vehicle vehicleDiscount rotor airDiscount march rescue flightRange groundRange towerRange antiArmor slowGround shield nano swarm vehicleRate flight towerRate'.split(' '))
 const blueprints=new Set('lab training barracks radar hive airport factory'.split(' '))
 const fields=new Set('id name cost hp limit unlock model info effects neighbor requires zones sounds slot'.split(' '))
@@ -14,7 +15,10 @@ export function compileFacilities(pack=operations){
  if(!object(pack)||Object.keys(pack).some(k=>!['version','buildings','revision'].includes(k))||pack?.version!==1||!Array.isArray(pack.buildings)||pack.buildings.length>128)throw Error('建筑配置版本或条数错误')
  if(pack.revision!==undefined&&!integer(pack.revision,1,2147483647))throw Error('建筑配置 revision 无效')
  const ids=new Map(),names=new Map()
- for(const entry of [...buildings,...pack.buildings]){
+ const all=[...buildings,...pack.buildings]
+ for(let idx=0;idx<all.length;idx++){
+  const entry=all[idx]
+  if(idx<buildings.length&&retired.has(entry?.id))continue
   if(!object(entry))throw Error('建筑条目无效')
   const {id,name,model,info,unlock:u,effects:fx,zones}=entry
   function check(ok,key){if(!ok)throw Error('建筑 '+id+' 配置错误 · '+key)}
@@ -42,7 +46,7 @@ export function compileFacilities(pack=operations){
    const max=['repair','rescue','heal','income'].includes(key)?1000:80
    check(effects.has(key)&&integer(v,1,max),key)
   }
-  if(ids.size>=buildings.length){
+  if(idx>=buildings.length){
    check(!('slot' in entry),'slot')
    check(Object.keys(fx).length>0,'建筑没有可用效果')
    check(!fx.income,'持续金币只允许主基地和矿场')

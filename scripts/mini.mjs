@@ -28,6 +28,7 @@ for(const [folder,api,env] of [['wechat','wx','WX_APPID'],['douyin','tt','TT_APP
  writeFileSync(file,JSON.stringify({compileType:'game',setting:{es6:true},...config,projectname:gameName,...(wx?{cloudfunctionRoot:"cloudfunctions/"}:{}),appid},null,2))
  const game={deviceOrientation:'landscape'}
  if(wx){
+  game.resizable=true
   game.openDataContext='openData'
   await build({stdin:{contents:"import {friends} from './mini/wechat/friends.js';friends(wx)",resolveDir:process.cwd()},
    bundle:true,minify:true,platform:'neutral',target:'es2018',outfile:dir+'/openData/index.js'})

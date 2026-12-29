@@ -1,5 +1,6 @@
 // Each specialist uses an existing soldier rig and weapon. Numeric overrides are
 // per class, never per recruited instance. zone counts completed campaigns.
+const retiredSpecialists=new Set(['医疗兵','工兵','救护兵','维修兵','战地消防组','搜救组'])
 export const specialists=[
  ['侦察兵',6,75,9,.4,126,'全军射程提高 6%',{sight:6}],
  ['医疗兵',6,90,0,0,0,'每秒恢复一名步兵的生命和防护',{medic:14}],
@@ -27,17 +28,17 @@ export const specialists=[
  ['搜救组',6,85,0,0,0,'每秒恢复主基地耐久',{rescue:9}],
  ['信号保障组',6,95,9,.56,99,'主塔与防御设施射速提高 14%',{towerSpeed:14}],
  ['山地步兵',7,105,56,1.5,158,'远距射击，行军较慢',{pace:.9}]
-].map(([name,k,cost,damage,period,range,info,traits],i)=>({
+].map(([name,k,cost,damage,period,range,info,traits],i)=>retiredSpecialists.has(name)?null:({
  name,icon:k+5,group:2,specialist:true,cost,damage,period,range,info,factory:'兵工厂',
  zone:i>=18?1:1+Math.floor(i/6),population:i>=18?2:1,target:'地面',...traits
-}))
+})).filter(Boolean)
 
 export const supportKeys=['sight','towerSpeed','reload','jamAir','cover','fog','delay','observer','convoy','mobility','salvage','barrier']
 export function supportState(){
  return Object.fromEntries(supportKeys.map(key=>[key,0]))
 }
 const auras=new WeakMap()
-export function supportTick(b,tick){
+export function supportTick(b){
  const fx=b.support
  for(const key of supportKeys)fx[key]=0
  for(const u of b.units){
@@ -49,25 +50,6 @@ export function supportTick(b,tick){
    auras.set(w,keys)
   }
   for(const key of keys)fx[key]=Math.max(fx[key],w[key]*(key==='fog'?1:u.strength))
-  if(!tick)continue
-  if(w.medic||w.mechanic){
-   let pick
-   for(const v of b.units){
-    if(!v.guardMax||v.deploying||v.hp<=0||v.guard>=v.guardMax&&v.hp>=v.max||(v.item.group===2)!==!!w.medic)continue
-    if(!pick||Math.min(v.hp/v.max,v.guard/v.guardMax)<Math.min(pick.hp/pick.max,pick.guard/pick.guardMax))pick=v
-   }
-   if(pick){
-    const amount=Math.round((w.medic||w.mechanic)*u.strength)
-    pick.hp=Math.min(pick.max,pick.hp+amount)
-    pick.guard=Math.min(pick.guardMax,pick.guard+amount)
-   }
-  }
-  if(w.repair||w.emergency){
-   let pick
-   for(const t of b.targets)if(t.site!=null&&t.hp>0&&t.hp<t.max*(w.emergency ? .5 : 1)&&
-    (!pick||t.hp/t.max<pick.hp/pick.max))pick=t
-   if(pick)pick.hp=Math.min(pick.max,pick.hp+Math.round((w.repair||w.emergency)*u.strength))
-  }
  }
 }
 

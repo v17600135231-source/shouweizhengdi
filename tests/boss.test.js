@@ -113,8 +113,8 @@ test('boss rigs remove armor and keep transforms finite at both detail levels',(
  }
 })
 test('living bosses continuously maintain bounded summoned escorts and stop on death',()=>{
- assert.deepEqual(bossEscortConfig(0,false),{cap:5,batch:2,interval:3.6})
- assert.deepEqual(bossEscortConfig(0,true),{cap:7,batch:2,interval:3.6})
+ assert.deepEqual(bossEscortConfig(0,false),{cap:5,batch:2,interval:4.2})
+ assert.deepEqual(bossEscortConfig(0,true),{cap:7,batch:2,interval:4.2})
  assert.deepEqual(bossEscortConfig(10,false),{cap:8,batch:2,interval:2.8})
  assert.deepEqual(bossEscortConfig(10,true),{cap:12,batch:3,interval:2.8})
  assert.deepEqual(bossEscortConfig(40,false),{cap:12,batch:3,interval:2.2})
@@ -124,7 +124,7 @@ test('living bosses continuously maintain bounded summoned escorts and stop on d
  startBoss(b,boss,true)
  b.enemies.push(boss)
  const roster=[6,8,22,10,6]
- for(let t=3;t<=30;t+=4){
+ for(let t=3;t<=35;t+=5){
   b.time=t
   bossEscort(b,boss,roster,1.2,false,9)
  }
@@ -133,12 +133,12 @@ test('living bosses continuously maintain bounded summoned escorts and stop on d
  assert.ok(mobs.every(q=>q.summoned&&q.hp>0&&q.k!==10))
  // Clearing minions while the boss lives refills up to the cap again.
  b.enemies.length=1
- b.time=35
+ b.time=42
  bossEscort(b,boss,roster,1.2,false,9)
  assert.equal(b.enemies.length,3)
  // Killing the boss stops further reinforcement immediately.
  boss.hp=0
- b.time=40
+ b.time=50
  bossEscort(b,boss,roster,1.2,false,9)
  assert.equal(b.enemies.length,3)
 })

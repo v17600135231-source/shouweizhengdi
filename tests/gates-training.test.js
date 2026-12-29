@@ -16,7 +16,7 @@ function setup(sandbox=true){
 }
 test('all infantry classes share upgrades across deployments, without stacking refreshes or modifying models',()=>{
  const troops=items.filter(t=>t.group===2)
- assert.equal(troops.length,40)
+ assert.equal(troops.length,33)
  for(const t of troops){
   const p=setup(),icon=t.icon
   assert.ok(deploy(p.run,t,null,3),t.name)
@@ -38,7 +38,6 @@ test('all infantry classes share upgrades across deployments, without stacking r
   assert.equal(b.trainClass(byName['坦克']),false)
   b.r.hp-=200
   b.step(1)
-  if(t.heal)assert.equal(b.r.hp,3200-200+3*26)
   b.won=true
   settle(p,b)
   assert.equal(p.run.stage,1)
@@ -104,19 +103,20 @@ test('squad population limits are atomic, including the last free slot',()=>{
  assert.ok(deploy(r,byName['蜂群指挥官']))
  assert.equal(deploy(r,byName['步枪兵']),false)
 })
-test('support upgrades repair allied protection, fix facilities and preserve damage across refresh',()=>{
+test('support upgrades scale active specialist auras and preserve damage across refresh',()=>{
  const {run:r}=setup()
  acquire(r,1);deploy(r,byName['矿场'],1)
- r.army=['医疗兵','步枪兵','维修兵','坦克','工兵','弹药兵','烟幕兵']
+ r.army=['侦察兵','步枪兵','通信兵','电子战兵','弹药兵','烟幕兵']
  const b=battle(r)
- b.units[1].guard=0
- b.units[3].guard=8
+ b.units[1].guard=12
  b.targets[1].hp-=100
- for(const name of ['医疗兵','维修兵','工兵','弹药兵'])assert.ok(b.trainClass(byName[name]))
+ for(const name of ['侦察兵','通信兵','电子战兵','弹药兵'])assert.ok(b.trainClass(byName[name]))
  b.step(1)
- assert.equal(b.units[1].guard,16)
- assert.equal(b.units[3].guard,38)
- assert.equal(b.targets[1].hp,b.targets[1].max-86)
+ assert.equal(b.units[1].guard,12)
+ assert.equal(b.targets[1].hp,b.targets[1].max-100)
+ assert.ok(Math.abs(b.support.sight-6.9)<.01)
+ assert.ok(Math.abs(b.support.towerSpeed-11.5)<.01)
+ assert.ok(Math.abs(b.support.delay-13.8)<.01)
  assert.ok(Math.abs(b.support.reload-13.8)<.01)
  assert.equal(b.support.cover,12)
 })

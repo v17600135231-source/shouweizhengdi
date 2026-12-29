@@ -1,5 +1,6 @@
 {
   "deviceOrientation": "landscape",
+  "resizable": true,
   "openDataContext": "openData",
   "subpackages": [
     {

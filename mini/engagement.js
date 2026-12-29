@@ -101,7 +101,7 @@ export function defender(e,b,building,range,radius){
    // Finish a nearby wounded defender. Raiders and marksmen disrupt support
    // crews instead of chasing another tank when the front line is exposed.
    if(d<=range)bonus+=Math.max(0,.6-u.hp/u.max)*26
-   if((ambush||sniper(e.k))&&(u.item.medic||u.item.mechanic||u.item.boost||u.item.repair))bonus+=24
+   if((ambush||sniper(e.k))&&u.item.boost)bonus+=24
    if(gunner(e.k)&&!armor)bonus+=25+Math.min(24,crowd(b,u,true)*8)
    if(sniper(e.k))bonus+=Math.min(42,(u.item.range||0)*.12+(u.item.damage||0)*.18)
    if((e.k===9||e.k===12||e.k===35)&&armor)bonus+=42

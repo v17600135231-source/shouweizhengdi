@@ -160,50 +160,18 @@ export function airOps(b,planes){
     if(score>best){best=score;pick=e}
    }
    if(pick)pick.mark=b.time+2
-  }else if(role==='supply'||role==='rescue'){
+  }else if(role==='supply'){
    if(u.readyAt>b.time)return
-   const rescue=role==='rescue'
-   for(let n=0;n<(rescue?1:2);n++){
+   for(let n=0;n<2;n++){
     let pick
     for(const v of b.units){
-     if(!ground(v))continue
-     if(rescue){
-      if(v.item.group===2&&v.hp>0&&Math.min(v.hp/v.max,v.guard/v.guardMax)<=.2&&(!pick||Math.min(v.hp/v.max,v.guard/v.guardMax)<Math.min(pick.hp/pick.max,pick.guard/pick.guardMax)))pick=v
-     }else if(v.item.damage&&v.cd>.2&&(!pick||v.cd>pick.cd))pick=v
+     if(ground(v)&&v.item.damage&&v.cd>.2&&(!pick||v.cd>pick.cd))pick=v
     }
     if(!pick)break
-    if(rescue){
-     pick.guard=Math.min(pick.guardMax,pick.guard+Math.ceil(pick.guardMax*.65))
-     pick.hp=Math.min(pick.max,pick.hp+Math.ceil(pick.max*.65))
-    }
-    else pick.cd=0
-    u.readyAt=b.time+(rescue?5:3);pulse(pick,'supply')
-   }
-  }else if(role==='fire'){
-   let pick
-   for(const t of b.targets){
-    if(t.hp<=0)continue
-    if(t.burning>b.time){pick=t;break}
-    if(t.hp<t.max&&(!pick||t.hp/t.max<pick.hp/pick.max))pick=t
-   }
-   if(pick){pick.burning=0;restore(pick,48)}
-  }else if(role==='repair'){
-   let remaining=3
-   for(const t of b.targets)if(t.hp>0&&t.hp<t.max&&dist(t,u)<=125**2){
-    restore(t,18)
-    if(!--remaining)return
-   }
-   for(const v of b.units)if(ground(v)&&v.hp>0&&(v.guard<v.guardMax||v.hp<v.max)&&dist(v,u)<=125**2){
-    v.hp=Math.min(v.max,v.hp+24)
-    v.guard=Math.min(v.guardMax,v.guard+24);pulse(v,'supply')
-    if(!--remaining)break
+    pick.cd=0
+    u.readyAt=b.time+3;pulse(pick,'supply')
    }
   }
- }
- function restore(t,amount){
-  t.hp=Math.min(t.max,t.hp+amount)
-  if(t.site==null)b.r.hp=t.hp
-  pulse(t,'supply')
  }
  function updateHelpers(scan){
   for(let i=helpers.active.length-1;i>=0;i--){

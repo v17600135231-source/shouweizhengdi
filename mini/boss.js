@@ -52,7 +52,7 @@ export function bossTick(b,e,dt){
 const fallbackEscorts=[6,8]
 export function bossEscortConfig(zone,finalBoss,endless=false,wave=0){
  const tier=endless?Math.max(zone,wave*2):zone
- if(tier<5)return {cap:finalBoss?7:5,batch:2,interval:3.6}
+ if(tier<5)return {cap:finalBoss?7:5,batch:2,interval:4.2}
  if(tier<30)return {cap:finalBoss?12:8,batch:finalBoss?3:2,interval:2.8}
  return {cap:finalBoss?18:12,batch:finalBoss?4:3,interval:2.2}
 }
@@ -75,7 +75,7 @@ export function bossEscort(b,e,list,durability,endless,wave,entryPlanes){
   e.escortPool=pool.length?pool:fallbackEscorts
  }
  const pool=e.escortPool
- const scale=durability*(endless?1+.06*wave+.0015*wave*wave:1)*.55
+ const scale=durability*(endless?1+.06*wave+.0015*wave*wave:1)*.48
  const d=Math.max(b.area?.spawn??220,(e.d||201)+22)
  e.escortCursor??=0
  for(let i=0;i<room;i++){

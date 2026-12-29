@@ -2,17 +2,30 @@
 export function battleMusic(api){
  const players=new Map()
  let current=null,playing=false,version=0
+ function configureOption(){
+  try{api.setInnerAudioOption?.({obeyMuteSwitch:false,mixWithOther:true})}catch{}
+ }
  function player(track){
   if(players.has(track))return players.get(track)
   const path='sfx/'+track+'.mp3'
-  const volume=track==='home'?.24:.28
+  const volume=track==='home'?.42:.48
   let node
   if(api.createMusic)node=api.createMusic(path,volume)
   else{
+   configureOption()
    node=api.createInnerAudioContext()
+   node.obeyMuteSwitch=false
    node.loop=true
    node.volume=volume
-   node.onError?.(()=>{
+   // WeChat mobile can drop a synchronous play() called right after assigning src.
+   // Retry cleanly once the native file handle reports canplay.
+   node.onCanplay?.(()=>{
+    if(current===node&&playing&&node.paused!==false){
+     try{node.play()}catch{}
+    }
+   })
+   node.onError?.(err=>{
+    console.warn('背景音乐播放失败',path,err)
     if(players.get(track)!==node)return
     if(current===node){current=null;playing=false}
     players.delete(track)

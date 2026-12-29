@@ -43,7 +43,7 @@ with sync_playwright() as pw:
  const buildings=items.filter(t=>t.facility)
  r.land=r.land.map((_,i)=>({name:buildings[i%buildings.length].name,level:5}))
  r.squadIssued=true;r.tier=4
- r.army=['步枪兵','防空兵','机枪兵','火箭兵','狙击兵','防爆兵','坦克','武装吉普','装甲车','火箭炮车','堡垒机甲','雷达车','对地攻击机','直升机','战斗机','轰炸机','空中母舰','隐形轰炸机','倾转旋翼机','拦截蜂群','截击机','侦察机','海上巡逻机','电子战机']
+ r.army=['步枪兵','防空兵','机枪兵','火箭兵','狙击兵','防爆兵','坦克','武装吉普','装甲车','火箭炮车','堡垒机甲','雷达车','对地攻击机','直升机','战斗机','轰炸机','空中母舰','隐形轰炸机','倾转旋翼机','拦截蜂群','截击机','攻城蜂群','海上巡逻机','诱饵机群']
  if(deploy)r.army.length=14
  if(towers){
   const defs=items.filter(t=>t.defense)

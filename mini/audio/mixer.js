@@ -1,21 +1,38 @@
 import {cues,knownCue} from './sounds.js'
 
 function nativeVoice(api){
- const node=api.createInnerAudioContext()
- let finish=null,last=''
- const end=()=>{finish?.();finish=null}
+ const node=api.createInnerAudioContext({useWebAudioImplement:true})
+ node.obeyMuteSwitch=false
+ let finish=null,last='',pending=false
+ const end=()=>{pending=false;finish?.();finish=null}
  node.onEnded(end)
- node.onError(()=>{last='';end()})
+ node.onPlay?.(()=>{pending=false})
+ node.onCanplay?.(()=>{
+  if(pending&&finish){
+   pending=false
+   try{node.play()}catch{last='';end()}
+  }
+ })
+ node.onError(err=>{console.warn('音效播放失败',last,err);last='';end()})
  return {
-  stop(){finish=null;node.stop()},
+  stop(){pending=false;finish=null;node.stop()},
   start(key,volume,done){
    node.volume=volume
    finish=done
    try{
-    if(key!==last){last=key;node.src='sfx/'+key+'.mp3'}
-    else node.seek?.(0)
-    if(finish)node.play()
-   }catch(error){last='';finish=null;throw error}
+    if(key!==last){
+     last=key;pending=true
+     node.src='sfx/'+key+'.mp3'
+    }else{
+     pending=false
+     node.seek?.(0)
+    }
+    if(finish){
+     const res=node.play()
+     if(!pending||node.paused===false)pending=false
+     res?.catch?.(()=>{})
+    }
+   }catch(error){last='';pending=false;finish=null;throw error}
   }
  }
 }
@@ -25,7 +42,10 @@ export function createMixer(api,enabled=true,now=Date.now){
  const available=!!(api.createAudioVoice||api.createInnerAudioContext)
  function resume(){
   if(hidden||!enabled||!available)return
-  try{api.unlockAudio?.();armed=true}catch{}
+  try{
+   api.setInnerAudioOption?.({obeyMuteSwitch:false,mixWithOther:true})
+   api.unlockAudio?.();armed=true
+  }catch{}
  }
  function stop(){
   for(const slot of pool){

@@ -86,13 +86,54 @@ export function uiCache(create,screen,target,origin,budget=8*1024*1024){
   }
   paint(target)
  }
- return {draw,release,get bytes(){return bytes},
+ function has(name,key){
+  return !!sheets.get(name)?.slots.has(key)
+ }
+ function prime(name,key,x,y,width,height,cols,rows,paint){
+  if(disabled||lowMemory)return false
+  const w=Math.ceil(width*d)+2,h=Math.ceil(height*d)+2
+  const sheet=sheets.get(name)
+  if(!sheet||sheet.w!==w||sheet.h!==h||sheet.cols!==cols||sheet.rows!==rows)return false
+  const {ctx,slots}=sheet
+  if(slots.has(key))return false
+  let slot
+  if(slots.size<cols*rows){
+   slot={sx:(slots.size%cols)*w+1,sy:Math.floor(slots.size/cols)*h+1}
+  }else{
+   for(const candidate of slots.values()){
+    if(!slot||candidate.frame<slot.frame)slot=candidate
+   }
+   if(!slot||slot.frame>=frame-1)return false
+   slots.delete(slot.key)
+  }
+  const {sx,sy}=slot
+  ctx.save()
+  try{
+   ctx.setTransform(1,0,0,1,0,0)
+   ctx.clearRect(sx-1,sy-1,w,h)
+   ctx.beginPath();ctx.rect(sx,sy,w-2,h-2);ctx.clip()
+   ctx.setTransform(d,0,0,d,sx-x*d,sy-y*d)
+   paint(ctx)
+  }catch{
+   disabled=true
+   release()
+   return false
+  }finally{ctx.restore()}
+  slot.key=key
+  slot.frame=frame-1
+  slots.set(key,slot)
+  return true
+ }
+ return {draw,has,prime,release,get bytes(){return bytes},
   suspend(){lowMemory=true;release()},
   resume(){lowMemory=false},
   beginFrame(density){
    if(density!==d){release();d=density}
    frame++
   },
-  reset(){for(const sheet of sheets.values())sheet.slots.clear()}
+  reset(names){
+   if(!names){for(const sheet of sheets.values())sheet.slots.clear();return}
+   for(const name of names)sheets.get(name)?.slots.clear()
+  }
  }
 }

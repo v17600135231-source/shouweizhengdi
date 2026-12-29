@@ -1,4 +1,5 @@
 // One decoded buffer per sound, shared across the six mixer slots.
+const varied=new Set(['rifle','machine','gatling','flak','sniper','cannon','mortar','rocket','blast','laser','electric','plasma','flame','bomb','beast'])
 export function browserAudio(){
  const cache=new Map()
  let context
@@ -40,7 +41,9 @@ export function browserAudio(){
       if(token!==version)return
       const source=context.createBufferSource()
       current=source
-      source.buffer=data;source.connect(gain);gain.gain.value=volume
+      source.buffer=data
+      if(varied.has(key))source.playbackRate.value=.95+Math.random()*.1
+      source.connect(gain);gain.gain.value=volume
       source.onended=()=>{source.disconnect();if(token===version){current=null;done()}}
       source.start()
      }).catch(()=>{cache.delete(key);done()})
