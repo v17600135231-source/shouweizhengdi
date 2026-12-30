@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {structureScale,coreScale} from './defense.js'
 
 // Seamless turbulence, baked once for every fire. Two scrolling octaves
 // break up the flame fronts without a noise loop in the fragment shader.
@@ -98,15 +99,15 @@ export function burningBatch(scene){
    const soot=!(target.burning>time)
    if(soot&&!(target.hp<target.max*.45))continue
    if(target.site==null){
-    if(fort.core)add(fort.core.x,fort.core.lift+116,fort.core.y,85,bounds,true)
+    if(fort.core)add(fort.core.x,fort.core.lift+116*coreScale,fort.core.y,85*coreScale,bounds,true)
     continue
    }
    const site=fort.sites[target.site],unit=site?.unit
    if(!unit)continue
-   const y=(unit.animatedHeight??unit.lift)+(unit.kind===4?26:(target.pivot??83)*.88)
-   add(site.x-21,y,site.y,74,bounds,soot)
+   const y=(unit.animatedHeight??unit.lift)+(unit.kind===4?26:(target.pivot??83)*.88)*structureScale
+   add(site.x-21*structureScale,y,site.y,74*structureScale,bounds,soot)
    if(soot)continue
-   if(detail>=.8)add(site.x+39,y-9,site.y+18,49,bounds)
+   if(detail>=.8)add(site.x+39*structureScale,y-9*structureScale,site.y+18*structureScale,49*structureScale,bounds)
   }
  }
  function finish(time){

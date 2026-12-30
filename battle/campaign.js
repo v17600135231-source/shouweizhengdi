@@ -73,5 +73,5 @@ export function chapter(id,config=defaults){
   stages.push({start,end:attack.length,count})
  }
  return {bossSchedule:1,id,seed,theme,lighting:extended||override.theme!=null?theme:null,version:seasonId(config),name:zones[id],
-  attack,stages,cash:override.cash??960+Math.min(id,12)*30,health:override.health??1+level*.044}
+  attack,stages,cash:override.cash??960+Math.min(id,12)*30,health:override.health??1+level*.072}
 }

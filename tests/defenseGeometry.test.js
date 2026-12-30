@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Matrix4,MeshStandardMaterial,Scene,Vector3} from 'three'
 import {defenses} from '../mini/defenses/catalog.js'
 import {defenseArt} from '../battle/defenseArt.js'
+import {structureScale} from '../battle/defense.js'
 import {structures} from '../battle/structures.js'
 import {structureBuilder} from '../battle/structureGeometry.js'
 import {defenseFaces} from '../battle/defenseGeometry.js'
@@ -36,7 +37,7 @@ test('all 150 tower variants retain packed geometry and stay inside geometry bud
  let full=0,far=0,shadows=0
  const draw=defenseArt((key,g,mat,x,y,z,w,h,d)=>{
   const t=g.userData.ranges
-  assert.equal(w,1/128)
+  assert.ok(Math.abs(w-structureScale/128)<1e-12)
   assert.equal(h,w);assert.equal(d,w)
   assert.ok(t.far>0&&t.far<=t.full&&t.start+t.full===g.index.count)
   assert.ok(t.shadow>0&&t.shadow<=g.index.count)

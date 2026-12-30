@@ -26,23 +26,24 @@ export function battlefield(field,options){
  const stage=new T.Scene(),actors=workshop(stage,true,!!renderer.extensions?.has('WEBGL_multi_draw'))
  const web=renderer.domElement
  if(field.before){web.id='landscape';field.before(web)}
- stage.background=new T.Color(0xf3cf9f)
- stage.fog=new T.Fog(0xf5d6ae,7550,12300)
- const sun=new T.DirectionalLight(0xffe4bc,2.22)
- sun.position.set(900,2200,1340);sun.target.position.set(mid,0,0)
+ stage.background=new T.Color(0xd5dee8)
+ stage.fog=new T.Fog(0xd8e0e8,7550,12300)
+ const sun=new T.DirectionalLight(0xfff1dc,2.35)
+ sun.position.set(1050,2400,1300);sun.target.position.set(mid,0,0)
  const sunlight=sun.position.clone().sub(sun.target.position).normalize()
- const sky=new T.HemisphereLight(0xfff9ef,0xb7abb0,1.55)
+ const sky=new T.HemisphereLight(0xf6faff,0x8d97a4,1.50)
  stage.add(sun,sun.target,sky)
  // Sky, direct light, reflected light and terrain multiplier. No extra passes.
+ // Taur atmospheric planetary daylight & crisp mist palettes across zones.
  const palettes=[
-  [0xf3cf9f,0xffe4bc,0xb7abb0,0xffffff],
-  [0xffd7a3,0xffd295,0xc78758,0xffc496],
-  [0xdceeff,0xe9f9ff,0xb9daf6,0xb7e6ff],
-  [0xaedfc8,0xc9ffe8,0x589487,0xaadbca],
-  [0xf49770,0xffbe93,0xa85243,0xffa898],
-  [0x879bcc,0xcadaff,0x7183ab,0xa5b4ff],
-  [0xffde96,0xffe299,0xcb9870,0xffe997],
-  [0xdbc0ff,0xefcdff,0xa58aba,0xd4b2ff]
+  [0xd5dee8,0xfff1dc,0x8d97a4,0xffffff],
+  [0xe4d5c4,0xffe4c4,0xa58c76,0xffead4],
+  [0xd8eaf6,0xf0faff,0x9fb8cc,0xd8f0ff],
+  [0xc8e0da,0xe8fff8,0x789892,0xdaf0ea],
+  [0xdcc2b8,0xffdac8,0x98746c,0xffdfd2],
+  [0x9baec6,0xdce8ff,0x6e7f98,0xc4d4f2],
+  [0xe6dec8,0xfff0cc,0xa89b84,0xfff3dc],
+  [0xd2cae2,0xf0e4ff,0x8c82a4,0xe4dcf8]
  ]
  let lastPalette
  renderer.shadowMap.enabled=false
@@ -96,7 +97,7 @@ export function battlefield(field,options){
   if(lastPalette!==palette){
    lastPalette=palette
    const [bg,light,bounce]=palette??palettes[0]
-   stage.background.set(bg);stage.fog.color.set(palette?bg:0xf5d6ae)
+   stage.background.set(bg);stage.fog.color.set(palette?bg:0xd8e0e8)
    sun.color.set(light);sky.groundColor.set(bounce)
   }
   updateTerrain(fort?.zone,bounds,projection,palette?.[3])
@@ -200,8 +201,8 @@ export function battlefield(field,options){
 export function tacticalCamera(){
  const cam=new T.PerspectiveCamera(38,1,20,22000),base=cam.clone(),v=new T.Vector3()
  const plane=new T.Plane(new T.Vector3(0,1,0),0),ray=new T.Raycaster()
- const pose={x:mid,z:0,distance:7150}
- let w,h,pitch,angle=0,tilt=.52,distance=7150
+ const pose={x:mid,y:0,z:0,distance:7150}
+ let w,h,pitch,angle=0,tilt=.52,distance=7150,targetY=0
  function resize(W,H,pin){
   w=W;h=H
   pitch=Math.min(1.22,tilt+Math.max(0,H/W-.54)*.41)
@@ -210,33 +211,35 @@ export function tacticalCamera(){
   base.fov=T.MathUtils.radToDeg(2*Math.atan(H/(2*7150*focal)))
   const sin=Math.sin(angle),cos=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch)
   pose.distance=distance
+  pose.y=targetY
   if(pin){
-   // Inverse perspective on y=0 with the same principal point shift as below.
+   // Inverse perspective on y=0 with the same principal point shift and target elevation.
    const dy=(pin.v-H*.5275)/(7150*focal)
-   const forward=distance*dy/(sp+dy*cp)
-   const side=(pin.u-W/2)*(distance-forward*cp)/(7150*focal)
+   const depth=(distance*sp+targetY)/(sp+dy*cp)
+   const forward=distance*cp-depth*(cp-dy*sp)
+   const side=(pin.u-W/2)*depth/(7150*focal)
    const dx=pin.x-mid-cos*side-sin*forward,dz=pin.z+sin*side-cos*forward
    const len=Math.hypot(dx,dz)
    const factor=len>pin.limit?(pin.limit+120*Math.tanh((len-pin.limit)/320))/len:1
    pose.x=mid+dx*factor;pose.z=dz*factor
   }
-  base.position.set(pose.x+sin*distance*cp,distance*sp,pose.z+cos*distance*cp)
-  base.lookAt(pose.x,0,pose.z);base.updateMatrixWorld();base.updateProjectionMatrix()
+  base.position.set(pose.x+sin*distance*cp,targetY+distance*sp,pose.z+cos*distance*cp)
+  base.lookAt(pose.x,targetY,pose.z);base.updateMatrixWorld();base.updateProjectionMatrix()
   base.projectionMatrix.elements[9]=.055
   base.projectionMatrixInverse.copy(base.projectionMatrix).invert()
  }
  function project(x,z,y=0,out){
   v.set(x,y,z).project(base)
   if(out){out[0]=(v.x+1)*w/2;out[1]=(1-v.y)*h/2;return out}
-  return [(v.x+1)*w/2,(1-v.y)*h/2,h*base.projectionMatrix.elements[5]/(2*(distance-(x-pose.x)*Math.sin(angle)*Math.cos(pitch)-(z-pose.z)*Math.cos(angle)*Math.cos(pitch)))*scale/.48]
+  return [(v.x+1)*w/2,(1-v.y)*h/2,h*base.projectionMatrix.elements[5]/(2*(distance-(x-pose.x)*Math.sin(angle)*Math.cos(pitch)-(z-pose.z)*Math.cos(angle)*Math.cos(pitch)-(y-targetY)*Math.sin(pitch)))*scale/.48]
  }
  function ground(x,y){
   ray.setFromCamera({x:x/w*2-1,y:1-y/h*2},base)
   const point=ray.ray.intersectPlane(plane,v)
   return point?[point.x,point.z]:[mid,-half]
  }
- function view(a,t,d=7150,x=mid,z=0,pin=null){
-  angle=a;tilt=t;distance=d;pose.x=x;pose.z=z;resize(w,h,pin)
+ function view(a,t,d=7150,x=mid,z=0,pin=null,lift=0){
+  angle=a;tilt=t;distance=d;pose.x=x;pose.z=z;targetY=lift;resize(w,h,pin)
   return pose
  }
  return {cam,base,pose,resize,project,ground,view}

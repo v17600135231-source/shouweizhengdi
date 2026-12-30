@@ -1,5 +1,5 @@
 import {invader} from '../battle/enemies/catalog.js'
-import {deckHeight} from '../battle/defense.js'
+import {deckHeight,structureScale,coreScale} from '../battle/defense.js'
 import {targetHeight} from './mount.js'
 
 // Resolve the weapon once, at launch. Names are only needed for infantry
@@ -28,7 +28,7 @@ export function weaponMode(g){
 }
 export function structureHeight(b,t){
  if(t.army!=null)return t.flight?t.flight.alt*.85:t.item.group===3?48:32
- return deckHeight(t.site==null?0:t.price/40,b.targets.length-1-b.ruins.length,b.outerRing)+(t.pivot??(t.site==null?155:83))
+ return deckHeight(t.site==null?0:t.price/40,b.targets.length-1-b.ruins.length,b.outerRing)+(t.pivot!=null?t.pivot*structureScale:t.site==null?155*coreScale:83*structureScale)
 }
 export function prepareShot(s,g,target,b,override){
  const mode=s.mode=override??weaponMode(g)

@@ -12,9 +12,18 @@ export function elevation(d){
 // point held under the fingers as the lens, pitch and bearing change.
 export function fieldCamera(world){
  let limit=1450
- let angle=0,distance=home,x=mid,z=0,gesture=null,resetting=null
+ let angle=0,distance=home,x=mid,z=0,lift=0,targetLift=0,gesture=null,resetting=null
  let range=home,heading=0,vx=0,vz=0,active=false,dirty=true,drift=0
  const pin={x:0,z:0,u:0,v:0,limit}
+ function setHeight(h,immediate=false){
+  const next=Math.max(0,h||0)
+  if(immediate){
+   if(Math.abs(lift-next)>.05||Math.abs(targetLift-next)>.05)dirty=true
+   lift=targetLift=next
+   return
+  }
+  if(Math.abs(targetLift-next)>.1){targetLift=next;dirty=true}
+ }
  function stop(){
   gesture=resetting=null;active=false;vx=vz=drift=0
   range=distance;heading=angle;dirty=Math.hypot(x-mid,z)>limit
@@ -133,7 +142,12 @@ export function fieldCamera(world){
     x=mid+(x-mid)*factor;z*=factor;drift=0;dirty=radius>limit+.5
    }
   }
-  const pose=world.view(angle,elevation(distance),distance,x,z,anchor)
+  if(Math.abs(targetLift-lift)>.15){
+   lift+=(targetLift-lift)*cameraBlend(dt*1000*1.1)
+   if(Math.abs(targetLift-lift)<=.15)lift=targetLift
+   else dirty=true
+  }else lift=targetLift
+  const pose=world.view(angle,elevation(distance),distance,x,z,anchor,lift)
   x=pose.x;z=pose.z
   if(gesture){
    const g=gesture
@@ -147,5 +161,5 @@ export function fieldCamera(world){
   return dirty
  }
  function bounds(radius){pin.limit=limit=radius;dirty=true}
- return {bounds,begin,move,end,wheel,nudge,reset,focus,stop,update,pose:()=>({x,z,angle,distance,pitch:elevation(distance)}),get x(){return x},get z(){return z},get range(){return range},get moving(){return dirty},get touching(){return active}}
+ return {bounds,setHeight,begin,move,end,wheel,nudge,reset,focus,stop,update,pose:()=>({x,z,y:lift,angle,distance,pitch:elevation(distance)}),get x(){return x},get z(){return z},get y(){return lift},get range(){return range},get moving(){return dirty},get touching(){return active}}
 }

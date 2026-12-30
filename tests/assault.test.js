@@ -16,7 +16,7 @@ test('front building blocks fire, takes weapon damage, stops production and rele
  b.enemies.push(e);b.time=1
  assault(e,b,.04,1)
  assert.equal(e.target,mine)
- assert.equal(mine.hp,mine.max-12)
+ assert.equal(mine.hp,mine.max-Math.round(12*b.offense()))
  assert.equal(base.hp,3200)
  assert.equal(e.moving,false)
  mine.hp=1;e.cd=0;assault(e,b,.04,1)

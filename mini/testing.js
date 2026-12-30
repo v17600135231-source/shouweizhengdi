@@ -1,5 +1,5 @@
 // Local-only clients use testMode. WeChat receives its mode from the cloud.
-export const testMode=true
+export const testMode=false
 export const normalKey='valley.native.v1'
 export const saveKey=testMode?normalKey+'.test':normalKey
 export const profileKey=account=>account?normalKey+(account.sandbox?'.test':'')+'.wx.'+account.user:saveKey

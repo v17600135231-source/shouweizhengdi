@@ -3,7 +3,7 @@ import {chainTarget,nearby} from '../chainTargets.js'
 import {assign,fireAssignments,fireCost,reload,waitForOpening} from '../fireControl.js'
 import {air,vehicle} from '../../battle/catalog.js'
 import {mid} from '../../battle/map.js'
-import {deckHeight} from '../../battle/defense.js'
+import {deckHeight,structureScale} from '../../battle/defense.js'
 import {NodePool} from '../nodePool.js'
 import {targetHeight} from '../mount.js'
 import {canAttack} from '../command.js'
@@ -19,7 +19,7 @@ const arcs={mortar:.55,howitzer:.38,shell:.29,salvo:.25,mine:.42,missile:.13,lon
 const beams=new Set(['beam','laser','particle','rail','arc','intercept','repair'])
 const guided=new Set(['missile','longsam'])
 const clamp=(x,s)=>Math.max(-s,Math.min(s,x))
-const height=(b,g)=>deckHeight(g.price/40,b.targets.length-1-b.ruins.length,b.outerRing)+g.pivot
+const height=(b,g)=>deckHeight(g.price/40,b.targets.length-1-b.ruins.length,b.outerRing)+g.pivot*structureScale
 const accepts=(g,e)=>e.hp>0&&canAttack(g.item,e)
 function inRange(g,e,r,b){
  const d=distance2(g,e)
@@ -153,7 +153,7 @@ export function defenseCombat(b){
     if(s<score){pick=t;score=s;index=i}
    }
    if(!pick)return
-   const end=repair?(pick.site==null?deckHeight(0,b.targets.length-1-b.ruins.length,b.outerRing):deckHeight(pick.price/40,b.targets.length-1-b.ruins.length,b.outerRing))+80:(pick.height??70)
+   const end=repair?(pick.site==null?deckHeight(0,b.targets.length-1-b.ruins.length,b.outerRing):deckHeight(pick.price/40,b.targets.length-1-b.ruins.length,b.outerRing))+80*structureScale:(pick.height??70)
    const deck=height(b,g)
    if(!track(g,pick.x,pick.y,end,deck,dt)||g.cd>0)return
    const p=emit(g,pick,pick.x,pick.y,end,0,.12,0,deck)

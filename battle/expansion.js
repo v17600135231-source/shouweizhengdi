@@ -5,8 +5,8 @@ import {upgrades} from '../mini/buildings/models.js'
 // Shared industrial fittings. A stage emits only its new parts, so the
 // animated assemblies and the final merged mesh use identical coordinates.
 export function expansion(id,stage,{box,tube}){
- const ink=0x152836,steel=0x445d70,light=0x9db3bc,white=0xe5efed,blue=0x21648b
- const red=0xdb4836,green=0x4b7463,gold=0xffaf29,cyan=0x37f6ed,violet=0xa985ff
+ const ink=0x262c34,steel=0xd0d6dc,light=0x76818d,white=0xf2f5f8,blue=0xe8edf2
+ const red=0xc8453b,green=0x5a7f74,gold=0xe89c3e,cyan=0x4bcbf0,violet=0x8c84e8
  const pair=[-1,1]
  const disk=(c,x,y,z,d,h)=>tube(c,x,y,z,d,h,d)
  function apron(c,z=82){
@@ -111,7 +111,7 @@ export function assembly(id,stage,material){
   shape.translate(-pivot.x,-pivot.y,-pivot.z)
   return {shape,side,pivot}
  })
- const draw=(place,b,y)=>{
+ const draw=(place,b,y,s=1)=>{
   const t=b.assembly
   mat.clippingPlanes[0].constant=-y-2
   const lock=stroke(t,.83,.9)-stroke(t,.9,.99)
@@ -120,10 +120,10 @@ export function assembly(id,stage,material){
    const up=stroke(t,.04+delay,.69+delay)
    const open=1-stroke(t,.56+delay,.88+delay)
    const lift=(1-up)*(p.y*2+46)
-   const x=b.x+p.x+side*(10*open-3*lock)
-   const z=b.y+p.z+(stage===2?19:stage===4?-5:0)*open
-   const height=y+p.y-lift+open*13-lock*3
-   place(shape,shape,mat,x,height,z,1,1,1,stage===5 ? .28*open : 0,-side*.26*open)
+   const x=b.x+(p.x+side*(10*open-3*lock))*s
+   const z=b.y+(p.z+(stage===2?19:stage===4?-5:0)*open)*s
+   const height=y+(p.y-lift+open*13-lock*3)*s
+   place(shape,shape,mat,x,height,z,s,s,s,stage===5 ? .28*open : 0,-side*.26*open)
   }
  }
  return {draw,parts,mat}

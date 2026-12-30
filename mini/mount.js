@@ -1,4 +1,5 @@
 import {mounts} from '../battle/towers.js'
+import {coreScale} from '../battle/defense.js'
 import {mid} from '../battle/map.js'
 import {air} from '../battle/catalog.js'
 
@@ -11,7 +12,8 @@ export const targetHeight=(k,scale)=>air(k)?enemyAltitude(k)*.85*1.12:scale?66*s
 export function trackCore(g,target,lift,dt,launch=true){
  const x=target.x/.17,z=target.y/.15
  const yaw=Math.atan2(z,x)
- const [height,length]=mounts[g.tier??0]
+ const [rawH,rawL]=mounts[g.tier??0]
+ const height=rawH*coreScale,length=rawL*coreScale
  const pitch=Math.atan2(targetHeight(target.k,target.bossScale)-lift-height+4*(g.item?.arc||0),Math.hypot(x,z))
  const delta=yaw-(g.yaw||0)
  const turn=Math.atan2(Math.sin(delta),Math.cos(delta))

@@ -96,8 +96,8 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
    return g.setAttribute('color',new T.BufferAttribute(data,3))
   }))
  }
- const pine=crown([[0x2a493c,.42,.52,.56,0],[0x3d5943,.59,.42,.56,.43],[0x516747,.76,.32,.56,-.31]])
- const shrub=crown([[0x43583a,.8,1,1.45,0],[0x5b7342,1.23,.68,1.16,0]])
+ const pine=crown([[0x3c5b57,.42,.50,.56,0],[0x4c6f69,.59,.40,.56,.43],[0x60837b,.76,.30,.56,-.31]])
+ const shrub=crown([[0x46625c,.8,1,1.45,0],[0x5e7d75,1.23,.68,1.16,0]])
  function add(shape,color,x,y,z,w,h,d,ry=0,rz=0,rx=0){
   if(style===3&&shape!==box&&water(x-mid,z))return
   if(shape!==box&&d<400&&onRoad(x,z,102+Math.min(85,d*.28)))return
@@ -116,12 +116,12 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
   const a=Math.atan2(dz,dx),side=i%3===0?-1:1
   const px=mid+x-Math.sin(a)*side*109,pz=z+Math.cos(a)*side*109
   if(Math.hypot(px-mid,pz)<1090||onRoad(px,pz,85))continue
-  add(box,0x373c40,px,13,pz,11,36,11,-a)
-  add(box,0xffcb58,px,33,pz,12,8,12,-a)
+  add(box,0x3b444e,px,12,pz,9,32,9,-a)
+  add(box,0x6cd8f2,px,30,pz,10,5,10,-a)
  }
  for(let i=0;i<260;i++){
   const x=mid/2+rand()*5400-2700,z=-2300-rand()*3200
-  add(stone,i%2?0x66596a:0x4f5260,x*2,-160,z*2,1100+rand()*2760,700+(-z-720)*rand()*1.45,1100+rand()*900,rand(),rand()*.35)
+  add(stone,i%2?0x6d7988:0x5d6878,x*2,-160,z*2,1100+rand()*2760,700+(-z-720)*rand()*1.45,1100+rand()*900,rand(),rand()*.35)
  }
  for(let i=0;i<3600;i++){
   const x=rand()*9600-2400,z=rand()*6400-3460
@@ -129,7 +129,7 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
   if(style===1&&i%5||style===4&&i%3||onRoad(x,z,192))continue
   const h=(80+rand()*255)*(Math.hypot(x-mid,z)<2460?.52:1)
   if(mobile&&i%2&&Math.abs(z)>1700)continue
-  add(pole,0x493426,x,h*.2,z,8,h*.45,8)
+  add(pole,0x4d4c48,x,h*.2,z,6,h*.42,6)
   add(pine,style===2?0xddefff:0xffffff,x,0,z,h,h,h,rand())
   rand();rand() // Preserve subsequent seeded placements.
  }
@@ -138,8 +138,8 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
   if(Math.abs(z)<half-65&&rand()<.85||onRoad(x,z,116))continue
   if(i%4===0){
    const d=rand()*9+3
-   add(stone,i%3?0x897b66:0x655e52,x,0,z,d*1.5,d,d,rand())
-  }else for(let j=0;j<(mobile?1:3);j++)add(tree,j%2?0x848343:0xb1a25d,x+j*3,3,z,4,6+rand()*11,5,rand(),j*.4-.4)
+   add(stone,i%3?0x7d868f:0x667079,x,0,z,d*1.5,d,d,rand())
+  }else for(let j=0;j<(mobile?1:3);j++)add(tree,j%2?0x6b7f76:0x8e9a8d,x+j*3,3,z,4,6+rand()*11,5,rand(),j*.4-.4)
  }
  // Keep the seeded woodland positions stable.
  for(let i=0;i<36;i++)rand()
@@ -151,7 +151,7 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
     const a=x+rand()*195-90,b=z+rand()*110-55,r=rand()*68+22
     if(n%3===0)rand()
     else {
-     add(pole,0x574131,a,r*.5,b,6,r,6)
+     add(pole,0x4d4c48,a,r*.5,b,5,r,5)
      add(shrub,0xffffff,a,0,b,r,r,r)
     }
    }
@@ -160,8 +160,8 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
  if(style===3)for(const s of [-1,1]){
   add(box,0x455260,mid+2220,6,s*94,1620,13,8)
   for(let x=1430;x<3000;x+=140){
-   add(box,0x344651,mid+x,18,s*94,15,40,14)
-   add(box,0xf6cf72,mid+x,38,s*94,16,8,15)
+   add(box,0x3b444e,mid+x,18,s*94,13,38,12)
+   add(box,0x6cd8f2,mid+x,37,s*94,14,6,13)
   }
  }
  // Solid scenery is shared with the navigation layer, independent of device LOD.
@@ -173,7 +173,7 @@ function decorate(scene,{height,onRoad,roads,style},zone,mobile,ellipses){
    add(box,0xb9b5a3,x,h+4,z,167,9,142)
    add(box,0x444d52,x-28,h+16,z,56,18,43)
    for(let j=28;j<h-10;j+=38)add(box,0x263a45,x,j,z,164,13,138)
-  }else add(stone,[0x908265,0xbc7350,0xc9d5da,0x738987,0x777677,0x737667][style],x,-6,z,size*1.2,size*.88,size,angle)
+  }else add(stone,[0x747e88,0x988376,0xc1cdd6,0x6f8388,0x6b747e,0x6d7874][style],x,-6,z,size*1.2,size*.88,size,angle)
  }
  ellipses?.finish()
  const cullers=[]

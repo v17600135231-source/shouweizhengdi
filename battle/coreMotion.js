@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coreScale} from './defense.js'
 import {structureBuilder} from './structureGeometry.js'
 import core from '../mini/buildings/core/core.js'
 import config from '../mini/buildings/core/core.json' with {type:'json'}
@@ -68,12 +69,13 @@ export function coreMotion(material,palette,place,geometry,deckKey){
  // Sliding rails disappear into the fixed deck, including their shadows.
  moving.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),0)]
  moving.clipShadows=true
+ const S=coreScale
  function transform(b,h){
   const t=b.upgradeProgress,deck=h+1
-  moving.clippingPlanes[0].constant=-deck-15
-  place(deckKey,geometry(0,-1),material,b.x,deck,b.y)
+  moving.clippingPlanes[0].constant=-deck-15*S
+  place(deckKey,geometry(0,-1),material,b.x,deck,b.y,S,S,S)
   const lift=ramp(t,.14,.44)-ramp(t,.55,.82)
-  if(lift>0)place(drive,drive,moving,b.x,deck-166+186*lift,b.y,1,1,1,Math.PI*1.5*ramp(t,.24,.78))
+  if(lift>0)place(drive,drive,moving,b.x,deck+(-166+186*lift)*S,b.y,S,S,S,Math.PI*1.5*ramp(t,.24,.78))
   const snap=ramp(t,.84,.90)-ramp(t,.90,.98)
   for(const incoming of [false,true]){
    const tier=incoming?b.tier:b.upgradeFrom
@@ -106,14 +108,14 @@ export function coreMotion(material,palette,place,geometry,deckKey){
     // Skip a whole assembly if even the highest rotated corner is below deck.
     const {min,max}=shape.boundingBox
     if(y+max.y*Math.cos(roll)+(roll<0?min.x:max.x)*Math.sin(roll)<=15)continue
-    place(shape,shape,moving,b.x+x,deck+y,b.y+z,1,1,1,yaw,roll)
+    place(shape,shape,moving,b.x+x*S,deck+y*S,b.y+z*S,S,S,S,yaw,roll)
    }
    const retract=incoming?1-ramp(t,.64,.91):ramp(t,0,.23)
    if(retract<1){
     const yaw=-(b.yaw||0)+(incoming?-1:1)*retract*Math.PI*.8
-    const y=h+160-242*retract-7*snap
-    place(10+tier,geometry(10+tier),moving,b.x,y,b.y,1,1,1,yaw)
-    if(!tier)place('coreBarrel',geometry('coreBarrel'),moving,b.x,y+35,b.y,1,1,1,yaw)
+    const y=h+(160-242*retract-7*snap)*S
+    place(10+tier,geometry(10+tier),moving,b.x,y,b.y,S,S,S,yaw)
+    if(!tier)place('coreBarrel',geometry('coreBarrel'),moving,b.x,y+35*S,b.y,S,S,S,yaw)
    }
   }
  }

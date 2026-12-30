@@ -81,21 +81,21 @@ test('five core levels share a stationary mount and park moving parts after each
   assert.ok(visible().every(m=>!m.material.clippingPlanes&&!m.material.transparent))
   const [body,mount]=visible().filter(m=>m.geometry.attributes.color).sort((a,b)=>a.instanceMatrix.array[13]-b.instanceMatrix.array[13])
   bodies.add(body.geometry)
-  assert.equal(mount.instanceMatrix.array[13],178)
+  assert.equal(mount.instanceMatrix.array[13],Math.fround(18+160*coreScale))
   assert.equal(visible().length,tier===0?4:3)
   assert.equal(scene.children.length,visible().length)
  }
  assert.equal(bodies.size,5)
 })
 
-import {outpost} from '../battle/defense.js'
+import {outpost,coreScale} from '../battle/defense.js'
 import {map} from '../battle/map.js'
 import {Matrix4,Vector3} from 'three'
 
 test('moving armour stays inside the six shared edges at every upgrade',()=>{
  const scene=new Scene(),draw=structures(scene),fort=outpost(map)
  const core=fort.core,p=new Vector3(),matrix=new Matrix4()
- assert.equal(fort.radius,176)
+ assert.equal(fort.radius,118)
  for(let tier=1;tier<=4;tier++){
   core.tier=tier
   core.upgradeFrom=tier-1

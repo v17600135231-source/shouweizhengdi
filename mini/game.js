@@ -16,7 +16,7 @@ import {accents} from '../battle/accents.js'
 import {minimap,capsuleMap} from './minimap.js'
 import {typeface,drawDigits,digitWidth} from './type.js'
 import {uiCache} from './uiCache.js'
-import {glyph as drawGlyph,brackets,selectedUnit,waypoint,lasso,unlockTag} from './fieldMarks.js'
+import {glyph as drawGlyph,brackets,unlockTag} from './fieldMarks.js'
 import {approachMask,interference,radarOnline} from './tactical.js'
 import {signal} from './status.js'
 import {iconPainter,attribution,categoryIcons,statIcons} from './icons.js'
@@ -34,7 +34,6 @@ import {hudStats} from './hudStats.js'
 import {preview,canSwap} from './facilities/grid.js'
 import {catalog} from './facilities/catalog.js'
 import {arsenal,movesLeft,relocate,undoMove,upgradeCore,orders,chooseOrder,prepareStage,facilityMax} from './strategy.js'
-import {issue,insideLoop} from './command.js'
 import {zoneMap} from './zoneMap.js'
 import {loadProfile,migrateFleet,profileKey} from './testing.js'
 import {drawArmorButton,armorHit} from './armorButton.js'
@@ -424,11 +423,11 @@ export function boot(api,frame,createScene,startup){
  function finishEndless(){
   account?.report(fight)
   const battle=fight,score=recordEndless(p,battle)
-  music.stop();audio.stop()
+  audio.stop()
   if(battle.lost)audio.play('defeat')
   fight=null;paused=false;endlessRun=null
   go('field');victory={battle,score}
-  save();account?.sync(p);syncMusic()
+  setTimeout(()=>{music.stop();save();account?.sync(p);syncMusic()},0)
  }
  function endlessResult(){
   const {waves,kills,place}=victory.score,x=W/2
@@ -978,8 +977,8 @@ export function boot(api,frame,createScene,startup){
   c.beginPath();c.arc(x,y,r,0,Math.PI*2)
   c.strokeStyle=color;c.lineWidth=2;c.stroke()
  }
- function airOverlay(selected){
-  const {ops,time}=fight
+ function airOverlay(){
+  const {ops}=fight
   if(!ops)return
   for(const h of ops.helpers.active)if(h.kind==='mine'){
    const [x,y]=view.screen(h)
@@ -1001,86 +1000,6 @@ export function boot(api,frame,createScene,startup){
    }
    ring(x,y,4+(fight.visualTime+.46-fx.until)*22,tint)
   }
-  const u=fight.units[selected[0]]
-  if(selected.length===1&&u?.flight){
-   const cooldown=Math.max(0,Math.ceil((u.readyAt||0)-time))
-   const x=W/2,y=H-70
-   overlayText(u.item.name,x-20,y,13,white,'right')
-   signal(c,'fuel',x,y,mint)
-   overlayText(Math.ceil(u.fuel??42)+'s',x+13,y,13,mint,'left')
-   if(cooldown){
-    signal(c,'clock',x+63,y,gold)
-    overlayText(cooldown+'s',x+76,y,13,gold,'left')
-   }
-   if(u.item.role==='stealth')signal(c,u.exposed>time?'seen':'hidden',x+(cooldown?120:63),y,u.exposed>time?gold:mint)
-  }
- }
- function combatInput(bossBelow){
-  const selected=fight.selected??=[]
-  if(!drawer)airOverlay(selected)
-  if(!drawer&&fight.units.length){
-   const path=press?.id==='command'?press.path:null
-   const mark=fight.orderMark
-   if(mark){
-    const age=fight.visualTime-mark.start
-    if(age>2.6||fight.units[mark.unit.army]!==mark.unit)fight.orderMark=null
-    else{
-     c.save();c.globalAlpha=Math.min(1,(2.6-age)*3)
-     waypoint(c,view,mark.point,age,mark.unit);c.restore()
-    }
-   }
-   for(const id of selected){
-    const unit=fight.units[id]
-    if(unit)selectedUnit(c,view,unit)
-   }
-   if(path?.length>1)lasso(c,path)
-   if(selected.length){
-    const cx=W/2
-    glyph('group',cx-115,footerY,mint,.8)
-    overlayText('已选 '+selected.length,cx-98,footerY,15,mint,'left')
-    overlayText('点地移动  /  点敌集火',cx+27,footerY,15)
-    glyph('close',cx+121,footerY)
-    hit(cx+99,footerY-22,44,44,()=>fight.selected=[])
-   }else if(!message&&!bossBelow)overlayText('点选或圈选部队',W/2,footerY,15)
-   hits.push({id:'command',x:0,y:0,w:W,h:H})
-  }
- }
- function finishCommand(path,x,y){
-  if(!fight||paused||drawer||fight.finishing)return
-  if(path.length>3){
-   fight.selected=fight.units.filter(u=>!u.deploying&&!(u.flight?.age<0)&&insideLoop(path,...view.screen(u))).map(u=>u.army)
-   if(!fight.selected.length)toast('未圈选到部队')
-   else fight.orderMark=null
-   return
-  }
-  function nearest(list){
-   let best=22,found
-   for(const u of list){
-    if(u.deploying||u.flight?.age<0)continue
-    const [a,b]=view.screen(u)
-    const d=Math.hypot(a-x,b-y)
-    if(d<best){best=d;found=u}
-   }
-   return found
-  }
-  const selected=fight.selected
-  if(!selected.length){
-   const unit=nearest(fight.units)
-   if(unit){fight.selected=[unit.army];fight.orderMark=null}
-   return
-  }
-  const enemy=nearest(fight.enemies)
-  const special=!enemy&&selected.some(id=>fight.units[id]?.item.role==='watch')
-  const goal=enemy||view.destination(x,y)
-  // Only show an accepted destination. Select the nearest formation slot.
-  let mark=null,best=Infinity
-  const n=issue(fight,selected,goal,enemy,(unit,point)=>{
-   const d=(point.x-goal.x)**2+(point.y-goal.y)**2
-   if(d<best){best=d;mark={point,unit,start:fight.visualTime}}
-  })
-  if(n){audio.play('order');fight.selected=[];fight.orderMark=mark}
-  else if(!special)toast('当前部队无法执行此命令')
-  else if(!selected.some(id=>fight.units[id]?.disabled>fight.time))toast('等待起飞')
  }
  function prepareControls(r){
   if(drawer){tray(r);return}
@@ -1210,9 +1129,14 @@ export function boot(api,frame,createScene,startup){
   paused=!paused
   meter?.suspend()
   view?.invalidate?.()
-  if(paused){music.pause();audio.stop();save()}
+  if(paused){music.pause();audio.stop()}
   else syncMusic()
   previousStamp=undefined;last=Date.now()
+ }
+ function exitBattle(){
+  audio.stop();fight=null;paused=false
+  go('field')
+  setTimeout(()=>{music.stop();syncMusic()},0)
  }
  function zoneVictory(){
   const {battle:won,reward}=victory
@@ -1416,7 +1340,7 @@ export function boot(api,frame,createScene,startup){
   })
   if(fight){
    const boss=fight.boss
-   const bossBelow=boss?.hp>0&&!drawer&&!message&&!fight.selected?.length&&view.screen?.(boss)?.[1]<H*.5
+   const bossBelow=boss?.hp>0&&!drawer&&!message&&view.screen?.(boss)?.[1]<H*.5
    if(boss&&boss.hp>0){
     const y=bossBelow?H-44:61
     // Keep the badge clear of the population readout on narrow phones.
@@ -1446,7 +1370,8 @@ export function boot(api,frame,createScene,startup){
      if(waiting){
       button('提前迎战',W-147,mapPosition?mapPosition.bottom+8:110,128,43,()=>fight.ready(),true,14,'attack')
      }
-     combatInput(bossBelow)
+     airOverlay()
+     hits.push({id:'pan',x:0,y:0,w:W,h:H})
     }
    }
    if(meter&&!paused){
@@ -1464,7 +1389,7 @@ export function boot(api,frame,createScene,startup){
     button(p.music?'音乐 开':'音乐 关',W/2-57,136,112,46,switchMusic)
     button(audio.enabled?'音效 开':'音效 关',W/2+65,136,112,46,switchSound)
     button('继续战斗',W/2-185,218,172,53,pauseBattle,true,15,'confirm')
-    button(r.endless?'结束并结算':'退出并重新整备',W/2+12,218,172,53,r.endless?finishEndless:()=>{music.stop();save();fight=null;paused=false;go('field');syncMusic()},false,15,'retreat')
+    button(r.endless?'结束并结算':'退出并重新整备',W/2+12,218,172,53,r.endless?finishEndless:exitBattle,false,15,'retreat')
    }
    return
   }
@@ -1500,7 +1425,7 @@ export function boot(api,frame,createScene,startup){
    return
   }
   if(message&&!drawer&&moveTo<0&&!ordersOpen&&Date.now()<alertTime){
-   const y=moving>=0?107:fight?.selected?.length?H-112:H-33
+   const y=moving>=0?107:H-33
    rect(W/2-169,y-22,338,43,'#071520')
    text(message,W/2,y,14,gold)
   }else if(!drawer?.closing)message=''
@@ -1570,6 +1495,7 @@ export function boot(api,frame,createScene,startup){
  function cancelPress(){
   if(grip){view?.camera?.stop();grip=null;invalidate()}
   if(press){
+   if(press.panning)view?.camera?.stop()
    if(press.id==='card-swipe'&&press.dragged){
     scrollTo(press.scroll,press.scroll.anchor,press.maxScroll,true)
     if(press.source&&press.source===drawer){
@@ -1648,7 +1574,6 @@ export function boot(api,frame,createScene,startup){
   if(ordersOpen){ordersOpen=false;invalidate();return}
   if(drawer){closeTray();invalidate();return}
   if(moving>=0||removing){resetSelection();invalidate();return}
-  if(fight?.selected?.length){fight.selected=[];invalidate();return}
   if(select!==-1){select=-1;invalidate();return}
   if(!allowPageExit)return
   if(page==='field'&&fight&&!fight.refit&&!fight.draft&&!fight.finishing&&!victory){pauseBattle();invalidate();return}
@@ -1658,7 +1583,7 @@ export function boot(api,frame,createScene,startup){
   windowSize:()=>({w:rotated?h:w,h:rotated?w:h}),
   onWheel:handleWheel,
   onDragStart(touches){
-   if(!cameraReady()||grip||press&&press.id!=='command'&&press.id!=='plot'&&press.id!=='minimap')return
+   if(!cameraReady()||grip||press&&press.id!=='pan'&&press.id!=='plot'&&press.id!=='minimap')return
    press=null
    grip={first:touches[0].identifier,live:true}
    steer(touches,true)
@@ -1716,7 +1641,8 @@ export function boot(api,frame,createScene,startup){
    if(grip.live){view.camera.stop();grip.live=false}
    return
   }
-  if(e.touches.length===2&&cameraReady()&&(!press||press.id==='command'||press.id==='plot'||press.id==='minimap')){
+  if(e.touches.length===2&&cameraReady()&&(!press||press.id==='pan'||press.id==='plot'||press.id==='minimap')){
+   if(press?.panning)view.camera.stop()
    press=null
    grip={first:e.touches[0].identifier,live:true}
    steer(e.touches,true);return
@@ -1748,14 +1674,13 @@ export function boot(api,frame,createScene,startup){
   }
   if(!btn)return
   if(btn.disabled){audio.play('deny');return}
-  if(btn.id==='command'||btn.id==='plot')view?.camera?.stop()
-  if(btn.id!=='command'&&btn.id!=='plot'&&btn.id!=='inspect'&&btn.action!==switchSound)audio.play('tap')
+  if(btn.id==='pan'||btn.id==='plot')view?.camera?.stop()
+  if(btn.id!=='pan'&&btn.id!=='plot'&&btn.id!=='inspect'&&btn.action!==switchSound)audio.play('tap')
   if(btn.id&&api.onTouchEnd){
    press={...btn,pointer:t.identifier,inside:true}
-   if(btn.id==='plot'||btn.id==='minimap'){press.start=x;press.top=y}
+   if(btn.id==='plot'||btn.id==='pan'||btn.id==='minimap'){press.start=x;press.top=y}
    if(btn.id==='minimap')mapHUD.grab(view.camera,press)
    if(btn.id==='inspect')press.start=x
-   if(btn.id==='command'||btn.id==='practice')press.path=[{x,y}]
    if(btn.id==='quantity'){
     press.start=x
     press.step=press.initial=quantities.indexOf(p.batch[btn.tabId])
@@ -1809,15 +1734,22 @@ export function boot(api,frame,createScene,startup){
    if(cameraReady()&&mapHUD.drag(view.camera,press,...point(t)))invalidate()
    return
   }
-  if(press.id==='plot'){
+  if(press.id==='plot'||press.id==='pan'){
    const [x,y]=point(t)
-   if(Math.hypot(x-press.start,y-press.top)>9)press.dragged=true
+   const threshold=press.id==='pan'?5:9
+   const sx=(rotated?t.clientY:t.clientX)/scale,sy=(rotated?h-t.clientX:t.clientY)/scale
+   if(!press.dragged&&Math.hypot(x-press.start,y-press.top)>threshold){
+    press.dragged=true
+    if(cameraReady()){
+     press.panning=true
+     view.camera.begin(sx-60,sy,sx+60,sy,Date.now())
+    }
+   }
+   if(press.panning&&cameraReady()){
+    view.camera.move(sx-60,sy,sx+60,sy,Date.now())
+    invalidate()
+   }
    return
-  }
-  if(press.id==='command'||press.id==='practice'){
-   const [x,y]=point(t),path=press.path,prev=path[path.length-1]
-   if(Math.hypot(prev.x-x,prev.y-y)>4&&path.length<256)path.push({x,y})
-   invalidate();return
   }
   if(press.id==='quantity'){slide(t);invalidate();return}
   const inside=armorHit(press,...point(t))
@@ -1861,17 +1793,12 @@ export function boot(api,frame,createScene,startup){
    const [x,y]=point(t)
    if(btn&&cameraReady()&&!mapHUD.drag(view.camera,press,x,y)&&armorHit(btn,x,y))mapHUD.jump(view.camera,x,y)
    press=null
-  }else if(press.id==='plot'){
+  }else if(press.id==='plot'||press.id==='pan'){
    const [x,y]=point(t)
-   if(btn&&!press.dragged&&armorHit(btn,x,y)&&Math.hypot(x-press.start,y-press.top)<=9){
+   if(press.panning)view.camera?.end(Date.now())
+   else if(press.id==='plot'&&btn&&!press.dragged&&armorHit(btn,x,y)&&Math.hypot(x-press.start,y-press.top)<=9){
     btn.action(x,y)
    }
-   press=null
-  }else if(press.id==='practice'){
-   if(btn&&armorHit(btn,...point(t)))btn.action(press.path)
-   press=null
-  }else if(press.id==='command'){
-   if(btn)finishCommand(press.path,...point(t))
    press=null
   }else if(press.id==='quantity'){
    if(btn&&drawer?.tab===press.tabId){

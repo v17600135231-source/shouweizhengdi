@@ -21,7 +21,7 @@ export const gap=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*aspect)
 const lastSite=Math.max(...tiles.map(t=>Math.hypot(t.x,t.y*aspect)))
 export const clearance=k=>padRadius+(invader[k]?.boss?26:vehicle(k)?19:7)
 export const assaultRange=(k,reach=unitStats(k)[4])=>Math.max(clearance(k)+6,Math.min(107,reach*.17+14))
-export const assaultSpeed=k=>Math.min(39,12+unitSpeed(k)*.12)
+export const assaultSpeed=k=>Math.min(42,13+unitSpeed(k)*.128)
 export function prepareTargets(guns,r){
  const targets=guns.filter(g=>g.army==null)
  for(const g of targets){
@@ -202,7 +202,7 @@ function advanceEnemy(e,b,dt,slow){
   moved(grid,e)
  }
  e.cd=(e.cd??.25)-dt
- const stats=unitStats(e.k),damage=stats[3],reach=stats[4],period=stats[5]
+ const stats=unitStats(e.k),damage=stats[3]*(b.offense?.()??1),reach=stats[4],period=stats[5]
  const radius=clearance(e.k),flying=air(e.k),large=vehicle(e.k),truck=large&&!flying
  const buildingRange=assaultRange(e.k,reach)
  // The building stand-off includes its deck. Ground troops have smaller footprints.
@@ -295,7 +295,7 @@ function advanceEnemy(e,b,dt,slow){
   e.fired=b.visualTime??time
   const force=e.k===33&&e.strikes===1?2:e.k===57?Math.min(1.8,1+.2*(e.strikes-1)):1
   // Siege damage is tuned for building durability. Mobile targets have a smaller profile.
-  const mobileHit=Math.max(1,Math.round(force*damage*.32*(1-(b.support?.cover||0)/100)))
+  const mobileHit=Math.max(1,Math.round(force*damage*.35*(1-(b.support?.cover||0)/100)))
   const hit=t.army!=null?mobileHit:Math.round(force*damage*(1-(b.network?.fx.shield||0)/100)*(1-(b.support?.cover||0)/100))
   const rocket=e.k===9||e.k===15||e.bomber
   if(!b.ops?.deflect(e,rocket)){

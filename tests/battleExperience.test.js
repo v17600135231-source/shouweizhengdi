@@ -242,7 +242,7 @@ test('intercepted missiles do not consume smoke, a real impact starts it once',(
  const hp=b.r.hp
  b.time=2.6;b.ops.step(.6,false)
  assert.equal(b.smokeUntil,17.6)
- assert.equal(hp-b.r.hp,35)
+ assert.equal(hp-b.r.hp,Math.round(Math.round(70*b.offense())*.5))
 })
 
 test('carrier waits for both escort slots and never consumes an empty launch',async()=>{

@@ -40,7 +40,7 @@ import {removalAge} from './transitions.js'
 import {trackCore} from './mount.js'
 import {airOps} from './airOps.js'
 import {assault,impact,prepareTargets} from './assault.js'
-import {deckHeight} from '../battle/defense.js'
+import {deckHeight,coreScale} from '../battle/defense.js'
 import {invalidateBase,tiles,launchHeight,setHome,padRadius,outerRing} from './board.js'
 export {tiles} from './board.js'
 import {chapter} from '../battle/campaign.js'
@@ -211,7 +211,7 @@ export function initialSquad(r){
 export function arrange(r){
  const positions=[]
  const built=r.land.filter(s=>s?.name).length,outer=outerRing(r)
- const clearance=(deckHeight(0,built,outer)+265)/.85
+ const clearance=(deckHeight(0,built,outer)+265*coreScale)/.85
  let delay=0
  const pads=r.land.flatMap((tile,i)=>tile?[tiles[i]]:[])
  for(let i=0;i<r.army.length;i++){
@@ -287,7 +287,8 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  const attackAt=i=>endless?endless(i).attack:data.attack[i]
  // Apply at spawn so saved missions retain their authored zone difficulty.
  const rules=stageRules(r),killGold=rules?.kill??rates.kill
- const durability=(rules?.strength??1)*data.health*(1.15+.04*r.stage)
+ const durability=(rules?.strength??1)*data.health*(1.32+.08*r.stage)
+ const offenseBase=(rules?.strength??1)*(r.endless?1.25:1.18+.05*r.stage+Math.min(r.zone,12)*.032+Math.max(0,r.zone-12)*.008)
  const guns=[],targets=[]
  function mountBuildings(){
   const weapon=r.tier?coreWeapon(r.tier):{...byName['主基地'],period:baseConfig.period}
@@ -347,7 +348,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
  // Cache a wave only once, including when radar is temporarily disabled.
  const directions=[]
  const warningFor=i=>endless?endless(i).directions:(directions[i]??=waveDirections(data.attack[i]))
- const b={earned:0,area,terrain:obstacles(r.zone),speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:endless?Infinity:end-start,clearedWaves:0,kills:0,wave:1,step}
+ const b={earned:0,area,terrain:obstacles(r.zone),speed:1,streak:0,bestStreak:0,streakUntil:0,openers:new Map(),support:supportState(),trainClass,play,time:0,waveTime:0,visualTime:0,intermission:0,ready,trial,fire,reinforce,r,guns,units,enemies,shots,fallen,targets,casualties,ruins:[],count:endless?Infinity:end-start,clearedWaves:0,kills:0,wave:1,offense:()=>offenseBase+(endless?.035*(b.wave-1):0),step}
  initAugments(b)
  const ops=b.ops=airOps(b,aircraft)
  let defense=b.defense=defenseCombat(b)
@@ -566,7 +567,7 @@ export function battle(run,play=null,profile=null,entryPlanes=null){
   delay-=dt
   if(spawn<list.length&&delay<=0){
    const k=list[spawn],direction=spawnAxis(axes,k,spawn),a=(direction+(spawn%3-1)*.25)*Math.PI/4
-   const hp=unitStats(k)[2]*durability*(endless?1+.06*wave+.0015*wave*wave:1)
+   const hp=unitStats(k)[2]*durability*(endless?1+.095*wave+.0025*wave*wave:1)
    const d=area.spawn
    const axis=direction%8
    const lane=d>201&&!air(k)

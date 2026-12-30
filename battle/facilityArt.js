@@ -2,8 +2,8 @@ import {prefabs} from '../mini/buildings/models.js'
 
 // Shared geometry tools. Called only on the first bake of each model.
 export function facilityArt(id,box,tube,part){
- const dark=0x162633,steel=0x415564,light=0x8195a1,blue=0x206c94,white=0xd1e2de
- const gold=0xffb22d,aqua=0x41ebee,red=0xce4335,green=0x4d7265,violet=0x9380ff
+ const dark=0x262c34,steel=0xd0d6dc,light=0x76818d,blue=0xe8edf2,white=0xf2f5f8
+ const gold=0xe89c3e,aqua=0x4bcbf0,red=0xc8453b,green=0x5a7f74,violet=0x8c84e8
  const pair=[-1,1]
  const disk=(c,x,y,z,d,h)=>tube(c,x,y,z,d,h,d)
  const rim=(x,y,z,d,c)=>{
@@ -44,8 +44,8 @@ export function facilityArt(id,box,tube,part){
  }
  // The rotating antenna shares the stationary tower's deck.
  if(part!=='dish'){
-  for(const [y,d,c] of [[5,184,dark],[12,176,steel],[18,164,dark]])disk(c,0,y,0,d,8)
-  for(const s of pair)for(let j=-1;j<=1;j++)box(j?gold:light,j*18,22,75*s,12,3,5)
+  for(const [y,d,c] of [[5,196,dark],[12,186,steel],[18,172,dark]])disk(c,0,y,0,d,8)
+  for(const s of pair)for(let j=-1;j<=1;j++)box(j?gold:light,j*18,22,79*s,12,3,5)
  }
  prefabs[id]({part,box,tube,dark,steel,light,blue,white,gold,aqua,red,green,violet,pair,disk,rim,mast,cabin,crate,cross,crane})
 }

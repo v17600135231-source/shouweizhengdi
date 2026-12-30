@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
 import {burningBatch} from '../battle/burning.js'
+import {structureScale} from '../battle/defense.js'
 import {impact} from '../mini/assault.js'
 import {renderQueues} from '../mini/nodePool.js'
 import {signal} from '../mini/status.js'
@@ -20,11 +21,11 @@ test('tank ignition follows the deck, ends on repair, expiry or demolition',()=>
  assert.equal(t.burning,5)
  assert.equal(frame(),2)
  const source=mesh.geometry.attributes.source
- assert.deepEqual(Array.from(source.array.subarray(0,4)),[0,226,-90,74])
+ assert.deepEqual(Array.from(source.array.subarray(0,4)),[21-21*structureScale,200+26*structureScale,-90,74*structureScale].map(Math.fround))
  assert.equal(source.updateRanges[0].count,8)
  unit.animatedHeight=280
  assert.equal(frame(.76),1)
- assert.equal(source.getY(0),306)
+ assert.equal(source.getY(0),Math.fround(280+26*structureScale))
  t.burning=0
  assert.equal(frame(),0)
  impact(b,t,1,true)

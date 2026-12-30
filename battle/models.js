@@ -48,8 +48,19 @@ function coverRadius(shape,type){
  return radius-.00001
 }
 const lampBox=actorGeometry(new T.BoxGeometry(),true)
-const dark=0x171e29,black=0x0c1019,metal=0x485464,rim=0x839095,glass=0x123247,
- ivory=0xffefbb,amber=0xffae32,olive=0x6c7359
+const dark=0x252b33,black=0x161b22,metal=0x8f9aa6,rim=0x6f7b87,glass=0x173244,
+ ivory=0xf2f5f8,amber=0xe89c3e,olive=0x58626d
+const imperionCache=new Map()
+function imperionColor(hex){
+ let out=imperionCache.get(hex)
+ if(out!==undefined)return out
+ const r=((hex>>16)&255)/255,g=((hex>>8)&255)/255,b=(hex&255)/255
+ const lum=.299*r+.587*g+.114*b
+ const sat=Math.max(r,g,b)-Math.min(r,g,b)
+ out=lum>.55&&r>b+.15?0xff4c38:sat>.16&&(r>.22||g>.22)?0xb82830:lum>.18?0x3a414c:0x232830
+ imperionCache.set(hex,out)
+ return out
+}
 const colors=new Map(),up=new T.Vector3(0,1,0)
 function templates(list){
  for(const key of Object.keys(list))list[key]=actorGeometry(list[key])
@@ -107,7 +118,7 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
  const groups=[],rodDelta=new T.Vector3(),rodRotation=new T.Quaternion(),localGrip=new T.Matrix4()
  const position=new T.Vector3()
  const pools={},batches=[],matrix=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),size=new T.Vector3(),angles=new T.Euler()
- const material=new T.MeshStandardMaterial({roughness:.62,metalness:.22})
+ const material=new T.MeshStandardMaterial({roughness:.52,metalness:.20})
  const leather=new T.MeshStandardMaterial({roughness:.87,metalness:.02,vertexColors:true})
  const light=new T.MeshBasicMaterial()
  function begin(){for(const mesh of batches)mesh.count=0}
@@ -177,7 +188,8 @@ export function workshop(scene,world=false,multiDraw=false,shadowMode=null){
  let baking=null
  function add(parent,type,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
   const simple=far?low[type]:medium&&mid[type]
-  const lit=color===ivory||color===amber||color===0x48dcff||color===0xff6945
+  const lit=color===ivory||color===amber||color===0x48dcff||color===0x4bcbf0||color===0xff6945||color===0xff4c38
+  if(creature)color=lit?0xff4c38:imperionColor(color)
   // Tiny wheel bolts, tubing and moving joints do not need the
   // tessellation of a cockpit. Baked pieces share their parent's draw.
   let shape=simple||geometry[type]

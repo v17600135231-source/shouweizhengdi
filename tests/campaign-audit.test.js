@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fresh,byName} from '../mini/library.js'
 import {battle,enter,deploy,acquire,settle,tiles,improve} from '../mini/campaign.js'
+import {restoreSite} from '../mini/facilities/service.js'
 import {upgradeCore,chooseOrder,prepareStage,relocate,undoMove} from '../mini/strategy.js'
 import {issue} from '../mini/command.js'
 
@@ -161,15 +162,23 @@ test('normal economy replay covers every zone, reloading each stage without sand
    assert.equal(r.stage,i)
    if(r.options)assert.ok(chooseOrder(r,r.options[2]))
    if(i===0)assert.ok(improve(r,0))
-   while(deploy(r,byName['战斗机'],null)){}
+   for(const [slot,name] of ['矿场','兵工厂','机场'].entries()){
+    if(!r.land[slot]?.name)deploy(r,byName[name],slot)
+   }
+   for(let s=0;s<6;s++)if(r.land[s]?.name)restoreSite(r,s)
+   for(const [slot,name] of [[3,'哨戒炮'],[4,'哨戒炮'],[5,'防空炮']]){
+    if(i>=1&&!r.land[slot]?.name&&(r.land[slot]||acquire(r,slot)))deploy(r,byName[name],slot)
+   }
    while(upgradeCore(r)){}
+   while(deploy(r,byName['战斗机'],null)){}
+   for(const slot of [3,4,5])if(i>=2&&r.land[slot]?.name)improve(r,slot)
    const b=battle(r)
    let wave=b.wave
    for(let j=0;j<b.count*1800&&!b.lost&&!b.won;j++){
     b.step(.04)
     if(b.wave!==wave){
      wave=b.wave
-     if(i===0)b.reinforce(byName['战斗机'])
+     b.reinforce(byName['战斗机'])||b.reinforce(byName['火箭兵'])||b.reinforce(byName['步枪兵'])
     }
    }
    assert.ok(b.won,'zone '+z+' stage '+i)

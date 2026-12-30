@@ -27,7 +27,7 @@ export function atlas(){
 
 function facility(renderer,id){
  const scene=new T.Scene()
- const blue=0x227daf,steel=0x44576a,black=0x192e41,white=0xdfebee,teal=0x44f3ed,gold=0xffbd3b
+ const blue=0xedf1f5,steel=0xcfd6dc,black=0x262c34,white=0xf4f7fa,teal=0x4bcbf0,gold=0xe89c3e
  const key=new T.DirectionalLight(0xffefcc,3.2)
  key.position.set(-2,4,3);scene.add(key,new T.HemisphereLight(0xddefff,0xb2afba,2))
  function part(shape,tint,x,y,z,w,h,d){

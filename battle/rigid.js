@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Mark armour, insignia and paint once, then switch palette per instance.
 // Untextured assemblies use their UVs for the lamp mask and palette index.
-export const blue=[0x267599,0x48dcff,0x405a70],red=[0xb54330,0xff6945,0x754741]
+export const blue=[0xedf1f5,0x4bcbf0,0xc8d0d8],red=[0xb82830,0xff4c38,0x2a303a]
 const paletteSwaps=blue.map((value,i)=>{
  const rgb=n=>'vec3('+new T.Color(n).toArray().join(',')+')'
  return 'if(uv.y=='+(i+1)+'.0) vColor.rgb=mix('+rgb(value)+','+rgb(red[i])+',sideFlag);'
@@ -11,6 +11,8 @@ const paletteSwaps=blue.map((value,i)=>{
 export function rigidMaterial(base){
  const mat=base.clone()
  mat.vertexColors=true
+ mat.metalness=Math.min(mat.metalness,.24)
+ mat.roughness=Math.max(mat.roughness,.50)
  mat.onBeforeCompile=shader=>{
   shader.vertexShader='varying float lamp; varying float cloak;\n'+shader.vertexShader.replace('#include <color_vertex>',`
    #include <color_vertex>
@@ -25,8 +27,14 @@ export function rigidMaterial(base){
    ${paletteSwaps}
    vColor.rgb+=hit*vec3(.42,.19,.08);
   `)
-  shader.fragmentShader='varying float lamp; varying float cloak;\n'+shader.fragmentShader.replace(
-   '#include <opaque_fragment>','if(cloak>.5 && mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)<1.) discard; outgoingLight=mix(outgoingLight,diffuseColor.rgb,lamp);\n#include <opaque_fragment>')
+  shader.fragmentShader='varying float lamp; varying float cloak;\n'+shader.fragmentShader
+   .replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    float rimFresnel=pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),2.6);
+    totalEmissiveRadiance+=vec3(.18,.22,.28)*rimFresnel*(1.0-lamp);
+   `)
+   .replace(
+    '#include <opaque_fragment>','if(cloak>.5 && mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)<1.) discard; outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.28,lamp);\n#include <opaque_fragment>')
  }
  return mat
 }

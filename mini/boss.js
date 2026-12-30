@@ -6,9 +6,9 @@ import {invader} from '../battle/enemies/catalog.js'
 export function startBoss(b,e,final){
  if(final!=null){
   e.finalBoss=final
-  e.hp=e.max=Math.round(e.max*(final?1.5:.72))
+  e.hp=e.max=Math.round(e.max*(final?1.72:.86))
   e.bossScale=final?1.92:1.36
-  e.marchRate=final ? .46 : .69
+  e.marchRate=final ? .48 : .72
  }
  e.boss=invader[e.k]
  e.stage=0
@@ -75,7 +75,7 @@ export function bossEscort(b,e,list,durability,endless,wave,entryPlanes){
   e.escortPool=pool.length?pool:fallbackEscorts
  }
  const pool=e.escortPool
- const scale=durability*(endless?1+.06*wave+.0015*wave*wave:1)*.48
+ const scale=durability*(endless?1+.095*wave+.0025*wave*wave:1)*.56
  const d=Math.max(b.area?.spawn??220,(e.d||201)+22)
  e.escortCursor??=0
  for(let i=0;i<room;i++){

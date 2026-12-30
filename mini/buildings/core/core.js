@@ -43,7 +43,7 @@ export function barrel({tube,ink,roof,steel}){
 // Keep the rotating gun deck at y=160 for every weapon. All corner
 // armour stays below its swept volume. The flag sits outside the barrel.
 function fortress({box,tube,steel,blue,cyan,roof,gold,white,ink},elite){
-  const deep=0x142836,edge=0x91b5c8,signal=elite?0x49ffe3:gold
+  const deep=0x262c34,edge=0x67727e,signal=elite?0x4bcbf0:gold
   const ring=(c,y,d,h)=>tube(c,0,y,0,d,h,d)
   ring(ink,30,208,30)
   ring(blue,65,199,40)

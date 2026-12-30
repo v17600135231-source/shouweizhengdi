@@ -1,8 +1,9 @@
 import {worksite,ramp} from './construction.js'
+import {structureScale,coreScale,pedestalRatio} from './defense.js'
 import {defenseFaces,packStructure,structureRanges,beforeStructureShadow,afterStructureShadow} from './defenseGeometry.js'
 import {defenseArt} from './defenseArt.js'
 import {shadowBudget} from './shadowBudget.js'
-import {foundation,deckPalette} from './foundation.js'
+import {foundation,deckPalette,citadelPalette,hexPlotGeometry} from './foundation.js'
 import {expansion,assembly} from './expansion.js'
 import {coreMotion} from './coreMotion.js'
 import coreConfig from '../mini/buildings/core/core.json' with {type:'json'}
@@ -15,12 +16,13 @@ import * as T from 'three'
 
 // Bake each facility once and reuse its colored mesh on all occupied pads.
 export function structures(scene,shadowMode){
- const steel=0x425669,blue=0x237ca3,cyan=0x67daef,ink=0x202d38,roof=0x91a4ac,gold=0xf1b449,white=0xf2eac6
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.17,flatShading:true})
+ const steel=0xd4dae0,blue=0xedf1f5,cyan=0x4bcbf0,ink=0x2a3038,roof=0x67727e,gold=0xe89c3e,white=0xf2f5f8
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.60,metalness:.12,flatShading:true})
  const hex=new T.CylinderGeometry(1,1,1,6)
- const wall=new T.MeshStandardMaterial({map:deckPalette(hex),roughness:.77,flatShading:true})
- const paving=new T.MeshStandardMaterial({color:0x536b71,roughness:.95})
- for(const mat of [material,wall,paving])shadowBudget(mat,shadowMode)
+ const plotShape=hexPlotGeometry()
+ const wall=new T.MeshStandardMaterial({map:deckPalette(hex),roughness:.74,metalness:.08,flatShading:true})
+ const pedMat=new T.MeshStandardMaterial({map:citadelPalette(),roughness:.74,metalness:.08})
+ for(const mat of [material,wall,pedMat])shadowBudget(mat,shadowMode)
  const cache=new Map(),modules=new Map()
  const legacy=['core','mine','barracks','factory','airport']
  // Pin only baked demonstration assets, never an arbitrary player layout.
@@ -45,7 +47,7 @@ export function structures(scene,shadowMode){
   if(!parts&&(demo||kind==='homeStand'))homeKeys.add(key)
   if(!parts&&cache.has(key))return cache.get(key)
   const {box,tube,finish}=parts??structureBuilder(defenseFaces)
-  const r=kind===0?245:194
+  const r=kind===0?245:196
   if(kind==='homeDish'||kind==='homeStand'){
    facilityArt('radar',box,tube,kind==='homeDish'?'dish':'stand')
   }else if(kind==='homeDrill'){
@@ -112,16 +114,6 @@ export function structures(scene,shadowMode){
    box(cyan,0,16,s*r*.42,52,2,6)
    box(cyan,s*r*.42,16,0,6,2,52)
   }
-  // Baked service panels, perimeter lights and safety stripes share the base batch.
-  for(const side of [-1,1]){
-   for(const x of [-42,42]){
-    box(ink,x,18,side*69,27,5,9)
-    for(let j=-1;j<=1;j++)box(j===0?white:gold,x+8*j,21,side*69,5,2,7)
-   }
-   box(steel,side*76,22,0,9,12,52)
-   for(let j=-3;j<=3;j++)box(ink,side*76,29,j*6,7,2,3)
-   tube(gold,side*75,31,29,5,15,5);tube(white,side*75,40,29,6,4,6)
-  }
   if(kind<=4&&tier!==-1){
    const name=legacy[kind]
    prefabs[name]({box,tube,steel,blue,cyan,roof,gold,white,ink},coreConfig.formByTier[tier],tier)
@@ -162,8 +154,7 @@ export function structures(scene,shadowMode){
    // models on demand, retaining capacity when the camera pans away.
    const old=batch?.mesh
    const slots=old?.instanceMatrix.count
-   const capacity=slots?(slots===32?37:slots*2):shape===hex?37:
-    typeof key==='string'&&key.startsWith('panel:')?8:1
+   const capacity=slots?(slots===32?37:slots*2):shape===hex||shape===plotShape?37:1
    const mesh=new T.InstancedMesh(shape,mat,capacity)
    mesh.userData.owners=old?.userData.owners??[]
    mesh.userData.structure=key!=='plot'
@@ -175,7 +166,7 @@ export function structures(scene,shadowMode){
    }
    mesh.receiveShadow=true
    mesh.castShadow=!shape.attributes.motion&&key!=='plot'&&
-    !(typeof key==='string'&&/^(rim|panel):/.test(key))
+    !(typeof key==='string'&&key.startsWith('ped'))
    mesh.frustumCulled=false
    mesh.matrixAutoUpdate=false
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -234,14 +225,16 @@ export function structures(scene,shadowMode){
  const drawDefense=defenseArt(submit,material,cache,facilityMeshes)
  const works=worksite(place,material)
  let transform,facade
+ const S=structureScale,C=coreScale
  function drawModel(b,tier,mat,h,t,clock){
    const {x,y:z,kind}=b,model=clock!=null&&b.model==='radar'?'homeStand':b.model??kind
-   if(model==='homeStand')place('homeDish',geometry('homeDish'),mat,x,h+1,z,1,1,1,clock*.95)
-   if(clock!=null&&kind===1)place('homeDrill',geometry('homeDrill'),mat,x,h+83+Math.sin(clock*3)*12,z+26)
+   const sc=kind===0?C:S
+   if(model==='homeStand')place('homeDish',geometry('homeDish'),mat,x,h+1,z,sc,sc,sc,clock*.95)
+   if(clock!=null&&kind===1)place('homeDrill',geometry('homeDrill'),mat,x,h+(83+Math.sin(clock*3)*12)*sc,z+26*sc,sc,sc,sc)
    const level=kind>=1&&kind<=4?Math.max(1,Math.min(5,b.level||1)):1
    const shown=b.assembly!=null?level-1:level
-   if(t<.86)works.assemble(facilityKey(model,shown),b,h,t,parts=>geometry(model,tier,shown,parts))
-   else place(model===0?coreKeys[tier]:facilityKey(model,shown),geometry(model,tier,shown),mat,x,h+1,z)
+   if(t<.86)works.assemble(facilityKey(model,shown),b,h,t,parts=>geometry(model,tier,shown,parts),sc)
+   else place(model===0?coreKeys[tier]:facilityKey(model,shown),geometry(model,tier,shown),mat,x,h+1,z,sc,sc,sc)
    if(b.assembly!=null&&level>1){
     // Clip planes are local to a site: adjacent decks may have different heights.
     const key=moduleKey(b)
@@ -253,21 +246,21 @@ export function structures(scene,shadowMode){
      modules.set(key,module)
     }
     module.active=true
-    module.draw(place,b,h+1)
+    module.draw(place,b,h+1,sc)
    }
    const w=gun(b)
    if(w&&t>=.58){
     const k=10+(kind||tier),yaw=b.yaw??0
     const kick=k===10?0:6*Math.max(0,1-(w.period-(b.cd??0))/.1)
     const pitch=kind||k===10?0:b.pitch||0
-    const pivot=pitch?mounts[tier][0]-160:0
-    const shift=pivot*Math.sin(pitch)-kick*Math.cos(pitch)
-    const height=h+(kind?76:160)+40*(1-ramp(t,.58,.84))+pivot*(1-Math.cos(pitch))-kick*Math.sin(pitch)
-    place(k,geometry(k),mat,x+shift*Math.cos(yaw),height,z+shift*Math.sin(yaw),1,1,1,-yaw,pitch)
+    const pivot=pitch?(mounts[tier][0]-160)*sc:0
+    const shift=pivot*Math.sin(pitch)-kick*sc*Math.cos(pitch)
+    const height=h+((kind?76:160)+40*(1-ramp(t,.58,.84)))*sc+pivot*(1-Math.cos(pitch))-kick*sc*Math.sin(pitch)
+    place(k,geometry(k),mat,x+shift*Math.cos(yaw),height,z+shift*Math.sin(yaw),sc,sc,sc,-yaw,pitch)
     if(k===10){
-     const pitch=b.pitch||0,travel=b.recoil||0,back=travel*Math.cos(pitch)
+     const pitch=b.pitch||0,travel=(b.recoil||0)*sc,back=travel*Math.cos(pitch)
      place('coreBarrel',geometry('coreBarrel'),mat,x-back*Math.cos(yaw),
-      h+195-travel*Math.sin(pitch),z-back*Math.sin(yaw),1,1,1,-yaw,pitch)
+      h+195*sc-travel*Math.sin(pitch),z-back*Math.sin(yaw),sc,sc,sc,-yaw,pitch)
     }
    }
  }
@@ -301,9 +294,9 @@ export function structures(scene,shadowMode){
   if(eye)lastEye.copy(eye)
   if(sun)lastSun.copy(sun)
   offscreen.clear()
-  const r=base.radius
+  const r=base.radius,pedestalR=r*pedestalRatio
   retract=0;demo=!!base.demo
-  for(const s of base.sites)if(s.owned&&!(s.unit?.hp>0))place('plot',hex,paving,s.x,1,s.y,r,5,r)
+  for(const s of base.sites)if(s.owned&&!(s.unit?.hp>0))place('plot',plotShape,pedMat,s.x,0,s.y,r,1,r)
   for(let bi=-1;bi<base.buildings.length;bi++){
    const b=bi<0?base.core:base.buildings[bi]
    if(b.hp<=0)continue
@@ -331,12 +324,15 @@ export function structures(scene,shadowMode){
      continue
     }
    }
-   if(progress<1)works.scaffold(b,h,progress)
+   if(progress<1)works.scaffold(b,h,progress,kind===0?C:S)
    farTower=false
-   place('wall',hex,wall,x,(h+1.5)/2,z,r,h+1.5,r)
-   if(b.exposed!=null){
-    facade??=foundation(place,material)
-    facade(b,h,r,base.showTime)
+   const hasFacade=b.exposed!=null
+   const shaftH=hasFacade?(h>26?h-13.5:Math.max(1,h-2.2)):h+1.5
+   const shaftR=pedestalR*(hasFacade&&h>26?.996:.999)
+   place('wall',hex,wall,x,shaftH/2,z,shaftR,shaftH,shaftR)
+   if(hasFacade){
+    facade??=foundation(place,pedMat)
+    facade(b,h,pedestalR)
    }
    if(b.defense){
     const depth=view?-(view[2]*x+view[6]*(h+125)+view[10]*z+view[14]):0
@@ -410,8 +406,9 @@ export function buildingIcons(renderer,models){
   const kind=defense?5:models?2:i>6?0:i
   const b={model:models?.[i],x:0,y:0,lift:8,hp:1,cd:0,kind,tier:i>6?i-6:0}
   if(defense)Object.assign(b,{defense,level:3,yaw:2.92})
-  show({core:b,sites:[],buildings:[],radius:kind?112:129})
-  const h=defense?140:kind?119:163,mid=defense?86:kind?60:97
+  show({core:b,sites:[],buildings:[],radius:(kind?112:129)*structureScale})
+  const iconScale=kind===0?coreScale:structureScale
+  const h=(defense?140:kind?119:163)*iconScale,mid=(defense?86:kind?60:97)*iconScale
   const camera=new T.OrthographicCamera(-h*240/176,h*240/176,h,-h,1,2400)
   camera.position.set(-235,mid+320,490);camera.lookAt(0,mid,0)
   renderer.render(scene,camera)

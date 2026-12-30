@@ -1,7 +1,7 @@
 // Local +X is forward. Rigid blocks are baked once per chassis or attachment.
 // Only a turret, radar, rotor or moving leg needs a second transform.
-const ink=0x101c29,steel=0x42596a,trim=0x93aeb9,blue=0x267599,armor=0x405a70,
- glass=0x0b394f,cyan=0x48dcff,amber=0xffae32,white=0xe4e7da,red=0xc14538
+const ink=0x252b33,steel=0xd2d8de,trim=0x7b8692,blue=0xedf1f5,armor=0xc8d0d8,
+ glass=0x173244,cyan=0x4bcbf0,amber=0xe89c3e,white=0xf2f5f8,red=0xc83e38
 const sides=[-1,1]
 const guns={long:[86,9],howitzer:[79,13],cannon:[44,7],twin:[50,6],mortar:[39,15],rail:[88,7]}
 function cross(b,x,y,z){

@@ -1,4 +1,4 @@
-import {outpost,deckHeight} from '../battle/defense.js'
+import {outpost,deckHeight,structureScale,coreScale} from '../battle/defense.js'
 import {map} from '../battle/map.js'
 const board=outpost(map)
 export const padRadius=board.radius*.17
@@ -14,7 +14,7 @@ export function outerRing(r){
 
 export function launchHeight(r,index,k,count=r.land.filter(t=>t?.name).length,outer=outerRing(r)){
  const height=deckHeight(board.sites[index]?.ring??0,count,outer)
- const roof=index<0?245:r.land[index]?.name==='机场'?0:175
+ const roof=index<0?245*coreScale:(r.land[index]?.name==='机场'?0:175*structureScale)
  return (height+roof)/.85+(k===13?60:32)
 }
 

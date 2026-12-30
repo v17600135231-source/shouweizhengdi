@@ -236,10 +236,60 @@ test('WeChat PC boot handles keyboard shortcuts, wheel zoom, right-click cancel 
  listeners.keyDown({code:'Space',key:' '})
  texts=[];flush()
  assert.ok(!texts.includes('战斗暂停'))
- // 6. Window resize handles desktop free-resizing cleanly without crashing.
+ // 6. Single-finger drag pans battlefield camera in combat without selecting troops.
+ let panBegins=0,panMoves=0,panEnds=0
+ const dragApi={
+  ...api,
+  getDeviceInfo:()=>({platform:'ios'}),
+  getWindowInfo:()=>({windowWidth:844,windowHeight:390,pixelRatio:2})
+ }
+ const mobileListeners={},mobileFrames=[]
+ dragApi.onTouchStart=fn=>mobileListeners.start=fn
+ dragApi.onTouchMove=fn=>mobileListeners.move=fn
+ dragApi.onTouchEnd=fn=>mobileListeners.end=fn
+ dragApi.onTouchCancel=fn=>mobileListeners.cancel=fn
+ dragApi.onWindowResize=fn=>mobileListeners.resize=fn
+ dragApi.onHide=noop;dragApi.onShow=noop
+ const panScene=()=>({
+  supportsHome:false,draw:()=>false,pick:()=>-1,anchor:()=>[422,195],screen:()=>[422,195],
+  destination:()=>({x:mid,y:0}),coverage:noop,
+  camera:{
+   stop:noop,reset:noop,wheel:noop,nudge:()=>false,
+   begin:()=>{panBegins++},move:()=>{panMoves++},end:()=>{panEnds++},
+   pose:()=>({x:mid,z:0,angle:0,distance:3950,pitch:.68})
+  },
+  radar:{units:[],enemies:[],revision:0}
+ })
+ boot(dragApi,fn=>mobileFrames.push(fn),panScene)
+ const mFlush=()=>{for(let i=0;i<6&&mobileFrames.length;i++)for(const cb of mobileFrames.splice(0))cb(now+=16)}
+ mFlush()
+ const mScale=390/420,mW=Math.min(1060,844/mScale),mDx=(844-mW*mScale)/2
+ const mTap=(lx,ly)=>{
+  const t={identifier:1,clientX:mDx+lx*mScale,clientY:ly*mScale}
+  mobileListeners.start({touches:[t],changedTouches:[t]})
+  mobileListeners.end({touches:[],changedTouches:[t]})
+  mFlush()
+ }
+ // Enter field & dismiss tutorial
+ mTap(homeEdge(mW)+40,171)
+ mTap(mW/2+277,84)
+ // Single-finger drag in pre-battle pans camera smoothly.
+ mobileListeners.start({touches:[{identifier:1,clientX:400,clientY:200}],changedTouches:[{identifier:1,clientX:400,clientY:200}]})
+ mobileListeners.move({touches:[{identifier:1,clientX:440,clientY:210}],changedTouches:[{identifier:1,clientX:440,clientY:210}]})
+ mobileListeners.end({touches:[],changedTouches:[{identifier:1,clientX:440,clientY:210}]})
+ mFlush()
+ assert.equal(panBegins,1);assert.equal(panMoves,1);assert.equal(panEnds,1)
+ // Start battle and verify single-finger drag still pans (no troop lasso/selection).
+ mTap(mW-80,420-35)
+ mobileListeners.start({touches:[{identifier:1,clientX:400,clientY:200}],changedTouches:[{identifier:1,clientX:400,clientY:200}]})
+ mobileListeners.move({touches:[{identifier:1,clientX:435,clientY:205}],changedTouches:[{identifier:1,clientX:435,clientY:205}]})
+ mobileListeners.end({touches:[],changedTouches:[{identifier:1,clientX:435,clientY:205}]})
+ mFlush()
+ assert.equal(panBegins,2);assert.equal(panMoves,2);assert.equal(panEnds,2)
+ // 7. Window resize handles desktop free-resizing cleanly without crashing.
  listeners.resize()
  flush()
- // 7. Verify WeChat manifest declares resizable: true for PC big-screen windows.
+ // 8. Verify WeChat manifest declares resizable: true for PC big-screen windows.
  const manifest=JSON.parse(readFileSync('minigames/wechat/game.json','utf8'))
  assert.equal(manifest.deviceOrientation,'landscape')
  assert.equal(manifest.resizable,true)

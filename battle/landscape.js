@@ -52,24 +52,41 @@ export function landscape(zone){
  return {geometry,height,onRoad,roads,style}
 }
 
-// Bake all road paint into the terrain texture on zone entry. No road meshes
-// or fragment shader branches, even at junctions or when looking down a hill.
+// Bake all terrain gradients and sleek Taur armored causeways into the ground texture on zone entry.
+// No road meshes or fragment shader branches, even at junctions or when looking down a hill.
 export function paintSurface(canvas,source,{roads,style}){
  const size=canvas.width,c=canvas.getContext('2d')
  c.save()
- c.drawImage(source,0,size/4,size,size/2)
- for(const y of [size/2,size*1.5]){
-  c.save();c.translate(0,y);c.scale(1,-1);c.drawImage(source,0,size/4,size,size/2);c.restore()
+ // Clean, low-noise Taur alien steppe ground per biome (replaces muddy dirt noise).
+ const biomePalettes=[
+  ['#cfc8b8','#c2bda9','#9ea89e'], // 0: Sunlit sandstone-sage plateau (flagship Taur biome)
+  ['#d4bea8','#c3a286','#9c7d68'], // 1: Arid sandstone-ochre mesa
+  ['#dbe4ec','#c8d6e2','#9eb1c2'], // 2: Arctic frost-slate steppe
+  ['#c5d0c8','#b2c2ba','#8aa29c'], // 3: Coastal mist-stone cliff
+  ['#b8bec4','#a4acb4','#838c96'], // 4: Brutalist monolith sector
+  ['#c0c6b6','#acb6a2','#869684']  // 5: Highland mossy-slate plateau
+ ]
+ const [inner,midTone,outer]=biomePalettes[style]??biomePalettes[0]
+ const bgGrad=c.createRadialGradient(size/2,size/2,size*.06,size/2,size/2,size*.66)
+ bgGrad.addColorStop(0,inner)
+ bgGrad.addColorStop(.46,midTone)
+ bgGrad.addColorStop(1,outer)
+ c.fillStyle=bgGrad
+ c.fillRect(0,0,size,size)
+ // Subtle low-noise geometric micro-grain so the plateau feels crisp and tactile without visual clutter.
+ let seed=4219+style*97
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let i=0;i<5000;i++){
+  c.fillStyle=i%2?'rgba(84,96,108,0.042)':'rgba(255,250,238,0.05)'
+  c.fillRect(rand()*size,rand()*size,(4+rand()*14)*size/2048,(2+rand()*6)*size/2048)
  }
- const tint=['#8c9c56','#c27039','#e5f3ff','#648f79','#7f8175','#567845'][style]
- c.globalAlpha=[.16,.37,.78,.35,.48,.43][style];c.fillStyle=tint;c.fillRect(0,0,size,size);c.globalAlpha=1
  c.translate(size/2,size/2);c.scale(size/span,size/span)
  function line(points,w,color,dash=[],off=0){
   c.strokeStyle=color;c.lineWidth=w;c.lineJoin='round';c.setLineDash?.(dash)
   c.beginPath()
   for(let i=0;i<points.length;i++){
    const p=points[i],q=points[Math.max(i-1,0)],r=points[Math.min(i+1,points.length-1)]
-   const dx=r[0]-q[0],dz=r[1]-q[1],f=off/Math.hypot(dx,dz)
+   const dx=r[0]-q[0],dz=r[1]-q[1],f=off/(Math.hypot(dx,dz)||1)
    const x=p[0]-dz*f,z=p[1]+dx*f
    if(i)c.lineTo(x,z);else c.moveTo(x,z)
   }
@@ -78,42 +95,47 @@ export function paintSurface(canvas,source,{roads,style}){
  if(style===3){
   const coast=[]
   for(let z=-1200;z<=1200;z+=12)coast.push([shore(z),z])
-  c.fillStyle='#21667e';c.beginPath()
+  c.fillStyle='#2a6274';c.beginPath()
   for(const [x,z] of coast)c.lineTo(x,z)
   c.closePath();c.fill()
-  line(coast,152,'#b9ab79')
-  line(coast,100,'#d4cba1')
-  line(coast,83,'#439f9e',[],-45)
-  line(coast,10,'#d6f2dd',[],-9)
+  line(coast,152,'#b8b49d')
+  line(coast,100,'#cfd0c2')
+  line(coast,83,'#4d8e94',[],-45)
+  line(coast,10,'#d4eae8',[],-9)
   for(let i=0;i<300;i++){
    const z=925*Math.sin(i*4.2),x=shore(z)+110+(i*437%1700)
    if(x>3030)continue
-   c.fillStyle=i%3?'#a1e1e538':'#144c6242';c.fillRect(x,z,20+i%63,3+i%4)
+   c.fillStyle=i%3?'#b4e0e638':'#19485a38';c.fillRect(x,z,20+i%63,3+i%4)
   }
  }
- const dust=style===1||style===5
- for(const [w,color] of [[228,'#563d2223'],[210,'#634e3644'],[186,'#baa583a0'],[170,'#3b3634c9'],[160,dust?'#ad8055de':'#535659ed']]){
+ // Subtle recessed tactical perimeter ring framing the central citadel plateau.
+ c.strokeStyle='rgba(84,96,108,0.20)'
+ c.lineWidth=18
+ c.beginPath();c.arc(0,0,1020,0,Math.PI*2);c.stroke()
+ // Sleek Taur matte-slate armored approach causeways (zero city yellow street paint).
+ const arid=style===1
+ const shoulder=arid?'#b8aa98':'#9aa3ac'
+ const deckOuter=arid?'#6d6a67':'#56606b'
+ const deckInner=arid?'#7c7874':'#626d78'
+ for(const [w,color] of [[216,'rgba(62,72,82,0.12)'],[188,shoulder],[164,deckOuter],[132,deckInner]]){
   for(const {points} of roads)line(points,w,color)
  }
  for(const {points} of roads){
   for(const s of [-1,1]){
-   line(points,19,'#151b211b',[],s*42)
-   line(points,5,dust?'#efce8e88':'#e9e2c3ca',[],s*69)
-   line(points,7,'#28231e2f',[],s*89)
+   line(points,4,'rgba(218,226,234,0.70)',[],s*68)
+   line(points,6,'rgba(40,48,56,0.22)',[],s*84)
   }
-  if(style===4){
-   for(const side of [-1,1])line(points,3,'#ffc952ed',[],side*5)
-  }else line(points,6,dust?'#76543966':'#ffce68ee',[39,35])
+  line(points,4,'rgba(210,222,232,0.56)',[44,48])
  }
  if(style===3){
-  for(const s of [-1,1])line([[1390,87*s],[3150,87*s]],8,'#f6de86',[28,25])
+  for(const s of [-1,1])line([[1390,87*s],[3150,87*s]],7,'#dce6ee',[28,25])
  }
- // Clear crossing stripes at road junctions. The asphalt stays textured.
+ // Clean armored junctions.
  for(const {points,loop} of roads){
   if(loop)continue
   const [x,z]=points[0]
   if(Math.hypot(x,z)>1600)continue
-  c.fillStyle=dust?'#aa8055':'#595b5b'
+  c.fillStyle=deckInner
   c.beginPath();c.arc(x,z,74,0,Math.PI*2);c.fill()
  }
  c.restore()

@@ -1,13 +1,12 @@
-import {insideLoop} from './command.js'
-import {glyph,lasso,unlockTag} from './fieldMarks.js'
+import {glyph,unlockTag} from './fieldMarks.js'
 import {byName} from './library.js'
 
 const mint='#75ebd3',gold='#ffcb68',white='#f6f4e7',muted='#adc6d1'
 const lessons=[
  ['解锁与建造','先点标价的六边形，再点锁头买地。','点空地上的加号打开建造栏。','左右滑动翻页，点卡片后确认建造。'],
  ['开局布防','矿场持续产金。首关首次建兵工厂，','会送 10 名步枪兵。再从防御库建','哨戒炮守地面，遇到飞机补防空炮。'],
- ['移动视角','双指一起拖动平移，分合调整远近，','转动两指旋转。建雷达站开启小地图，','点右侧定位图标回到主基地。'],
- ['选兵与指挥','战斗中点一名士兵，或单指画圈','选中多名士兵。再点空地移动，','点敌人集火。点已选人数旁的 × 取消。'],
+ ['移动视角','单指拖动即可平移战场，双指分合','调整远近，转动两指旋转视角。','建雷达站开小地图，点定位回主基地。'],
+ ['自动作战与增援','我方陆空部队会自动索敌交战，','无需手动选兵。战斗中随时点头盔','按钮增援步兵、战车与航空编队。'],
  ['研发与搭配','通关首个战区后，在主页进入基地。','用研究点先升实验室图纸，再升级','生产图纸。新图纸下个战区生效。'],
  ['守住主基地','整备好后点右下角开始。雷达站用','路标提示来袭方向。守住主基地的','耐久，消灭本关所有波次就能过关。']
 ]
@@ -20,9 +19,7 @@ const builds=[
 // Local practice state only. No campaign commands or purchases are issued.
 export function tutorial({c,text,rect,panel,button,hit,unitSprite,close,web}){
  let page=0,step=0,start=Date.now(),route=0
- let selected=[]
- const soldiers=[[-65,-18],[-95,22],[-35,22]]
- function turn(i){selected=[];page=i;step=route=0;start=Date.now()}
+ function turn(i){page=i;step=route=0;start=Date.now()}
  function draw(W,hits,press){
   const cx=W/2,x=cx-336,y=57,mid=cx-156
   const [title,...lines]=lessons[page]
@@ -100,40 +97,15 @@ export function tutorial({c,text,rect,panel,button,hit,unitSprite,close,web}){
    const mode=Math.floor(age/2)%3,t=(1-Math.cos(age*Math.PI))/2
    const u=mid+(mode===0?90*(t-.5):0),r=mode===1?36+t*52:63,a=mode===2?t*1.5:0
    c.save();c.translate(u,192);c.rotate(a);unit('主基地',0,0,mode===1?90+t*80:126);c.restore()
-   for(const sign of [-1,1])finger(u+sign*r*Math.cos(a),192+sign*r*Math.sin(a))
-   hint(['双指平移','双指缩放','双指旋转'][mode])
-   if(web)note('中键或 WASD 平移，滚轮缩放，H 回基地。','按住右键拖动旋转，短按右键或 Esc 取消。')
-   else note('看金色触点，试着记住三种手势。','移动视角不会给部队下达命令。')
+   if(mode===0)finger(u,208)
+   else for(const sign of [-1,1])finger(u+sign*r*Math.cos(a),192+sign*r*Math.sin(a))
+   hint(['单指平移','双指缩放','双指旋转'][mode])
+   if(web)note('左键/中键或 WASD 平移，滚轮缩放，H 回基地。','按住右键拖动旋转，短按右键或 Esc 取消。')
+   else note('单指滑动即可轻松移动战场视角。','双指捏合缩放远近，双指转动旋转视角。')
   }else if(page===3){
-   const path=press?.id==='practice'?press.path:null
-   for(const soldier of soldiers){
-    const [dx,dy]=soldier
-    if(selected.includes(soldier))ring(mid+dx,195+dy,22,mint,'#164847')
-    unit('步枪兵',mid+dx,195+dy,61)
-   }
-   ring(mid+90,195,32,'#ff9075','#572b30')
-   unit('坦克',mid+90,195,83)
-   if(!step){
-    if(path?.length>1)lasso(c,path)
-    else{
-     const a=age*3
-     ring(mid-65,195,62,'#75ebd388')
-     finger(mid-65+62*Math.cos(a),195+62*Math.sin(a))
-    }
-    hits.push({id:'practice',x:x+18,y:111,w:324,h:201,action:points=>{
-     selected=soldiers.filter(([dx,dy])=>points.length>3?insideLoop(points,mid+dx,195+dy):
-      Math.hypot(points[0].x-mid-dx,points[0].y-195-dy)<25)
-     if(selected.length)step=1
-    }})
-   }else if(step===1){
-    finger(mid+108,207);hit(mid+47,150,86,90,()=>step=2)
-   }else{
-    c.beginPath()
-    for(const [dx,dy] of selected){c.moveTo(mid+dx,195+dy);c.lineTo(mid+55,195)}
-    c.strokeStyle=gold;c.lineWidth=2;c.stroke()
-   }
-   hint(['在左边圈选或点选士兵','点红圈内的敌方坦克','集火命令已下达'][step])
-   note('在左侧练习选兵和集火。','移动镜头用双指，单指拖动会圈选。')
+   trio(['步枪兵','坦克','战斗机'])
+   hint('陆空三军自动巡逻、索敌并协同作战')
+   note('战斗中专注布阵与增援，部队自动迎敌。','防空单位优先拦截空中目标，陆军守线。')
   }else if(page===4){
    const [,names,a,b]=builds[route]
    trio(names)
@@ -173,5 +145,5 @@ export function tutorial({c,text,rect,panel,button,hit,unitSprite,close,web}){
   const last=page===lessons.length-1
   button(last?'完成教程':'下一步',x+513,317,141,46,last?close:()=>turn(page+1),true,15,'attack')
  }
- return {draw,get animated(){return page===2||page===0&&step<5||(page===3||page===5)&&step<2}}
+ return {draw,get animated(){return page===2||page===0&&step<5||page===5&&step<2}}
 }

@@ -37,7 +37,7 @@ test('final boss matches preview and each kill is counted once',()=>{
    for(const e of b.enemies){
     if(e.boss&&e.hp>0){
      assert.equal(e.finalBoss,b.wave===b.count)
-     assert.equal(e.max,Math.round(e.boss.hp*(1.15+.04*stage)*(e.finalBoss?1.5:.72)))
+     assert.equal(e.max,Math.round(e.boss.hp*(1.32+.08*stage)*(e.finalBoss?1.72:.86)))
      if(e.finalBoss){
       assert.equal(e.boss.name,forecast(p.run).elite)
       assert.ok(e.bossScale>1.8&&e.marchRate<.5)
@@ -86,7 +86,7 @@ test('beast shock hits adjacent buildings only after its first armor breaks',()=
  assert.equal(e.stage,2)
  e.cd=0
  for(let i=0;i<32;i++)assault(e,b,.04,1)
- assert.equal(near.hp,near.max-65);assert.equal(far.hp,far.max)
+ assert.equal(near.hp,near.max-Math.round(Math.round(145*b.offense())*.45));assert.equal(far.hp,far.max)
 })
 test('boss research uses defeat milestones independently from common troops',()=>{
  for(const [rank,kills] of [0,1,3,5,10].entries()){

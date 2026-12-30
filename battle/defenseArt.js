@@ -1,17 +1,18 @@
 import {ramp} from './construction.js'
+import {structureScale} from './defense.js'
 import {defenseFaces,packStructure} from './defenseGeometry.js'
 import {glowColor} from './energy.js'
 import {models} from '../mini/defenses/models.js'
 import {towerPivot,restPitch} from '../mini/defenses/catalog.js'
 import {structureBuilder} from './structureGeometry.js'
 
-const ink=0x172731,iron=0x324956,frame=0x526e7c,edge=0x9ab1b6,blue=0x21759a,ice=0x49e5ff,gold=0xffb93e
+const ink=0x262c34,iron=0xd4dae0,frame=0x9aa4ae,edge=0x5c6672,blue=0xedf1f5,ice=0x4bcbf0,gold=0xe89c3e
 const sides=[-1,1]
 function base(level){
  const {tube,box,finish}=structureBuilder(defenseFaces)
  const h=12+(level-1)*6
- tube(ink,0,7,0,202,12,202)
- tube(frame,0,15,0,192,7,192)
+ tube(ink,0,7,0,196,12,196)
+ tube(frame,0,15,0,186,7,186)
  tube(iron,0,19+h*.5,0,158,h,158)
  tube(level>=4?gold:ice,0,20+h,0,156,4,156)
  tube(ink,0,27+h,0,149,11,149)
@@ -261,6 +262,7 @@ export function defenseArt(place,mat,cache,keys){
   `)
  }
  const bases=[],frames=[],heads=new Map()
+ const S=structureScale
  function submit(key,kind,step,b,y,yaw,pitch,kick,rise){
   let geo=cache.get(key)
   if(!geo){
@@ -268,8 +270,8 @@ export function defenseArt(place,mat,cache,keys){
    packStructure(geo,kind!==2)
    cache.set(key,geo);keys.add(key)
   }
-  const shift=kick*Math.cos(pitch),scale=geo.userData.ranges.scale
-  place(key,geo,kind===2?headMat:mat,b.x-shift*Math.cos(yaw),y-kick*Math.sin(pitch),b.y-shift*Math.sin(yaw),scale,rise*scale,scale,-yaw,pitch)
+  const shift=kick*S*Math.cos(pitch),scale=geo.userData.ranges.scale*S
+  place(key,geo,kind===2?headMat:mat,b.x-shift*Math.cos(yaw),y-kick*S*Math.sin(pitch),b.y-shift*Math.sin(yaw),scale,rise*scale,scale,-yaw,pitch)
  }
  return (b,h,rise,offscreen,retain)=>{
   const d=b.defense,t=b.assembly??1,l=b.level||1
@@ -286,18 +288,18 @@ export function defenseArt(place,mat,cache,keys){
   const pitch=b.pitch??restPitch(d)
   const pivot=towerPivot(level)
   const progress=b.construction??1
-  const y=h+(pivot-31*fold)*rise
+  const y=h+(pivot-31*fold)*rise*S
   if(glowColor(d.mode)&&d.mode!=='repair'&&d.mode!=='orbital'&&!b.sleeping&&rise===1&&progress>=.86&&!fold){
-   const r=d.length+(d.tipExtension||0)-(b.recoil||0),reach=r*Math.cos(pitch)
+   const r=(d.length+(d.tipExtension||0)-(b.recoil||0))*S,reach=r*Math.cos(pitch)
    b.lensVisible=true
    const tip=b.optic??=[]
    tip[0]=b.x+reach*Math.cos(yaw)
    tip[1]=y+r*Math.sin(pitch)
    tip[2]=b.y+reach*Math.sin(yaw)
   }
-  if(progress>=.09)submit(bases[level]??=Symbol(),0,level,b,h+22*(1-ramp(progress,.09,.34)),0,0,0,rise)
-  if(progress>=.34)submit(frames[stage]??=Symbol(),1,stage,b,y+36*(1-ramp(progress,.34,.58)),yaw,0,0,rise*(1-.34*fold))
+  if(progress>=.09)submit(bases[level]??=Symbol(),0,level,b,h+22*S*(1-ramp(progress,.09,.34)),0,0,0,rise)
+  if(progress>=.34)submit(frames[stage]??=Symbol(),1,stage,b,y+36*S*(1-ramp(progress,.34,.58)),yaw,0,0,rise*(1-.34*fold))
   const mount=1-ramp(progress,.59,.86)
-  if(progress>=.59)submit(variants[stage]??=Symbol(),2,stage,b,y+52*mount,yaw+.65*mount,pitch+.57*fold+.22*mount,b.recoil||0,rise)
+  if(progress>=.59)submit(variants[stage]??=Symbol(),2,stage,b,y+52*S*mount,yaw+.65*mount,pitch+.57*fold+.22*mount,b.recoil||0,rise)
  }
 }

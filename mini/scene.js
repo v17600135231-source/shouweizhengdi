@@ -62,8 +62,11 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
  function sync(r,now,stats){
   if(currentRun===r&&fort&&stats&&stats===lastStats)return
   lastStats=stats
-  if(currentRun!==r){
-   if(currentRun?.showcase)camera.reset(true)
+  const switched=currentRun!==r
+  if(switched){
+   const wasShowcase=!!currentRun?.showcase
+   const sameZone=fort?.zone===r.zone&&!wasShowcase
+   if(wasShowcase)camera.reset(true)
    else if(currentRun&&currentRun.zone!==r.zone)camera.reset()
    const area=region(r.zone)
    camera.bounds(area.limit);radar.extent=area.extent
@@ -72,7 +75,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    upgradeFrom=null
    motion=beginPreview(r)
    builds.clear();upgrades.clear()
-   fort=null
+   if(!sameZone)fort=null
   }
   if(fort?.zone===r.zone&&r.land.every((tile,i)=>{
    const site=fort.sites[i]
@@ -81,7 +84,7 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
   if(fort&&r.land.some((tile,i)=>tile&&!fort.sites[i].owned)){
    for(const u of motion)if(u?.walk){u.walk=null;u.tx=null}
   }
-  const previous=fort
+  const previous=switched?null:fort
   fort=outpost(map);fort.demo=r.demo;fort.zone=r.zone;fort.lighting=r.mission?.lighting
   lifts.length=0
   if(previous)fort.core.deck=previous.core.deck
@@ -219,9 +222,13 @@ export function scene(api,book=byName,groundImage=null,antialias=true,font){
    options.displayHeight=height*density
    field.clientWidth=width;field.clientHeight=height;world.resize(width,height)
   }
+  let peakDeck=fort.core.animatedHeight??fort.core.deck??fort.core.lift??10
+  for(const b of fort.buildings)if(b.hp>0)peakDeck=Math.max(peakDeck,b.animatedHeight??b.deck??b.lift??10)
+  const cameraLift=Math.max(0,(peakDeck-10)*.48)
+  camera.setHeight(cameraLift,!!cinema)
   if(cinema){
    if(!showcase||resized||lastLens!==cinema||cinema.lensDirty){
-    world.view(cinema.angle,cinema.pitch??.59,cinema.distance,mid,0,cinema.pin)
+    world.view(cinema.angle,cinema.pitch??.59,cinema.distance,mid,0,cinema.pin,cameraLift)
     lastLens=showcase?cinema:null
    }
    // A saved base is already assembled. Only stage the empty starting HQ.

@@ -5,7 +5,7 @@ import {Scene,Matrix4,Vector3} from 'three'
 import {fresh,byName} from '../mini/library.js'
 import {battle,enter,deploy,acquire,improve,settle} from '../mini/campaign.js'
 import {map,mid} from '../battle/map.js'
-import {outpost} from '../battle/defense.js'
+import {outpost,structureScale,coreScale} from '../battle/defense.js'
 import {structures} from '../battle/structures.js'
 import {trackCore,targetHeight,recoil,barrelLength} from '../mini/mount.js'
 
@@ -50,7 +50,7 @@ test('barrel transform and shot origin agree in 3D, recoil follows barrel axis',
   const at=tip(),dir=new Vector3(mid+e.x/.17,targetHeight(k),e.y/.15).sub(at).normalize()
   assert.ok(at.distanceTo(new Vector3(...muzzle))<.001)
   g.recoil=recoil(.03);show(base)
-  assert.ok(at.sub(tip()).distanceTo(dir.multiplyScalar(12))<.001)
+  assert.ok(at.sub(tip()).distanceTo(dir.multiplyScalar(12*coreScale))<.001)
   assert.equal(recoil(.18),0)
  }
 })
@@ -117,12 +117,12 @@ test('claiming occupied land clears the pad while keeping the other sectors in p
  acquire(r,0);deploy(r,byName['兵工厂'],0)
  const before=r.formation
  const gap=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*17/15)
- const i=tiles.findIndex(t=>t.near.includes(0)&&before.some(u=>gap(t,u)<35.2))
+ const i=tiles.findIndex(t=>t.near.includes(0)&&before.some(u=>gap(t,u)<padRadius+8))
  assert.ok(i>=0&&acquire(r,i))
  assert.notDeepEqual(r.formation,before)
  r.formation.forEach((u,j)=>{
   assert.ok(gap(tiles[i],u)>=padRadius+u.size)
-  if(gap(tiles[i],before[j])>=35.2)assert.deepEqual(u,before[j])
+  if(gap(tiles[i],before[j])>=padRadius+8)assert.deepEqual(u,before[j])
  })
 })
 
@@ -130,6 +130,7 @@ test('last casualty sinks and disappears without extending score time or paying 
  const {removalAge,sinkDepth}=await import('../mini/transitions.js')
  const p=fresh();enter(p,0)
  acquire(p.run,0);deploy(p.run,byName['兵工厂'],0)
+ acquire(p.run,1);deploy(p.run,byName['哨戒炮'],1)
  const b=battle(p.run)
  for(let i=0;i<b.count*1800&&!b.finishing;i++)b.step(.03)
  assert.ok(b.finishing&&b.fallen.length)
@@ -159,7 +160,7 @@ test('construction installs rigid modules in stages and removes temporary equipm
     if(i<0)continue
     const matrix=new Matrix4();m.getMatrixAt(i,matrix)
     const scale=new Vector3().setFromMatrixScale(matrix).divideScalar(m.geometry.userData.ranges.scale)
-    assert.ok(scale.distanceTo(new Vector3(1,1,1))<.0001)
+    assert.ok(scale.distanceTo(new Vector3(structureScale,structureScale,structureScale))<.0001)
     parts++
    }
    return parts
@@ -189,7 +190,7 @@ test('concurrent builds share a gantry batch but retain independent welding heig
  const matrix=new Matrix4()
  sites.forEach((b,i)=>{
   gear[0].getMatrixAt(i,matrix)
-  assert.ok(Math.abs(matrix.elements[5]-b.construction)<1e-6)
+  assert.ok(Math.abs(matrix.elements[5]-b.construction*structureScale)<1e-6)
  })
  const layers=active().filter(m=>m.geometry.userData.weld)
  assert.equal(layers.length,2)

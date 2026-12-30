@@ -46,11 +46,11 @@ export function plotLayer(scene,createCanvas,font){
   for(const s of fort.sites){
    const style=plotStyle(fort,s,edit)
    if(style<0)continue
-   pose.position.set(s.x,4.5,s.y);pose.updateMatrix()
+   pose.position.set(s.x,3.9,s.y);pose.updateMatrix()
    fill.setMatrixAt(fill.count,pose.matrix);fill.setColorAt(fill.count++,fills[style])
   }
   eachBorder(fort,edit,([x,y],[u,v],style)=>{
-   pose.position.set((x+u)/2,5,(y+v)/2)
+   pose.position.set((x+u)/2,4.2,(y+v)/2)
    pose.rotation.set(-Math.PI/2,0,Math.atan2(y-v,u-x))
    pose.scale.set(r,style===3?10:style===2?7:5,1);pose.updateMatrix()
    lines.setMatrixAt(lines.count,pose.matrix);lines.setColorAt(lines.count++,colors[style])
@@ -110,7 +110,7 @@ export function plotLayer(scene,createCanvas,font){
   if(edit)for(const s of fort.sites){
    if(s.unit?.hp>0||!s.owned&&(edit.plot===s||!fort.available(s)))continue
    const dim=!s.owned&&edit.cash<s.price,r=fort.radius
-   pose.position.set(s.x,5,s.y)
+   pose.position.set(s.x,4.2,s.y)
    const tag=badge(s.owned?0:s.price,dim)
    const size=Math.min(r*.56,46*pose.position.distanceTo(cam.position)/(height*cam.projectionMatrix.elements[5]))
    pose.position.y+=size*.49;pose.quaternion.copy(cam.quaternion)

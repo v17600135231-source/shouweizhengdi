@@ -21,9 +21,12 @@ export const waves=[
  [[0,2,4,6],[12,12,12,12,14,14,13,13,9,9,8,8,6,6,6,6,10,10,10,10]],
  [[0,1,2,3,4,5,6,7],[12,16,12,16,12,13,12,13,14,11,14,11,14,11,14,11,9,8,9,8,9,8,9,8]]
 ]
-export const deckHeight=(ring,count,outer)=>10+Math.max(0,outer-ring)*(20+8*Math.sqrt(count))
+export const structureScale=2/3
+export const coreScale=structureScale*.8
+export const pedestalRatio=1
+export const deckHeight=(ring,count,outer)=>10+Math.max(0,outer-ring)*(88+4*Math.sqrt(count))
 export function outpost(arena){
- const x=arena.width/2,radius=Math.min(176,arena.depth/13)
+ const x=arena.width/2,radius=Math.min(118,arena.depth/19)
  const distance=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))
  const sites=[],buildings=[],grid=hexGrid(x,radius)
  for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++){

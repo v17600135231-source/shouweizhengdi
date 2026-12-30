@@ -4,6 +4,7 @@ import {fresh,byName} from '../mini/library.js'
 import {enter,acquire,deploy,battle,settle,improve,minePrice,forecast} from '../mini/campaign.js'
 import {chooseOrder,prepareStage,relocate,undoMove,upgradeCore,movesLeft,arsenal} from '../mini/strategy.js'
 import {insideLoop,advance,issue} from '../mini/command.js'
+import {padRadius} from '../mini/board.js'
 import {gap,assault} from '../mini/assault.js'
 
 function profile(...sites){
@@ -130,7 +131,7 @@ test('lasso and group orders steer around base and buildings to separate positio
  const [a,c]=b.units
  for(let i=0;i<500;i++)for(const u of [a,c]){
   advance(u,.04)
-  for(const t of b.targets)assert.ok(gap(t,u)>=35.19)
+  for(const t of b.targets)assert.ok(gap(t,u)>=padRadius+7.99)
  }
  assert.equal(a.x,-150)
  assert.ok(gap(a,c)>=16)

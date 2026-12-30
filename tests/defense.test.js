@@ -72,7 +72,7 @@ test('the central deck stays highest through expansion and destruction',()=>{
   const outer=Math.max(0,...base.buildings.filter(b=>b.hp>0).map(b=>b.ring))
   const levels=[0,1,2,3].map(r=>deckHeight(r,n,outer))
   assert.equal(levels[outer],10)
-  for(let i=1;i<=outer;i++)assert.ok(levels[i-1]>levels[i])
+  for(let i=1;i<=outer;i++)assert.ok(levels[i-1]-levels[i]>=88)
   assert.equal(base.core.lift,levels[0])
   for(const b of base.buildings)if(b.hp>0)assert.equal(b.lift,levels[b.ring])
  }

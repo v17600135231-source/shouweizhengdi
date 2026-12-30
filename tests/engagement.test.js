@@ -23,7 +23,7 @@ test('nearby soldier takes direct damage without damaging HQ or double charging 
  const b=setup('步枪兵','步枪兵'),u=b.units[0],hp=b.r.hp
  const e=attack(b)
  assert.equal(e.target,u)
- assert.equal(u.max-u.hp,4)
+ assert.equal(u.max-u.hp,Math.max(1,Math.round(12*b.offense()*.35)))
  assert.equal(u.guard,u.guardMax)
  assert.equal(b.r.hp,hp)
  assert.equal(b.shots[0].end,32)

@@ -88,7 +88,9 @@ test('backgrounding during the last death animation resumes settlement exactly o
  const {enter,deploy,acquire}=await import('../mini/campaign.js')
  const p=fresh()
  enter(p,0)
+ p.run.cash+=300
  acquire(p.run,0);deploy(p.run,byName['兵工厂'],0)
+ acquire(p.run,1);deploy(p.run,byName['哨戒炮'],1)
  const {events,labels,flush,tap,store}=harness(t,p)
  flush();tap(632,170);tap(770,386)
  for(let i=0;i<4500&&!labels.includes('胜利');i++)playFrame(labels,tap,flush)
@@ -290,13 +292,7 @@ test('tutorial exercises teach building, group orders, technology and deployment
  assert.ok(labels.includes('矿场已建成，每秒增加 5 金'))
  next();assert.ok(labels.includes('开局布防'))
  next();assert.ok(labels.includes('移动视角'))
- next();assert.ok(labels.includes('选兵与指挥'))
- touch('Start',145,145)
- for(const [x,y] of [[255,145],[255,246],[145,246],[145,145]])touch('Move',x,y)
- touch('End',145,145)
- assert.ok(labels.includes('点红圈内的敌方坦克'))
- tap(354,195)
- assert.ok(labels.includes('集火命令已下达'))
+ next();assert.ok(labels.includes('自动作战与增援'))
  next();assert.ok(labels.includes('研发与搭配'))
  tap(264,272);assert.ok(labels.includes('悬浮侦察车'))
  tap(364,272);assert.ok(labels.includes('雷达站'))
@@ -384,9 +380,11 @@ test('plot and reinforcement drawers remember independent tabs and pages, includ
  assert.deepEqual(JSON.parse(store.get(saveKey)).trayPositions.pages,[1,2,1,1,2])
 })
 
-test('confirming deployment keeps the expanded card, vehicle controls and shade in place',t=>{
+test('confirming deployment keeps the expanded card, vehicle controls and shade in place',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const p=fresh();p.sandbox=true;p.tutorialSeen=true
  const shades=[]
- const {tap,flush,touch,labels,store}=harness(t,null,{},{
+ const {tap,flush,touch,labels,store}=harness(t,p,{},{
   context:{fillRect(){
    if(String(this.fillStyle).startsWith('rgba(4,14,22,'))shades.push(this.fillStyle)
   }}
@@ -527,9 +525,11 @@ test('cached troop cards reuse their artwork while quantity and inline actions s
  assert.ok(labels.includes('确认部署'))
 })
 
-test('multipage tray gives immediate press feedback, cancels on drag and only deploys on release',t=>{
+test('multipage tray gives immediate press feedback, cancels on drag and only deploys on release',async t=>{
+ const {fresh}=await import('../mini/library.js')
+ const p=fresh();p.sandbox=true;p.tutorialSeen=true
  let row,run
- const {flush,touch,tap}=harness(t,null,{draw(c,w,h,r){run=r;return false}},{
+ const {flush,touch,tap}=harness(t,p,{draw(c,w,h,r){run=r;return false}},{
   onText(label,y,color){if(label==='确认部署')row={y,color}}
  })
  flush();tap(632,170);tap(696,84);tap(660,386);tap(70,332)

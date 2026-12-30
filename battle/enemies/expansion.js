@@ -27,17 +27,25 @@ export function expansionModel(u,time,body,kit,rigid,group,pos,lod,kick,fallen){
     box(paint,0,17,0,28,32,34)
     box(steel,0,25,0,21,14,45)
    }else{
-    box(black,0,16,0,22,31,28)
-    box(paint,7,20,0,16,22,31,0,0,-.18)
+    box(black,0,16,0,23,32,29)
+    box(steel,4,19,0,17,24,31,0,0,-.15)
+    box(paint,8,21,0,15,20,32,0,0,-.18)
    }
-   ball(steel,3,41,0,23,24,24)
-   if(close)box(black,12,40,0,9,12,22)
-   box(light,17,41,0,3,4,18)
-   if(close)box(steel,-15,19,0,12,26,23)
+   ball(steel,3,42,0,24,24,24)
+   if(close){
+    box(black,12,41,0,10,12,22)
+    box(paint,1,51,0,14,6,16,0,0,-.14)
+   }
+   box(light,17,41,0,3,4.5,19)
+   if(close){
+    box(steel,-15,19,0,13,27,24)
+    box(black,-20,24,0,5,16,18)
+   }
    for(const s of sides){
-    if(close)box(paint,-1,27,s*18,21,13,11)
+    if(close)box(paint,-1,28,s*19,22,14,12)
+    if(close)box(steel,-1,33,s*20,16,4,9)
     if(close)rod(steel,[0,22,s*18],[18,14,s*10],10)
-    if(detail)box(ivory,2,34,s*18,4,2,10)
+    if(detail)box(ivory,2,35,s*20,5,2,10)
     if(k===31)rod(amber,[-20,0,s*12],[-14,49,s*12],5)
     if(k===50)box(paint,-16,25,s*18,10,42,7,0,0,.35)
     if(k===34)rod(steel,[-16,28,s*9],[-17,53,s*9],7)
@@ -52,6 +60,7 @@ export function expansionModel(u,time,body,kit,rigid,group,pos,lod,kick,fallen){
    if(k===41)box(0x71714b,-5,49,0,33,9,32,0,0,.19)
    if(k===38)box(red,9,47,0,20,5,26)
    box(black,tip/2+7,20,5,tip-12,9,9)
+   if(close)box(steel,tip/2+1,24,5,16,4,10)
    if(k===41||k===47)box(k===47?ice:steel,32,28,5,23,6,6)
   })
  }else if(kind===2){
@@ -59,14 +68,15 @@ export function expansionModel(u,time,body,kit,rigid,group,pos,lod,kick,fallen){
   tip=k===39?78:54;level=k===32?53:21
   rigid('convoy'+k+lod,hull,()=>{
    const {box,axle,rod,plate}=kit(hull)
-   box(black,0,0,0,92,28,52)
-   box(paint,3,13,0,80,14,51)
+   box(black,0,0,0,94,28,54)
+   box(paint,3,14,0,82,14,52)
+   if(close)box(steel,44,4,0,14,18,46,0,0,-.32)
    for(const s of sides){
-    box(boat?paint:black,0,-9,s*29,106,30,16)
-    if(close)box(steel,0,7,s*29,108,6,17)
-    if(close&&!boat)for(let j=-1;j<=1;j++)axle(steel,j*30,-10,s*37,21,4)
-    if(detail)for(let j=0;j<4;j++)box(black,26-j*9,21,s*16,4,3,12)
-    box(amber,47,9,s*28,5,6,11)
+    box(boat?paint:black,0,-9,s*29,108,30,17)
+    if(close)box(steel,0,7,s*29,110,7,18)
+    if(close&&!boat)for(let j=-1;j<=1;j++)axle(steel,j*30,-10,s*38,22,5)
+    if(detail)for(let j=0;j<4;j++)box(black,26-j*9,22,s*17,4,3,12)
+    box(amber,48,9,s*29,5,6,11)
     if(k===33)box(steel,52,0,s*19,10,40,41,0,-s*.34)
     if(k===36)for(let i=0;i<3;i+=close?1:2)rod(black,[i*15-23,14,s*10],[i*15-26,39,s*25],13)
     if(k===45)box(ice,12,-23,s*29,115,5,10)
@@ -80,9 +90,10 @@ export function expansionModel(u,time,body,kit,rigid,group,pos,lod,kick,fallen){
    else if(k===35)box(steel,-13,28,0,54,24,44)
    else if(k===40){rod(black,[0,14,0],[0,49,0],6);plate(amber,0,49,0,36,9,36)}
    else if(k!==36){
-    plate(paint,0,25,0,44,17,41)
-    rod(steel,[11,24,0],[tip,24,0],k===39?16:9)
-    if(close)box(black,tip,24,0,11,13,14)
+    plate(paint,0,26,0,46,18,42)
+    if(close)box(steel,-18,29,0,16,14,34)
+    rod(steel,[11,25,0],[tip,25,0],k===39?16:10)
+    if(close)box(black,tip,25,0,12,14,15)
    }
   })
   if(k===32)tip=16
@@ -131,61 +142,99 @@ export function expansionModel(u,time,body,kit,rigid,group,pos,lod,kick,fallen){
    const {box,rod,ball,plate,axle}=kit(hull)
    if(space){
     if(k===62){
-     plate(paint,0,13,0,189,32,189)
-     plate(black,0,12,0,201,9,201)
-     for(let i=0;i<8;i+=close?1:2)box(ice,92*Math.cos(i*.7854),17,92*Math.sin(i*.7854),11,7,32,0,-i*.7854)
-    }
-    else box(paint,0,21,0,86,86,86,.61,.7,.56)
-   }else if(beast){
-    ball(paint,0,10,0,146,89,111)
-    ball(steel,54,15,0,68,65,73)
-    if(k===56)for(const s of sides){
-     rod(black,[23,27,s*19],[36,62,s*29],9)
-     ball(amber,36,62,s*29,18,18,18)
-     rod(red,[53,6,s*39],[65,4,s*70],28)
-    }
-    if(k===59)rod(ivory,[70,22,0],[110,74,0],29,'cone')
-    if(k===60)for(let i=0;i<8;i+=close?1:2){
-     const z=Math.cos(i*Math.PI/4),y=Math.sin(i*Math.PI/4)
-     rod(ivory,[79,14+y*29,z*29],[107,14+y*14,z*14],10,'cone')
-    }
-    if(k===60)for(let i=0;i<4;i+=close?1:2)plate(i%2?steel:paint,-i*24,15-i*6,0,83,46,88,0,0,.28)
-   }else{
-    box(black,0,-4,0,156,46,96)
-    box(paint,0,20,0,144,22,99)
-    for(const s of sides){
-     box(k===55?paint:black,0,-22,s*53,167,45,30)
-     if(close)box(steel,0,4,s*53,175,9,33)
-     if(close)for(let i=-2;i<=2;i++)axle(steel,i*31,-21,s*69,23,5)
-     if(detail)for(let i=0;i<5;i++)box(amber,i*12-36,10,s*51,6,3,23,0,.3)
-     if(k===58)for(let i=-1;i<=1;i++){
-      box(steel,40*i,48,s*31,39,40,34)
-      if(close||!i)box(amber,40*i,69,s*31,26,4,20)
+     plate(paint,0,14,0,196,34,196)
+     plate(steel,0,28,0,128,18,128)
+     plate(black,0,12,0,210,10,210)
+     plate(ice,0,-4,0,86,10,86)
+     for(let i=0;i<8;i+=close?1:2){
+      const a=i*.7854
+      box(ice,96*Math.cos(a),18,96*Math.sin(a),13,8,34,0,-a)
+      if(close)box(steel,66*Math.cos(a),30,66*Math.sin(a),26,8,10,0,-a)
      }
-     if(k===55)box(steel,-16,34,s*44,102,14,9)
+    }else{
+     box(paint,0,22,0,88,88,88,.61,.7,.56)
+     box(black,0,22,0,94,30,94,.61,.7,.56)
+     plate(ice,0,66,0,44,14,44)
+     plate(steel,0,-18,0,64,12,64)
+    }
+   }else if(beast){
+    ball(paint,0,10,0,150,92,114)
+    box(steel,8,36,0,86,24,78,0,0,-.12)
+    ball(steel,56,16,0,70,68,74)
+    box(black,72,12,0,26,28,46)
+    for(const s of sides){
+     box(red,76,22,s*19,12,6,8,0,0,-.24)
+     if(close)box(black,-12,18,s*52,58,28,12,s*.24)
+    }
+    if(k===56){
+     // Arched segmented scorpion tail & twin armored crusher claws
+     rod(black,[-42,24,0],[-76,68,0],20)
+     rod(paint,[-76,68,0],[-44,104,0],16)
+     rod(amber,[-44,104,0],[-4,100,0],14,'cone')
+     for(const s of sides){
+      rod(black,[23,27,s*19],[36,64,s*29],10)
+      ball(amber,36,64,s*29,19,19,19)
+      rod(red,[53,6,s*39],[68,4,s*74],30)
+     }
+    }
+    if(k===59){
+     rod(steel,[62,18,0],[84,42,0],32)
+     rod(ivory,[76,28,0],[118,82,0],30,'cone')
+     if(close)for(const s of sides)rod(ivory,[60,12,s*24],[94,26,s*34],14,'cone')
+    }
+    if(k===60){
+     for(let i=0;i<8;i+=close?1:2){
+      const z=Math.cos(i*Math.PI/4),y=Math.sin(i*Math.PI/4)
+      rod(ivory,[79,14+y*30,z*30],[112,14+y*14,z*14],11,'cone')
+     }
+     for(let i=0;i<4;i+=close?1:2){
+      plate(i%2?steel:paint,-i*26,15-i*6,0,88,48,92,0,0,.28)
+      if(close)rod(amber,[-i*26,40-i*6,0],[-i*26-10,58-i*6,0],9,'cone')
+     }
+    }
+   }else{
+    // Heavy mechanized warlord chassis with sloped armor glacis, sponsons & reactive bricks
+    box(black,0,-4,0,162,48,98)
+    box(paint,0,21,0,148,24,100)
+    box(steel,80,-2,0,20,34,74,0,0,-.3)
+    for(const s of sides){
+     box(k===55?paint:black,0,-22,s*54,174,46,32)
+     if(close)box(steel,0,5,s*54,180,10,35)
+     if(close)for(let i=-2;i<=2;i++)axle(steel,i*32,-21,s*71,26,6)
+     if(detail)for(let i=0;i<5;i++)box(amber,i*12-36,11,s*52,6,3,24,0,.3)
+     if(k===58)for(let i=-1;i<=1;i++){
+      box(steel,40*i,50,s*31,40,44,35)
+      box(black,40*i,70,s*31,32,6,28)
+      if(close||!i)box(amber,40*i,74,s*31,26,4,20)
+     }
+     if(k===55)box(steel,-16,35,s*46,106,15,10)
     }
     if(k===55){
-     box(steel,-47,49,0,49,44,63)
-     box(black,-44,67,0,55,10,66)
-     box(ice,-15,67,0,3,5,58)
-     rod(steel,[-54,65,0],[-54,103,0],6)
-     box(ivory,-54,102,0,13,7,36)
+     box(steel,-47,50,0,52,46,66)
+     box(black,-44,69,0,58,11,68)
+     box(ice,-14,69,0,4,6,60)
+     rod(steel,[-54,67,0],[-54,108,0],7)
+     box(ivory,-54,107,0,14,8,40)
      for(const s of sides){
-      box(steel,44,32,s*34,92,14,9)
-      if(close)box(amber,44,40,s*34,71,2,5)
+      box(steel,44,33,s*35,96,15,10)
+      if(close)box(amber,44,41,s*35,74,2.5,5)
      }
     }
-    if(k===61)for(let i=0;i<4;i++)plate(i%2?ice:steel,0,42+i*19,0,73-i*6,18,73-i*6)
+    if(k===61){
+     for(let i=0;i<4;i++)plate(i%2?ice:steel,0,42+i*19,0,76-i*6,18,76-i*6)
+     if(close)for(const s of sides)box(steel,0,72,s*42,16,66,8,s*.16)
+    }
     if(k===57)for(const s of sides){
-     rod(steel,[-24,39,s*17],[95,72,s*17],25)
-     rod(black,[89,70,s*17],[109,76,s*17],31)
-     if(close)rod(amber,[109,76,s*17],[111,76.5,s*17],19)
+     box(black,-26,38,s*19,52,28,28)
+     rod(steel,[-24,40,s*18],[98,74,s*18],26)
+     rod(black,[90,71,s*18],[114,78,s*18],32)
+     if(close)rod(amber,[114,78,s*18],[116,78.5,s*18],20)
     }
     if(k===54){
-     box(steel,-36,49,0,69,38,74)
-     box(black,-19,58,0,54,13,78)
-     box(amber,8,58,0,3,6,69)
-     for(const s of sides)rod(black,[-64,1,s*42],[-70,76,s*42],12)
+     box(steel,-36,50,0,72,40,76)
+     box(black,-18,60,0,56,14,80)
+     box(amber,10,60,0,4,7,70)
+     for(const s of sides)rod(black,[-64,1,s*43],[-72,82,s*43],14)
     }
    }
    for(const s of sides)box(amber,77,13,s*19,8,7,19)

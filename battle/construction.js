@@ -53,12 +53,12 @@ export function worksite(place,material){
    `)
  }
  const models=new Map()
- function scaffold(b,h,t){
+ function scaffold(b,h,t,s=1){
   if(t<=0)return
   gear??=makeScaffold()
-  place(gear.geometry,gear.geometry,gear.material,b.x,h,b.y,1,t,1)
+  place(gear.geometry,gear.geometry,gear.material,b.x,h,b.y,s,t*s,s)
  }
- function assemble(key,b,h,t,bake){
+ function assemble(key,b,h,t,bake,s=1){
   let model=models.get(key)
   if(!model){
    model={layers:sections(bake)}
@@ -71,7 +71,7 @@ export function worksite(place,material){
    const offset=1-ramp(t,start,start+.22)
    const weld=shape.userData.weld
    weld.cut=weld.bottom+weld.height*ramp(t,start,start+.16)
-   place(shape,shape,welding,b.x,h+1+offset*(i===0?0:i===1?5:14),b.y,1,1,1,i===2?offset*.16:0)
+   place(shape,shape,welding,b.x,h+1+offset*(i===0?0:i===1?5:14)*s,b.y,s,s,s,i===2?offset*.16:0)
   }
  }
  function finish(release){

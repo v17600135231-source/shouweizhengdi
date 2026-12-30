@@ -8,7 +8,7 @@ const ids=[...new Set(enemies.filter(e=>e.k<30).map(e=>e.k))].sort((a,b)=>a-b)
 // Reference formation matches scripts/benchmark-enemies.mjs. Compare actual
 // geometry ranges for multi-draw, never the atlas allocation capacity.
 const limits=[
- [36671,41969,328],[23308,27765,328],[11250,14134,246],[9008,11667,191]
+ [38274,44649,335],[24648,30156,335],[12057,15674,249],[9815,13207,194]
 ]
 function inspect(scene){
  let faces=0,vertices=0,instances=0
@@ -121,7 +121,7 @@ test('expansion rigs reuse LOD batches, preserve muzzle anchors and stay inside 
   for(const i of [3,1,0,2])assert.deepEqual(frame(i),budgets[i])
   assert.equal(scene.children.length,n)
   assert.deepEqual(budgets.map(({faces,vertices,instances})=>[faces,vertices,instances]),[
-   [16974,20590,248],[11793,15136,248],[6629,9212,222],[6213,8692,196]
+   [18435,23184,248],[13179,17768,248],[6999,9864,222],[6583,9344,196]
   ])
   assert.ok(budgets[0].faces>budgets[3].faces)
  }
